@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<!-- LICENSE covers this Open WebUI branding surface, including name, logo,
+		visual, textual, symbolic identifiers, metadata, and surrounding UI.
+		Do not alter, remove, obscure, or replace it except as LICENSE permits:
+		https://docs.openwebui.com/license. -->
+		<link rel="icon" type="image/png" href="/static/favicon.png" crossorigin="use-credentials" />
+		<link
+			rel="icon"
+			type="image/png"
+			href="/static/favicon-96x96.png"
+			sizes="96x96"
+			crossorigin="use-credentials"
+		/>
+		<link
+			rel="icon"
+			type="image/svg+xml"
+			href="/static/favicon.svg"
+			crossorigin="use-credentials"
+		/>
+		<link rel="shortcut icon" href="/static/favicon.ico" crossorigin="use-credentials" />
+		<link
+			rel="apple-touch-icon"
+			sizes="180x180"
+			href="/static/apple-touch-icon.png"
+			crossorigin="use-credentials"
+		/>
+		<link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+		/>
+		<meta name="theme-color" content="#171717" />
+		<meta name="robots" content="noindex,nofollow" />
+
+		<script src="/static/loader.js" defer crossorigin="use-credentials"></script>
+		<link rel="stylesheet" href="/static/custom.css" crossorigin="use-credentials" />
+
+		<script>
+			function resizeIframe(obj) {
+				obj.style.height = obj.contentWindow.document.documentElement.scrollHeight + 'px';
+			}
+		</script>
+
+		<script>
+			// On page load or when changing themes, best to add inline in `head` to avoid FOUC
+			(() => {
+				document.documentElement.classList.toggle(
+					'native-scrollbars',
+					/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+						// iPadOS can report a desktop Mac user agent.
+						(/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+				);
+
+				const metaThemeColorTag = document.querySelector('meta[name="theme-color"]');
+				const prefersDarkTheme = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+				if (!localStorage?.theme) {
+					localStorage.theme = 'system';
+				}
+
+				// OLED Dark is now the dark theme with a black background colour.
+				if (localStorage.theme === 'oled-dark') {
+					localStorage.theme = 'dark';
+					try {
+						const colors = JSON.parse(localStorage.themeColors ?? '{}');
+						colors.dark ??= { bg: '#000000', fg: '#ffffff' };
+						localStorage.themeColors = JSON.stringify(colors);
+					} catch {}
+				}
+
+				if (localStorage.theme === 'system') {
+					document.documentElement.classList.add(prefersDarkTheme ? 'dark' : 'light');
+					metaThemeColorTag.setAttribute('content', prefersDarkTheme ? '#171717' : '#ffffff');
+				} else if (localStorage.theme === 'light') {
+					document.documentElement.classList.add('light');
+					metaThemeColorTag.setAttribute('content', '#ffffff');
+				} else if (localStorage.theme === 'her') {
+					document.documentElement.classList.add('her');
+					metaThemeColorTag.setAttribute('content', '#983724');
+				} else {
+					document.documentElement.classList.add('dark');
+					metaThemeColorTag.setAttribute('content', '#171717');
+				}
+
+				// User theme colours; keep in sync with applyThemeColors in $lib/utils/theme.
+				const applyThemeColors = () => {
+					const root = document.documentElement;
+					let colors;
+					try {
+						colors = JSON.parse(localStorage.themeColors ?? '{}')[
+							root.classList.contains('dark') ? 'dark' : 'light'
+						];
+					} catch {}
+					if (colors && !root.classList.contains('her')) {
+						root.style.setProperty('--app-bg', colors.bg);
+						root.style.setProperty('--app-fg', colors.fg);
+						metaThemeColorTag.setAttribute('content', colors.bg);
+					} else {
+						root.style.removeProperty('--app-bg');
+						root.style.removeProperty('--app-fg');
+					}
+				};
+				applyThemeColors();
+
+				// LICENSE covers these Open WebUI splash logo assets.
+				// Do not alter, remove, obscure, or replace them except as LICENSE permits:
+				// https://docs.openwebui.com/license.
+				const preloadHref = document.documentElement.classList.contains('dark')
+					? '/static/splash-dark.png'
+					: '/static/splash.png';
+				const preload = document.createElement('link');
+				preload.rel = 'preload';
+				preload.as = 'image';
+				preload.href = preloadHref;
+				preload.setAttribute('fetchpriority', 'high');
+				document.head.appendChild(preload);
+
+				window.matchMedia('(prefers-color-scheme: dark)').addListener((e) => {
+					if (localStorage.theme === 'system') {
+						if (e.matches) {
+							document.documentElement.classList.add('dark');
+							document.documentElement.classList.remove('light');
+							metaThemeColorTag.setAttribute('content', '#171717');
+						} else {
+							document.documentElement.classList.add('light');
+							document.documentElement.classList.remove('dark');
+							metaThemeColorTag.setAttribute('content', '#ffffff');
+						}
+						applyThemeColors();
+					}
+				});
+				const isDarkMode = document.documentElement.classList.contains('dark');
+
+				const logo = document.createElement('img');
+				logo.id = 'logo';
+				logo.className = 'zea-loader-attribution-logo';
+				logo.loading = 'eager';
+				logo.fetchPriority = 'high';
+				// LICENSE covers this Open WebUI splash logo.
+				// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+				// https://docs.openwebui.com/license.
+				logo.src = isDarkMode ? '/static/splash-dark.png' : '/static/splash.png';
+				logo.alt = 'Zea Cowork';
+
+				document.addEventListener('DOMContentLoaded', function () {
+					const attribution = document.getElementById('zea-loader-attribution');
+					if (attribution) attribution.prepend(logo);
+				});
+			})();
+		</script>
+
+		<title>Zea Cowork</title>
+
+		%sveltekit.head%
+	</head>
+
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+
+		<div id="splash-screen" role="status" aria-live="polite" aria-label="Loading Zea Cowork">
+			<div class="zea-loader-content">
+				<div class="zea-loader-orbit" aria-hidden="true"><div class="zea-loader-mark">Z</div></div>
+				<div class="zea-loader-name">Zea <span>Cowork</span></div>
+				<div class="zea-loader-message">Getting your workspace ready&hellip;</div>
+				<div class="zea-loader-track" aria-hidden="true">
+					<div id="progress-background"></div><div id="progress-bar"></div>
+				</div>
+				<div class="zea-loader-caption">WORK SMARTER. TOGETHER.</div>
+			</div>
+			<div id="zea-loader-attribution">Zea Cowork · Internal workspace</div>
+		</div>
+	</body>
+
+	<style type="text/css" nonce="">
+		html { overflow-y: hidden !important; overscroll-behavior-y: none; }
+		#splash-screen {
+			position: fixed; z-index: 100; inset: 0; display: grid; place-items: center;
+			background: radial-gradient(ellipse at 50% 36%, #e8efe5 0%, #f7f8f4 58%);
+			color: #173e33; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+		}
+		.zea-loader-content { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; }
+		.zea-loader-orbit { display: grid; place-items: center; width: 108px; height: 108px; position: relative; margin-bottom: 28px; }
+		.zea-loader-orbit::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #a5c3ae4d; border-top-color: #558669; border-right-color: #558669; animation: zea-spin 1.6s linear infinite; }
+		.zea-loader-mark { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; background: #173e33; color: #d5e8bb; font-size: 43px; font-weight: 800; box-shadow: 0 10px 28px #173e332e; }
+		.zea-loader-name { font-weight: 750; font-size: clamp(28px, 5vw, 37px); letter-spacing: -1.7px; }
+		.zea-loader-name span { font-weight: 450; }
+		.zea-loader-message { font-size: 14px; margin-top: 12px; color: #53665e; }
+		.zea-loader-track { position: relative; width: 176px; height: 4px; margin-top: 30px; border-radius: 99px; overflow: hidden; background: #d5e2d5; }
+		#progress-background { position: absolute; inset: 0; }
+		#progress-bar { position: absolute; top: 0; bottom: 0; left: 0; width: 38%; border-radius: 99px; background: #558669; animation: zea-progress 1.7s ease-in-out infinite; }
+		.zea-loader-caption { margin-top: 25px; font-size: 9px; font-weight: 700; letter-spacing: .18em; color: #6a8374; }
+		#zea-loader-attribution { position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #53665e; font-size: 11px; }
+		.zea-loader-attribution-logo { width: auto; height: 16px; object-fit: contain; }
+		html.dark #splash-screen { background: radial-gradient(ellipse at 50% 36%, #234a3a 0%, #112e27 65%); color: #e9f2e6; }
+		html.dark .zea-loader-mark { background: #d5e8bb; color: #173e33; }
+		html.dark .zea-loader-message, html.dark #zea-loader-attribution { color: #b4cbb8; }
+		html.dark .zea-loader-caption { color: #a3c6a7; }
+		html.dark .zea-loader-track { background: #3c5b4d; }
+		html.dark #progress-bar { background: #d5e8bb; }
+		html.her #splash-screen { background: #983724; color: #fff; }
+		html.her .zea-loader-message, html.her .zea-loader-caption, html.her #zea-loader-attribution { color: #ffe8df; }
+		html.her #progress-bar { width: 0; animation: none; background: #fff; transition: width .2s ease; }
+		@keyframes zea-spin { to { transform: rotate(360deg); } }
+		@keyframes zea-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(275%); } }
+		@media (prefers-reduced-motion: reduce) { .zea-loader-orbit::before, #progress-bar { animation: none; } }
+	</style>
+</html>
