@@ -143,8 +143,9 @@ async def due_occurrences(db, user, prefs, reminders, now):
 
     for reminder in reminders:
         if reminder.active and reminder.next_at <= now_ts:
-            found.append(occurrence(f'custom:{reminder.id}:{reminder.next_at}', 'custom', reminder.title,
-                                    source_id=reminder.id))
+            found.append(
+                occurrence(f'custom:{reminder.id}:{reminder.next_at}', 'custom', reminder.title, source_id=reminder.id)
+            )
 
     for kind, title in (('hydration', 'Time to drink some water!'), ('break', 'Take a short break and stretch.')):
         if working and prefs[f'{kind}_enabled']:
@@ -162,25 +163,48 @@ async def due_occurrences(db, user, prefs, reminders, now):
         tomorrow = (day + timedelta(days=1)).isoformat()
         for task in [t for t in tasks if t.due_date and t.due_date <= tomorrow][:10]:
             when = 'Overdue' if task.due_date < today else 'Due today' if task.due_date == today else 'Due tomorrow'
-            found.append(occurrence(f'task:{task.id}:{today}', 'task', f'{when}: {task.title}',
-                                    f'Due date {task.due_date}', source_id=task.id))
+            found.append(
+                occurrence(
+                    f'task:{task.id}:{today}',
+                    'task',
+                    f'{when}: {task.title}',
+                    f'Due date {task.due_date}',
+                    source_id=task.id,
+                )
+            )
 
     if working and prefs['notes_enabled']:
         for note_id, title, items in notes[:5]:
             # The digest changes when the items do, so an edited checklist is announced again.
             digest = sha256('\n'.join(items).encode()).hexdigest()[:12]
-            found.append(occurrence(f'note:{note_id}:{today}:{digest}', 'note',
-                                    f'{plural(len(items), "open action item")} in “{title}”',
-                                    '\n'.join(items[:3]), source_id=note_id))
+            found.append(
+                occurrence(
+                    f'note:{note_id}:{today}:{digest}',
+                    'note',
+                    f'{plural(len(items), "open action item")} in “{title}”',
+                    '\n'.join(items[:3]),
+                    source_id=note_id,
+                )
+            )
 
     if use_calendar and prefs['meetings_enabled']:
         lead = prefs['meeting_lead_minutes'] * 60
-        for event_id, title, location, begins in await meetings_between(user, now_ts - MEETING_GRACE, now_ts + lead, zone):
+        for event_id, title, location, begins in await meetings_between(
+            user, now_ts - MEETING_GRACE, now_ts + lead, zone
+        ):
             minutes = -(-(begins - now_ts) // 60)
             when = f'starts in {plural(minutes, "minute")}' if minutes > 0 else 'has started'
             clock = datetime.fromtimestamp(begins, zone).strftime('%H:%M')
-            found.append(occurrence(f'meeting:{event_id}:{begins}', 'meeting', f'“{title}” {when}',
-                                    ' · '.join(filter(None, [clock, location])), source_id=event_id, starts_at=begins))
+            found.append(
+                occurrence(
+                    f'meeting:{event_id}:{begins}',
+                    'meeting',
+                    f'“{title}” {when}',
+                    ' · '.join(filter(None, [clock, location])),
+                    source_id=event_id,
+                    starts_at=begins,
+                )
+            )
 
     if working and prefs['briefing_enabled'] and now >= at_time(day, prefs['briefing_time'], zone):
         lines = []
@@ -195,8 +219,14 @@ async def due_occurrences(db, user, prefs, reminders, now):
             lines.extend(f'{datetime.fromtimestamp(m[3], zone):%H:%M} {m[1]}' for m in meetings[:3])
         if use_notes:
             lines.append(plural(sum(len(n[2]) for n in notes), 'open action item') + ' in your notes')
-        found.append(occurrence(f'briefing:{today}', 'briefing', 'Your morning briefing',
-                                '\n'.join(lines) or 'Connect tasks, notes or calendar to fill this briefing.'))
+        found.append(
+            occurrence(
+                f'briefing:{today}',
+                'briefing',
+                'Your morning briefing',
+                '\n'.join(lines) or 'Connect tasks, notes or calendar to fill this briefing.',
+            )
+        )
 
     if working_day and prefs['eod_enabled'] and now >= at_time(day, prefs['eod_time'], zone):
         submitted = await db.scalar(
@@ -226,7 +256,13 @@ async def due_occurrences(db, user, prefs, reminders, now):
             lines.extend(f'✓ {title}' for title in done[:3])
         if use_notes:
             lines.append(plural(sum(len(n[2]) for n in notes), 'open action item') + ' in your notes')
-        found.append(occurrence(f'summary:{today}', 'summary', 'Your end-of-day summary',
-                                '\n'.join(lines) or 'Connect tasks or notes to fill this summary.'))
+        found.append(
+            occurrence(
+                f'summary:{today}',
+                'summary',
+                'Your end-of-day summary',
+                '\n'.join(lines) or 'Connect tasks or notes to fill this summary.',
+            )
+        )
 
     return found

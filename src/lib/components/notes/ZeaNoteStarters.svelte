@@ -48,8 +48,16 @@
 			<span class="zst-text"><b>Blank note</b><small>Start from nothing</small></span>
 		</button>
 		{#each TEMPLATES as template}
-			<button type="button" class="zst-card" disabled={!!busy} aria-busy={busy === template.id} on:click={() => start(template)}>
-				<span class="zst-cover" style:background={gradientFor(template.mood)}><i>{template.icon}</i></span>
+			<button
+				type="button"
+				class="zst-card"
+				disabled={!!busy}
+				aria-busy={busy === template.id}
+				on:click={() => start(template)}
+			>
+				<span class="zst-cover" style:background={gradientFor(template.mood)}
+					><i>{template.icon}</i></span
+				>
 				<span class="zst-text"><b>{template.label}</b><small>{template.detail}</small></span>
 			</button>
 		{/each}

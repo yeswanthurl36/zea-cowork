@@ -30,6 +30,7 @@ docker compose start
 ## CPU and GPU compatibility
 
 The Zea Intelligence visualization renders on each user's browser, not the Docker server. In the sidebar under Graphics:
+
 - **Auto** (default): accelerated WebGL2 when available, with adaptive frame rate and automatic Canvas2D fallback if unavailable or lost.
 - **High quality**: requests a higher-performance GPU and higher visual density, still falling back safely.
 - **CPU / low power**: uses the lightweight Canvas2D renderer without requesting WebGL.
@@ -47,6 +48,7 @@ For supported AMD ROCm hosts, the repository also has `docker-compose.amdgpu.yam
 ## Zea Command Mode
 
 Command Mode is enabled by default in the browser. The expanded sidebar contains a Command/Standard mode switch.
+
 - Use the floating AI companion anywhere in the authenticated workspace. Tap its core to open the intelligence hologram; drag the top handle to reposition it, or minimize/restore it.
 - Press the configured Search shortcut (default Ctrl+K / Cmd+K) or click Commands to open the command palette. Search and select a command with Enter or click. Search conversations remains available inside the palette. In Standard mode the original search shortcut is restored.
 - The palette links to existing voice, task, report, file, model, knowledge, and split-workspace features. It honors existing access permissions; selecting a navigation command does not send a prompt.
@@ -190,13 +192,13 @@ Configure an embedding model under the administrator's document/retrieval settin
 
 ## 5. Data and company production
 
-| Data | Default source installation location |
-|---|---|
-| SQLite application database | `backend/data/webui.db` |
-| Uploads | `backend/data/uploads/` |
-| Chroma vector store | `backend/data/vector_db/` |
-| Cache | `backend/data/cache/` |
-| Local session secret | `backend/.webui_secret_key` |
+| Data                        | Default source installation location |
+| --------------------------- | ------------------------------------ |
+| SQLite application database | `backend/data/webui.db`              |
+| Uploads                     | `backend/data/uploads/`              |
+| Chroma vector store         | `backend/data/vector_db/`            |
+| Cache                       | `backend/data/cache/`                |
+| Local session secret        | `backend/.webui_secret_key`          |
 
 Use a dedicated PostgreSQL database and restricted application account for production. Set `DATABASE_URL` securely through your deployment's secret manager; example structure only:
 
@@ -231,6 +233,7 @@ Command Mode → **Appearance** (or the Operator Console's "Appearance…" butto
 The glass, macOS and Kali styles live in `src/zea-glass.css`, `src/zea-macos.css` and `src/zea-kali.css`, and performance mode in `src/zea-perf.css`. They apply in Command Mode only. Standard Mode and the Minimal theme stay flat, and a system "reduce transparency" setting gives solid panels.
 
 Run the checks with `node test/zea-help.mjs` and `node test/voice-gestures.mjs`.
+
 ## 6. Verification and troubleshooting
 
 For the active Docker deployment:
@@ -257,17 +260,17 @@ $env:PYTHONPATH = "$PWD\backend"
 .\.venv-official\Scripts\python.exe -m unittest discover -s test/cowork -v
 ```
 
-| Issue | Resolution |
-|---|---|
-| Loading screen stays visible | Confirm backend port 8080 is ready and the frontend API proxy responds |
-| Windows Application Control error | Use company-approved signed Python and dependencies; contact IT if a native library is blocked |
-| Docker pipe/daemon error | Run `docker desktop start`, wait for the Desktop status to be running and verify the Server section of `docker info` before running Compose |
-| No model appears | Check Ollama `/api/tags` or verify the external provider connection |
-| Context window too small | For Ollama, increase `num_ctx` in model Advanced Params within hardware/model limits |
-| HTTP 429 / TPM limit | Reduce prompt/output size and unnecessary tool context, or use a model/account with appropriate rate limits |
-| Gemini audio-only error | Select a standard text-capable Gemini model, not a Live/native-audio endpoint |
-| Embedding download failure | Configure an approved local embedding service or restore network access; test document retrieval |
-| Browser Python package download error | Use the direct Vite dev command for the existing workspace; complete Pyodide setup before relying on browser code execution |
+| Issue                                 | Resolution                                                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading screen stays visible          | Confirm backend port 8080 is ready and the frontend API proxy responds                                                                      |
+| Windows Application Control error     | Use company-approved signed Python and dependencies; contact IT if a native library is blocked                                              |
+| Docker pipe/daemon error              | Run `docker desktop start`, wait for the Desktop status to be running and verify the Server section of `docker info` before running Compose |
+| No model appears                      | Check Ollama `/api/tags` or verify the external provider connection                                                                         |
+| Context window too small              | For Ollama, increase `num_ctx` in model Advanced Params within hardware/model limits                                                        |
+| HTTP 429 / TPM limit                  | Reduce prompt/output size and unnecessary tool context, or use a model/account with appropriate rate limits                                 |
+| Gemini audio-only error               | Select a standard text-capable Gemini model, not a Live/native-audio endpoint                                                               |
+| Embedding download failure            | Configure an approved local embedding service or restore network access; test document retrieval                                            |
+| Browser Python package download error | Use the direct Vite dev command for the existing workspace; complete Pyodide setup before relying on browser code execution                 |
 
 `CHANGELOG.md` is consumed by the backend and packaging/release pipeline. Retain it and the license/security notices even though there are only two maintained user-facing documents: `README.md` and this running guide.
 

@@ -78,7 +78,7 @@
 	export let videoGenerationEnabled = false;
 	export let selectedVideoModelId = '';
 	export let codeInterpreterEnabled = false;
-export let sourceDeliveryEnabled = false;
+	export let sourceDeliveryEnabled = false;
 	export let webSearchEnabled = false;
 	export let toolApprovalMode = 'full';
 	export let onToolApprovalModeChange: Function = () => {};
@@ -185,7 +185,7 @@ export let sourceDeliveryEnabled = false;
 		bind:videoGenerationEnabled
 		bind:selectedVideoModelId
 		bind:codeInterpreterEnabled
-bind:sourceDeliveryEnabled
+		bind:sourceDeliveryEnabled
 		bind:webSearchEnabled
 		bind:atSelectedModel
 		bind:showCommands
@@ -262,7 +262,14 @@ bind:sourceDeliveryEnabled
 			{/if}
 		</div>
 	{:else}
-		<ZeaCommandHUD modelName={selectedModelName} modelCount={($_models ?? []).length} fileCount={files.length} voice={callActive} temporary={$temporary} {onSelect} />
+		<ZeaCommandHUD
+			modelName={selectedModelName}
+			modelCount={($_models ?? []).length}
+			fileCount={files.length}
+			voice={callActive}
+			temporary={$temporary}
+			{onSelect}
+		/>
 		<div
 			class="zea-welcome-heading w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
 		>

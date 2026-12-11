@@ -75,7 +75,9 @@ def _spreadsheet(title: str, rows: list[list[str]]) -> bytes:
     if rows[0] == ['Task', 'Status', 'Priority', 'Due date', 'Description']:
         summary = wb.create_sheet('Summary')
         summary.append(['Status', 'Count'])
-        for index, (label, status) in enumerate([('To do', 'todo'), ('In progress', 'in_progress'), ('Blocked', 'blocked'), ('Completed', 'done')], start=2):
+        for index, (label, status) in enumerate(
+            [('To do', 'todo'), ('In progress', 'in_progress'), ('Blocked', 'blocked'), ('Completed', 'done')], start=2
+        ):
             summary.cell(index, 1, label)
             summary.cell(index, 2, f'=COUNTIF(\'Zea Cowork\'!B4:B{max(4, len(rows) + 2)},"{status}")')
         summary.column_dimensions['A'].width = 22
@@ -136,7 +138,7 @@ def _slides(title: str, content: str) -> bytes:
             slide.shapes.title.text = heading + (' (continued)' if offset else '')
             slide.shapes.title.text_frame.paragraphs[0].font.color.rgb = RGBColor.from_string('173E33')
             tf = slide.placeholders[1].text_frame
-            for i, item in enumerate(wrapped[offset:offset + 8]):
+            for i, item in enumerate(wrapped[offset : offset + 8]):
                 paragraph = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
                 paragraph.text = item.lstrip('- ')
                 paragraph.font.size = Pt(18)
@@ -151,17 +153,36 @@ def _pdf(title: str, content: str) -> bytes:
 
     writer = PdfWriter()
     lines = [title, ''] + [part for line in content.splitlines() for part in (textwrap.wrap(line, 90) or [''])]
+
     # Standard Helvetica PDF text uses Windows-1252; unavailable glyphs are replaced.
     def pdf_text(value):
-        return value.encode('cp1252', errors='replace').replace(b'\\', b'\\\\').replace(b'(', b'\\(').replace(b')', b'\\)')
+        return (
+            value.encode('cp1252', errors='replace').replace(b'\\', b'\\\\').replace(b'(', b'\\(').replace(b')', b'\\)')
+        )
 
     for offset in range(0, len(lines), 45):
         page = writer.add_blank_page(width=612, height=792)
-        page[NameObject('/Resources')] = DictionaryObject({NameObject('/Font'): DictionaryObject({
-            NameObject('/F1'): DictionaryObject({NameObject('/Type'): NameObject('/Font'),
-                NameObject('/Subtype'): NameObject('/Type1'), NameObject('/BaseFont'): NameObject('/Helvetica'),
-                NameObject('/Encoding'): NameObject('/WinAnsiEncoding')})})})
-        text = b'BT /F1 11 Tf 16 TL 46 746 Td\n' + b'\n'.join(b'(' + pdf_text(line) + b') Tj T*' for line in lines[offset:offset + 45]) + b'\nET'
+        page[NameObject('/Resources')] = DictionaryObject(
+            {
+                NameObject('/Font'): DictionaryObject(
+                    {
+                        NameObject('/F1'): DictionaryObject(
+                            {
+                                NameObject('/Type'): NameObject('/Font'),
+                                NameObject('/Subtype'): NameObject('/Type1'),
+                                NameObject('/BaseFont'): NameObject('/Helvetica'),
+                                NameObject('/Encoding'): NameObject('/WinAnsiEncoding'),
+                            }
+                        )
+                    }
+                )
+            }
+        )
+        text = (
+            b'BT /F1 11 Tf 16 TL 46 746 Td\n'
+            + b'\n'.join(b'(' + pdf_text(line) + b') Tj T*' for line in lines[offset : offset + 45])
+            + b'\nET'
+        )
         stream = DecodedStreamObject()
         stream.set_data(text)
         page.replace_contents(stream)
@@ -175,7 +196,9 @@ def generate_artifact(title: str, content: str, fmt: str, rows: list[list[str]] 
         result = _spreadsheet(title, rows if rows is not None else table_rows(content))
     elif fmt == 'csv':
         out = io.StringIO(newline='')
-        csv.writer(out).writerows([_csv_cell(str(item)) for item in row] for row in (rows if rows is not None else table_rows(content)))
+        csv.writer(out).writerows(
+            [_csv_cell(str(item)) for item in row] for row in (rows if rows is not None else table_rows(content))
+        )
         result = out.getvalue().encode('utf-8-sig')
     elif fmt == 'docx':
         result = _document(title, content)

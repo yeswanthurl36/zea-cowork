@@ -19,16 +19,31 @@ export default defineConfig({
 				{ src: 'node_modules/react-dom/umd/react-dom.production.min.js', dest: 'artifact-runtime' },
 				{ src: 'node_modules/typescript/lib/typescript.js', dest: 'artifact-runtime' },
 				{ src: 'node_modules/@tailwindcss/browser/dist/index.global.js', dest: 'artifact-runtime' },
-                { src: 'node_modules/lucide-react/dist/umd/lucide-react.min.js', dest: 'artifact-runtime' },
-                { src: 'node_modules/framer-motion/dist/framer-motion.js', dest: 'artifact-runtime' },
-                { src: 'node_modules/canvas-confetti/dist/confetti.browser.js', dest: 'artifact-runtime' },
-                { src: 'node_modules/lucide-react/LICENSE', dest: 'licenses/artifact-runtime/lucide-react' },
-                { src: 'node_modules/framer-motion/LICENSE.md', dest: 'licenses/artifact-runtime/framer-motion' },
-                { src: 'node_modules/canvas-confetti/LICENSE', dest: 'licenses/artifact-runtime/canvas-confetti' },
+				{ src: 'node_modules/lucide-react/dist/umd/lucide-react.min.js', dest: 'artifact-runtime' },
+				{ src: 'node_modules/framer-motion/dist/framer-motion.js', dest: 'artifact-runtime' },
+				{ src: 'node_modules/canvas-confetti/dist/confetti.browser.js', dest: 'artifact-runtime' },
+				{
+					src: 'node_modules/lucide-react/LICENSE',
+					dest: 'licenses/artifact-runtime/lucide-react'
+				},
+				{
+					src: 'node_modules/framer-motion/LICENSE.md',
+					dest: 'licenses/artifact-runtime/framer-motion'
+				},
+				{
+					src: 'node_modules/canvas-confetti/LICENSE',
+					dest: 'licenses/artifact-runtime/canvas-confetti'
+				},
 				{ src: 'node_modules/react/LICENSE', dest: 'licenses/artifact-runtime/react' },
 				{ src: 'node_modules/react-dom/LICENSE', dest: 'licenses/artifact-runtime/react-dom' },
-				{ src: 'node_modules/typescript/LICENSE.txt', dest: 'licenses/artifact-runtime/typescript' },
-				{ src: 'node_modules/@tailwindcss/browser/LICENSE', dest: 'licenses/artifact-runtime/tailwind' },
+				{
+					src: 'node_modules/typescript/LICENSE.txt',
+					dest: 'licenses/artifact-runtime/typescript'
+				},
+				{
+					src: 'node_modules/@tailwindcss/browser/LICENSE',
+					dest: 'licenses/artifact-runtime/tailwind'
+				},
 				{ src: 'node_modules/chart.js/dist/chart.umd.min.js', dest: 'visualizations' },
 				{ src: 'node_modules/dompurify/dist/purify.min.js', dest: 'visualizations' },
 				{ src: 'node_modules/chart.js/LICENSE.md', dest: 'licenses/visualizations/chartjs' },

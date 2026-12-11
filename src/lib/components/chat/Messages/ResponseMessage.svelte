@@ -67,7 +67,7 @@
 	import RegenerateMenu from './ResponseMessage/RegenerateMenu.svelte';
 	import StatusHistory from './ResponseMessage/StatusHistory.svelte';
 	import ZeaCore from '../../home/ZeaCore.svelte';
-	import {conversationCoreState,coreStateLabel} from '../../home/zeaCoreState';
+	import { conversationCoreState, coreStateLabel } from '../../home/zeaCoreState';
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import OutputEditView from './OutputEditView.svelte';
 	import { getOutputText, replaceOutputMessageText, type OutputItem } from './structuredOutput';
@@ -231,9 +231,15 @@
 
 	$: parentMessage = history.messages[message?.parentId];
 	$: statusEntries = message?.statusHistory ?? [...(message?.status ? [message?.status] : [])];
-	$: latestImageStatus = [...statusEntries].reverse().find((entry) =>
-		entry?.action === 'image_generation' || /^(Creating image|Generating image|Image created|An error occurred while generating an image)/i.test(entry?.description ?? '')
-	);
+	$: latestImageStatus = [...statusEntries]
+		.reverse()
+		.find(
+			(entry) =>
+				entry?.action === 'image_generation' ||
+				/^(Creating image|Generating image|Image created|An error occurred while generating an image)/i.test(
+					entry?.description ?? ''
+				)
+		);
 	$: showImageGenerationCard = !message.done && !!latestImageStatus && !latestImageStatus.done;
 	$: hasVisibleStatus =
 		(model?.info?.meta?.capabilities?.status_updates ?? true) &&
@@ -756,16 +762,20 @@
 
 {#key message.id}
 	<div
-		class="zea-response flex w-full message-{message.id}" data-zea-streaming={message.done === false} data-response-state={conversationCoreState(message,message.done===false,null)}
+		class="zea-response flex w-full message-{message.id}"
+		data-zea-streaming={message.done === false}
+		data-response-state={conversationCoreState(message, message.done === false, null)}
 		id="message-{message.id}"
 		dir={$settings.chatDirection}
 		style="scroll-margin-top: 3rem;"
 	>
 		<div class={`shrink-0 ltr:mr-2 rtl:ml-2 hidden @lg:flex mt-0.5 `}>
-			{#if message.done===false&&!compactPreview}<div class="zea-response-orb"><ZeaCore mini cinematic state={conversationCoreState(message,true,null)} /></div>{:else}<ProfileImage
-				src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
-				className={'size-7 assistant-message-profile-image'}
-			/>{/if}
+			{#if message.done === false && !compactPreview}<div class="zea-response-orb">
+					<ZeaCore mini cinematic state={conversationCoreState(message, true, null)} />
+				</div>{:else}<ProfileImage
+					src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
+					className={'size-7 assistant-message-profile-image'}
+				/>{/if}
 		</div>
 
 		<div class="flex-auto w-0 pl-1 relative">
@@ -782,7 +792,9 @@
 					{#if showSelectedModel}
 						<span class="truncate text-base-500">{selectedModelName}</span>
 					{/if}
-					<span class="zea-response-chip">{coreStateLabel[conversationCoreState(message,message.done===false,null)]}</span>
+					<span class="zea-response-chip"
+						>{coreStateLabel[conversationCoreState(message, message.done === false, null)]}</span
+					>
 				</Name>
 			{/if}
 
@@ -818,7 +830,10 @@
 								{#each message.files.filter( (f) => ['image', 'video', 'file'].includes(f.type) ) as file}
 									<div class="min-w-0 max-w-full">
 										{#if file.type === 'image' || (file?.content_type ?? '').startsWith('image/')}
-											<GeneratedImageCard src={file.url} alt={file.name || $i18n.t('Generated Image')} />
+											<GeneratedImageCard
+												src={file.url}
+												alt={file.name || $i18n.t('Generated Image')}
+											/>
 										{:else if file.type === 'video' || (file?.content_type ?? '').startsWith('video/')}
 											<!-- svelte-ignore a11y-media-has-caption -->
 											<video

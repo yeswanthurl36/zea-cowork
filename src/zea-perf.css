@@ -15,7 +15,16 @@ html[data-zea-perf='on'] *::after {
 html[data-zea-perf='on'] .app {
 	background-image: none !important;
 }
-html[data-zea-perf='on'] :is(#sidebar, .zea-conversation-telemetry, .modal > div, [role='menu'], .zea-code, .zea-response, [data-composer-id]) {
+html[data-zea-perf='on']
+	:is(
+		#sidebar,
+		.zea-conversation-telemetry,
+		.modal > div,
+		[role='menu'],
+		.zea-code,
+		.zea-response,
+		[data-composer-id]
+	) {
 	background-image: none !important;
 	background-color: var(--zea-panel, var(--app-bg)) !important;
 }

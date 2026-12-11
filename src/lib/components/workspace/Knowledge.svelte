@@ -585,9 +585,13 @@
 					</Loader>
 				{/if}
 			{:else}
-				<ZeaEmptyState icon="knowledge" title={hasFilters ? $i18n.t('No knowledge found') : $i18n.t('No knowledge yet')} hint={hasFilters
-								? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
-								: $i18n.t('Items you create or that are shared with you will appear here.')} />
+				<ZeaEmptyState
+					icon="knowledge"
+					title={hasFilters ? $i18n.t('No knowledge found') : $i18n.t('No knowledge yet')}
+					hint={hasFilters
+						? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
+						: $i18n.t('Items you create or that are shared with you will appear here.')}
+				/>
 			{/if}
 		{:else}
 			<div class="w-full h-full flex justify-center items-center py-10">

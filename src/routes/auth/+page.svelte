@@ -309,7 +309,9 @@
 					</div>
 				{:else}
 					<div class="my-auto flex flex-col justify-center items-center">
-						<div class="zea-auth-field"><ZeaCore compact cinematic /><span>OPERATOR AUTHENTICATION</span></div>
+						<div class="zea-auth-field">
+							<ZeaCore compact cinematic /><span>OPERATOR AUTHENTICATION</span>
+						</div>
 						<div
 							id="auth-login-card"
 							class=" sm:max-w-md my-auto sm:pb-10 w-full dark:text-base-100"

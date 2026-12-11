@@ -4,7 +4,7 @@
  * Message cards use translucent fills without blur so long chats stay smooth; blur is kept for
  * the few large surfaces (sidebar, top bar, composer, dialogs, menus).
  */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) {
 	--g-fill: color-mix(in srgb, var(--zea-panel) 60%, transparent);
 	--g-fill-strong: color-mix(in srgb, var(--zea-panel) 76%, transparent);
 	--g-edge: color-mix(in srgb, var(--zea-accent) 28%, rgba(255, 255, 255, 0.35));
@@ -12,62 +12,93 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) {
 	--g-shadow: 0 18px 40px -24px rgba(20, 60, 80, 0.5);
 	--g-blur: blur(20px) saturate(165%);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]).dark {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']).dark {
 	--g-edge: color-mix(in srgb, var(--zea-accent) 30%, rgba(255, 255, 255, 0.08));
 	--g-hi: rgba(255, 255, 255, 0.13);
 	--g-shadow: 0 22px 46px -24px rgba(0, 0, 0, 0.8);
 }
 
 /* Soft colour behind everything, so the glass has something to catch. */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .app {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .app {
 	background:
-		radial-gradient(62vmax 50vmax at 6% 4%, color-mix(in srgb, var(--zea-accent) 32%, transparent), transparent 62%),
-		radial-gradient(54vmax 44vmax at 96% 10%, color-mix(in srgb, var(--zea-amber) 24%, transparent), transparent 60%),
-		radial-gradient(58vmax 50vmax at 88% 100%, color-mix(in srgb, #7c6cff 26%, transparent), transparent 62%),
-		radial-gradient(50vmax 42vmax at 0% 96%, color-mix(in srgb, var(--zea-accent) 20%, transparent), transparent 60%),
+		radial-gradient(
+			62vmax 50vmax at 6% 4%,
+			color-mix(in srgb, var(--zea-accent) 32%, transparent),
+			transparent 62%
+		),
+		radial-gradient(
+			54vmax 44vmax at 96% 10%,
+			color-mix(in srgb, var(--zea-amber) 24%, transparent),
+			transparent 60%
+		),
+		radial-gradient(
+			58vmax 50vmax at 88% 100%,
+			color-mix(in srgb, #7c6cff 26%, transparent),
+			transparent 62%
+		),
+		radial-gradient(
+			50vmax 42vmax at 0% 96%,
+			color-mix(in srgb, var(--zea-accent) 20%, transparent),
+			transparent 60%
+		),
 		var(--app-bg);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .app > div:first-child,
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #chat-pane {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .app > div:first-child,
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) #chat-pane {
 	background-color: transparent;
 }
 /* The blueprint grid stays, but quieter, so it does not fight the glass. */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #chat-pane {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) #chat-pane {
 	background-image:
 		radial-gradient(ellipse at 50% 16%, var(--zea-glow), transparent 55%),
 		linear-gradient(color-mix(in srgb, var(--zea-line) 40%, transparent) 1px, transparent 1px),
-		linear-gradient(90deg, color-mix(in srgb, var(--zea-line) 40%, transparent) 1px, transparent 1px);
+		linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--zea-line) 40%, transparent) 1px,
+			transparent 1px
+		);
 }
 
 /* Sidebar */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #sidebar {
-	background:
-		linear-gradient(180deg, color-mix(in srgb, var(--zea-panel) 58%, transparent), color-mix(in srgb, var(--zea-chrome) 38%, transparent));
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) #sidebar {
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--zea-panel) 58%, transparent),
+		color-mix(in srgb, var(--zea-chrome) 38%, transparent)
+	);
 	-webkit-backdrop-filter: var(--g-blur);
 	backdrop-filter: var(--g-blur);
 	border-inline-end: 1px solid var(--g-edge);
 	box-shadow: inset -1px 0 0 var(--g-hi);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #sidebar [id^='sidebar-'][id$='-button'],
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #sidebar-chat-item {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	#sidebar
+	[id^='sidebar-'][id$='-button'],
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) #sidebar-chat-item {
 	border-radius: 13px;
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #sidebar [id^='sidebar-'][id$='-button']:hover,
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #sidebar-chat-item:hover {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	#sidebar
+	[id^='sidebar-'][id$='-button']:hover,
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) #sidebar-chat-item:hover {
 	background-color: color-mix(in srgb, var(--zea-accent) 12%, transparent);
 	box-shadow:
 		inset 0 1px 0 var(--g-hi),
 		0 0 0 1px var(--g-edge);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) #sidebar-new-chat-button {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) #sidebar-new-chat-button {
 	border-radius: 15px;
 	border: 1px solid var(--g-edge);
-	background: linear-gradient(135deg, color-mix(in srgb, var(--zea-accent) 24%, transparent), color-mix(in srgb, var(--zea-amber) 14%, transparent));
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--zea-accent) 24%, transparent),
+		color-mix(in srgb, var(--zea-amber) 14%, transparent)
+	);
 	box-shadow:
 		inset 0 1px 0 var(--g-hi),
 		0 10px 22px -16px var(--zea-accent);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-sidebar-status {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-sidebar-status {
 	border-radius: 16px;
 	border-color: var(--g-edge);
 	background: color-mix(in srgb, var(--zea-accent) 11%, transparent);
@@ -77,17 +108,19 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-sideb
 }
 
 /* Tabs and the top bar */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .app [role='tab'] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .app [role='tab'] {
 	border-radius: 13px;
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .app [role='tab'][aria-selected='true'] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.app
+	[role='tab'][aria-selected='true'] {
 	border-color: var(--g-edge);
 	background: color-mix(in srgb, var(--zea-accent) 16%, transparent);
 	box-shadow:
 		inset 0 1px 0 var(--g-hi),
 		0 8px 18px -12px var(--zea-accent);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-conversation-telemetry {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-conversation-telemetry {
 	background: color-mix(in srgb, var(--zea-panel) 52%, transparent);
 	-webkit-backdrop-filter: var(--g-blur);
 	backdrop-filter: var(--g-blur);
@@ -96,7 +129,7 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-conve
 		inset 0 -1px 0 var(--g-hi),
 		0 14px 30px -24px rgba(0, 0, 0, 0.6);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-activity-toggle {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-activity-toggle {
 	border-radius: 999px;
 	border-color: var(--g-edge);
 	background: var(--g-fill-strong);
@@ -104,57 +137,81 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-activ
 	backdrop-filter: blur(10px);
 	box-shadow: inset 0 1px 0 var(--g-hi);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-telemetry-context {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-telemetry-context {
 	border-radius: 999px;
 	border-color: var(--g-edge);
 }
 
 /* Messages */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-conversation .zea-response {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-chat-conversation
+	.zea-response {
 	padding: 18px 21px;
 	border-radius: 26px;
 	border: 1px solid var(--g-edge);
 	background:
-		radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--zea-accent) 11%, transparent), transparent 60%),
-		linear-gradient(145deg, color-mix(in srgb, var(--zea-panel) 76%, transparent), color-mix(in srgb, var(--zea-panel) 46%, transparent));
+		radial-gradient(
+			120% 90% at 0% 0%,
+			color-mix(in srgb, var(--zea-accent) 11%, transparent),
+			transparent 60%
+		),
+		linear-gradient(
+			145deg,
+			color-mix(in srgb, var(--zea-panel) 76%, transparent),
+			color-mix(in srgb, var(--zea-panel) 46%, transparent)
+		);
 	box-shadow:
 		var(--g-shadow),
 		inset 0 1px 0 var(--g-hi),
 		inset 3px 0 0 color-mix(in srgb, var(--zea-accent) 75%, transparent);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-conversation .zea-response[data-zea-streaming='true'] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-chat-conversation
+	.zea-response[data-zea-streaming='true'] {
 	box-shadow:
 		var(--g-shadow),
 		inset 0 1px 0 var(--g-hi),
 		inset 3px 0 0 var(--zea-amber);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-conversation .zea-user-packet {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-chat-conversation
+	.zea-user-packet {
 	padding: 11px 18px;
 	border-radius: 26px 26px 8px 26px;
 	border: 1px solid var(--g-edge);
-	background: linear-gradient(135deg, color-mix(in srgb, var(--zea-accent) 22%, transparent), color-mix(in srgb, var(--zea-amber) 13%, transparent));
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--zea-accent) 22%, transparent),
+		color-mix(in srgb, var(--zea-amber) 13%, transparent)
+	);
 	box-shadow:
 		var(--g-shadow),
 		inset 0 1px 0 var(--g-hi),
 		inset -3px 0 0 color-mix(in srgb, var(--zea-amber) 70%, transparent);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-step-group {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-step-group {
 	border-radius: 16px;
 	border-color: var(--g-edge);
 	background: color-mix(in srgb, var(--zea-panel) 40%, transparent);
 	box-shadow: inset 0 1px 0 var(--g-hi);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-response-chip {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-response-chip {
 	border-radius: 999px;
 	border-color: var(--g-edge);
 	background: color-mix(in srgb, var(--zea-panel) 55%, transparent);
 }
 
 /* Composer */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-conversation [data-composer-id] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-chat-conversation
+	[data-composer-id] {
 	border-radius: 28px;
 	border: 1px solid var(--g-edge);
-	background: linear-gradient(145deg, color-mix(in srgb, var(--zea-panel) 70%, transparent), color-mix(in srgb, var(--zea-panel) 46%, transparent));
+	background: linear-gradient(
+		145deg,
+		color-mix(in srgb, var(--zea-panel) 70%, transparent),
+		color-mix(in srgb, var(--zea-panel) 46%, transparent)
+	);
 	-webkit-backdrop-filter: var(--g-blur);
 	backdrop-filter: var(--g-blur);
 	box-shadow:
@@ -162,25 +219,31 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-
 		inset 0 1px 0 var(--g-hi),
 		inset 0 0 44px var(--zea-glow);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-conversation [data-composer-id]:focus-within {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-chat-conversation
+	[data-composer-id]:focus-within {
 	border-color: var(--zea-accent);
 	box-shadow:
 		0 0 0 3px color-mix(in srgb, var(--zea-accent) 18%, transparent),
 		0 0 46px -14px var(--zea-accent),
 		inset 0 1px 0 var(--g-hi);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-conversation [data-composer-id][data-zea-state='working'] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-chat-conversation
+	[data-composer-id][data-zea-state='working'] {
 	border-color: var(--zea-amber);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-chat-conversation [data-composer-id][data-zea-state='voice'] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-chat-conversation
+	[data-composer-id][data-zea-state='voice'] {
 	border-color: #69d8bb;
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-command-strip {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-command-strip {
 	border-radius: 28px 28px 0 0;
 	border-bottom-color: var(--g-edge);
 	background: color-mix(in srgb, var(--zea-accent) 8%, transparent);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-composer-modes button {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-composer-modes button {
 	border-radius: 999px;
 	padding: 5px 12px;
 	border-color: var(--g-edge);
@@ -191,11 +254,11 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-compo
 }
 
 /* Dialogs, menus and the command palette */
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .modal {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .modal {
 	-webkit-backdrop-filter: blur(10px) saturate(130%);
 	backdrop-filter: blur(10px) saturate(130%);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .modal > div {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .modal > div {
 	border-radius: 28px;
 	border: 1px solid var(--g-edge);
 	background: color-mix(in srgb, var(--zea-panel) 76%, transparent);
@@ -205,8 +268,8 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .modal > d
 		0 34px 90px -24px rgba(0, 0, 0, 0.6),
 		inset 0 1px 0 var(--g-hi);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .app [role='menu'],
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .modal [role='menu'] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .app [role='menu'],
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .modal [role='menu'] {
 	border-radius: 18px;
 	border: 1px solid var(--g-edge);
 	background: color-mix(in srgb, var(--zea-panel) 80%, transparent);
@@ -216,53 +279,70 @@ html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .modal [ro
 		0 22px 50px -22px rgba(0, 0, 0, 0.55),
 		inset 0 1px 0 var(--g-hi);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-palette {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-palette {
 	background: transparent;
 	border-color: transparent;
 	box-shadow: none;
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-palette .palette-input {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-palette .palette-input {
 	border-radius: 18px;
 	border-color: var(--g-edge);
 	background: var(--g-fill);
 	box-shadow: inset 0 1px 0 var(--g-hi);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-palette .zea-palette-item {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-palette
+	.zea-palette-item {
 	border-radius: 16px;
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-palette .zea-palette-item[data-selected='true'] {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+	.zea-palette
+	.zea-palette-item[data-selected='true'] {
 	background: color-mix(in srgb, var(--zea-accent) 14%, transparent);
 	border-color: var(--g-edge);
 	box-shadow:
 		inset 0 1px 0 var(--g-hi),
 		0 8px 20px -16px var(--zea-accent);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-palette .command-icon {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-palette .command-icon {
 	border-radius: 12px;
 	background: var(--g-fill);
 	border-color: var(--g-edge);
 }
-html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) .zea-palette header {
+html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) .zea-palette header {
 	background: radial-gradient(ellipse at 0% 0%, var(--zea-glow), transparent 75%);
 }
 
 /* Transparency off: solid panels, no blur. */
 @media (prefers-reduced-transparency: reduce) {
-	html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) {
+	html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal']) {
 		--g-fill: var(--zea-panel);
 		--g-fill-strong: var(--zea-panel);
 		--g-blur: none;
 	}
-	html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) :is(#sidebar, .zea-conversation-telemetry, .zea-activity-toggle, .zea-sidebar-status, .zea-composer-modes button, [data-composer-id], .modal, .modal > div, [role='menu']) {
+	html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+		:is(
+			#sidebar,
+			.zea-conversation-telemetry,
+			.zea-activity-toggle,
+			.zea-sidebar-status,
+			.zea-composer-modes button,
+			[data-composer-id],
+			.modal,
+			.modal > div,
+			[role='menu']
+		) {
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
 	}
-	html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) :is(.modal > div, [role='menu'], .zea-conversation-telemetry, #sidebar) {
+	html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+		:is(.modal > div, [role='menu'], .zea-conversation-telemetry, #sidebar) {
 		background: var(--zea-panel);
 	}
 }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-	html[data-zea-command="on"]:not(.her):not([data-zea-theme="minimal"]) :is(.modal > div, [role='menu'], .zea-conversation-telemetry, #sidebar) {
+	html[data-zea-command='on']:not(.her):not([data-zea-theme='minimal'])
+		:is(.modal > div, [role='menu'], .zea-conversation-telemetry, #sidebar) {
 		background: var(--zea-panel);
 	}
 }

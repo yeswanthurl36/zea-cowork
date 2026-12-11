@@ -267,7 +267,7 @@
 	export let selectedVideoModelId = '';
 	export let webSearchEnabled = false;
 	export let codeInterpreterEnabled = false;
-export let sourceDeliveryEnabled = false;
+	export let sourceDeliveryEnabled = false;
 	export let toolApprovalMode = 'full';
 	export let onToolApprovalModeChange: Function = () => {};
 
@@ -2239,7 +2239,7 @@ export let sourceDeliveryEnabled = false;
 						<div
 							id={inputId === 'chat-input' ? 'message-input-container' : `${inputId}-wrapper`}
 							data-composer-id={inputId}
-							data-zea-state={callActive ? "voice" : isActive ? "working" : "ready"}
+							data-zea-state={callActive ? 'voice' : isActive ? 'working' : 'ready'}
 							inert={disabled && !isActive}
 							class="flex-1 flex flex-col relative w-full shadow-[0_6px_24px_-4px_rgba(0,0,0,0.1)] rounded-3xl border {$temporary
 								? 'border-dashed border-base-300/70 dark:border-base-700/70'
@@ -2251,8 +2251,67 @@ export let sourceDeliveryEnabled = false;
 								: ''} transition px-0.5 bg-base-0/80 dark:bg-[color-mix(in_oklab,var(--color-base-850)_55%,var(--color-base-900))]/90 backdrop-blur-md dark:text-base-100"
 							dir={$settings?.chatDirection ?? 'auto'}
 						>
-							<div class="zea-command-strip"><span><i></i>{callActive ? "VOICE CHANNEL" : isActive ? "PROCESSING REQUEST" : "COMMAND INPUT"}</span><button type="button" title="Show conversation status" on:click={() => showStatusPanel = !showStatusPanel} aria-expanded={showStatusPanel}>{($statusContextUsage?.estimated_tokens ?? $statusContextUsage?.tokens) != null ? `${Number($statusContextUsage?.estimated_tokens ?? $statusContextUsage?.tokens).toLocaleString()} tokens` : "Context"} <span aria-hidden="true">↗</span></button></div>
-							<div class="zea-composer-modes"><span class="zea-mode-label">MODES</span><button type="button" title="Return complete named source files in chat instead of running Python" aria-pressed={sourceDeliveryEnabled} disabled={disabled} on:click={()=>{sourceDeliveryEnabled=!sourceDeliveryEnabled;if(sourceDeliveryEnabled)codeInterpreterEnabled=false;}}><span aria-hidden="true">⌘</span> Source</button>{#if showWebSearchButton&&$visibleControls['chat.selected_web_search']}<button type="button" aria-pressed={webSearchEnabled} disabled={disabled} on:click={()=>{webSearchEnabled=!webSearchEnabled;onWebSearchToggle(webSearchEnabled);}}><span aria-hidden="true">⌕</span> Research</button>{/if}{#if showImageGenerationButton&&$visibleControls['chat.selected_image_generation']}<button type="button" aria-pressed={imageGenerationEnabled} disabled={disabled} on:click={()=>imageGenerationEnabled=!imageGenerationEnabled}><span aria-hidden="true">◇</span> Image</button>{/if}{#if showCodeInterpreterButton&&$visibleControls['chat.selected_code_interpreter']}<button type="button" aria-pressed={codeInterpreterEnabled} disabled={disabled} on:click={()=>{codeInterpreterEnabled=!codeInterpreterEnabled;if(codeInterpreterEnabled)sourceDeliveryEnabled=false;}} title="Execute Python for calculations and data tasks"><span aria-hidden="true">⌘</span> Run Python</button>{/if}{#if showVideoGenerationButton&&$visibleControls['chat.selected_video_generation']}<button type="button" aria-pressed={videoGenerationEnabled} disabled={disabled} on:click={()=>videoGenerationEnabled=!videoGenerationEnabled}><span aria-hidden="true">▷</span> Video</button>{/if}<span class="zea-mode-status">{files.length?`${files.length} attached`:"Text ready"}</span></div>
+							<div class="zea-command-strip">
+								<span
+									><i></i>{callActive
+										? 'VOICE CHANNEL'
+										: isActive
+											? 'PROCESSING REQUEST'
+											: 'COMMAND INPUT'}</span
+								><button
+									type="button"
+									title="Show conversation status"
+									on:click={() => (showStatusPanel = !showStatusPanel)}
+									aria-expanded={showStatusPanel}
+									>{($statusContextUsage?.estimated_tokens ?? $statusContextUsage?.tokens) != null
+										? `${Number($statusContextUsage?.estimated_tokens ?? $statusContextUsage?.tokens).toLocaleString()} tokens`
+										: 'Context'} <span aria-hidden="true">↗</span></button
+								>
+							</div>
+							<div class="zea-composer-modes">
+								<span class="zea-mode-label">MODES</span><button
+									type="button"
+									title="Return complete named source files in chat instead of running Python"
+									aria-pressed={sourceDeliveryEnabled}
+									{disabled}
+									on:click={() => {
+										sourceDeliveryEnabled = !sourceDeliveryEnabled;
+										if (sourceDeliveryEnabled) codeInterpreterEnabled = false;
+									}}><span aria-hidden="true">⌘</span> Source</button
+								>{#if showWebSearchButton && $visibleControls['chat.selected_web_search']}<button
+										type="button"
+										aria-pressed={webSearchEnabled}
+										{disabled}
+										on:click={() => {
+											webSearchEnabled = !webSearchEnabled;
+											onWebSearchToggle(webSearchEnabled);
+										}}><span aria-hidden="true">⌕</span> Research</button
+									>{/if}{#if showImageGenerationButton && $visibleControls['chat.selected_image_generation']}<button
+										type="button"
+										aria-pressed={imageGenerationEnabled}
+										{disabled}
+										on:click={() => (imageGenerationEnabled = !imageGenerationEnabled)}
+										><span aria-hidden="true">◇</span> Image</button
+									>{/if}{#if showCodeInterpreterButton && $visibleControls['chat.selected_code_interpreter']}<button
+										type="button"
+										aria-pressed={codeInterpreterEnabled}
+										{disabled}
+										on:click={() => {
+											codeInterpreterEnabled = !codeInterpreterEnabled;
+											if (codeInterpreterEnabled) sourceDeliveryEnabled = false;
+										}}
+										title="Execute Python for calculations and data tasks"
+										><span aria-hidden="true">⌘</span> Run Python</button
+									>{/if}{#if showVideoGenerationButton && $visibleControls['chat.selected_video_generation']}<button
+										type="button"
+										aria-pressed={videoGenerationEnabled}
+										{disabled}
+										on:click={() => (videoGenerationEnabled = !videoGenerationEnabled)}
+										><span aria-hidden="true">▷</span> Video</button
+									>{/if}<span class="zea-mode-status"
+									>{files.length ? `${files.length} attached` : 'Text ready'}</span
+								>
+							</div>
 							{#if atSelectedModel !== undefined}
 								<div class="px-2.5 pt-2.5 text-left w-full flex flex-col z-10">
 									<div class="flex items-center justify-between w-full">

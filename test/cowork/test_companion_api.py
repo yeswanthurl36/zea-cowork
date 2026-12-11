@@ -86,8 +86,18 @@ class CompanionAPITests(unittest.TestCase):
         asyncio.run(save())
 
     def task(self, task_id, due, assignee='employee-1'):
-        return CoworkTask(id=task_id, owner_id=assignee, assignee_id=assignee, title=task_id, description='',
-                          status='todo', priority='normal', due_date=due, created_at=1, updated_at=1)
+        return CoworkTask(
+            id=task_id,
+            owner_id=assignee,
+            assignee_id=assignee,
+            title=task_id,
+            description='',
+            status='todo',
+            priority='normal',
+            due_date=due,
+            created_at=1,
+            updated_at=1,
+        )
 
     def enable(self, **values):
         response = self.client.put('/preferences', json=values)
@@ -99,7 +109,7 @@ class CompanionAPITests(unittest.TestCase):
         return response.json()
 
     def act(self, event, action):
-        return self.client.post(f"/events/{event['id']}/action", json={'action': action})
+        return self.client.post(f'/events/{event["id"]}/action', json={'action': action})
 
     def test_nothing_is_read_or_shown_until_enabled(self):
         self.add(self.task('Mine', '2026-12-07'))
@@ -112,8 +122,12 @@ class CompanionAPITests(unittest.TestCase):
         self.assertEqual([e['title'] for e in self.due()], ['Due today: Mine'])
 
     def test_only_real_assigned_tasks_and_done_completes_them(self):
-        self.add(self.task('Late', '2026-12-04'), self.task('Later', '2026-12-20'), self.task('Undated', None),
-                 self.task('Theirs', '2026-12-07', 'employee-2'))
+        self.add(
+            self.task('Late', '2026-12-04'),
+            self.task('Later', '2026-12-20'),
+            self.task('Undated', None),
+            self.task('Theirs', '2026-12-07', 'employee-2'),
+        )
         self.enable(tasks_enabled=True, access_tasks=True)
         events = self.due()
         self.assertEqual([e['title'] for e in events], ['Overdue: Late'])
@@ -173,16 +187,24 @@ class CompanionAPITests(unittest.TestCase):
         remaining = self.client.get('/reminders').json()
         self.assertEqual([(r['title'], r['next_at']) for r in remaining], [('Daily', now + 60 + 86400)])
         self.login_as('employee-2')
-        self.assertEqual(self.client.delete(f"/reminders/{remaining[0]['id']}").status_code, 404)
+        self.assertEqual(self.client.delete(f'/reminders/{remaining[0]["id"]}').status_code, 404)
 
     def test_notes_meetings_briefing_and_eod(self):
         content = {'md': '- [ ] Send the quote\n- [x] Already sent\nPlain text', 'html': '', 'json': None}
-        self.add(Note(id='n1', user_id='employee-1', title='Standup', data={'content': content}, created_at=1, updated_at=1),
-                 Note(id='n2', user_id='employee-2', title='Private', data={'content': content}, created_at=1, updated_at=1))
+        self.add(
+            Note(id='n1', user_id='employee-1', title='Standup', data={'content': content}, created_at=1, updated_at=1),
+            Note(id='n2', user_id='employee-2', title='Private', data={'content': content}, created_at=1, updated_at=1),
+        )
         begins = int(NOW.timestamp()) + 600
         self.meetings.return_value = [('m1', 'Design review', 'Room 2', begins)]
-        self.enable(access_notes=True, notes_enabled=True, access_calendar=True, meetings_enabled=True,
-                    briefing_enabled=True, eod_enabled=True)
+        self.enable(
+            access_notes=True,
+            notes_enabled=True,
+            access_calendar=True,
+            meetings_enabled=True,
+            briefing_enabled=True,
+            eod_enabled=True,
+        )
         events = {e['kind']: e for e in self.due()}
         self.assertEqual(set(events), {'note', 'meeting', 'briefing'})
         self.assertEqual(events['note']['title'], '1 open action item in “Standup”')
@@ -202,8 +224,20 @@ class CompanionAPITests(unittest.TestCase):
         Clock.current = NOW.replace(hour=17, minute=45)
         self.enable(eod_enabled=True)
         self.assertEqual([e['kind'] for e in self.due()], ['eod'])
-        self.add(CoworkReport(id='r1', owner_id='employee-1', report_date='2026-12-07', completed='', in_progress='',
-                              blockers='', tomorrow='', status='submitted', created_at=1, updated_at=1))
+        self.add(
+            CoworkReport(
+                id='r1',
+                owner_id='employee-1',
+                report_date='2026-12-07',
+                completed='',
+                in_progress='',
+                blockers='',
+                tomorrow='',
+                status='submitted',
+                created_at=1,
+                updated_at=1,
+            )
+        )
         self.assertEqual(self.due(), [])
 
     def test_invalid_preferences_are_rejected(self):

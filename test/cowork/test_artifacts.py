@@ -15,10 +15,17 @@ class ArtifactTests(unittest.TestCase):
         content = 'Name,Status\nExample,Done'
         excel = load_workbook(io.BytesIO(generate_artifact('Report', content, 'xlsx')))
         self.assertEqual(excel.active['B4'].value, 'Done')
-        self.assertEqual(Document(io.BytesIO(generate_artifact('Report', content, 'docx'))).paragraphs[0].text, 'Report')
+        self.assertEqual(
+            Document(io.BytesIO(generate_artifact('Report', content, 'docx'))).paragraphs[0].text, 'Report'
+        )
         self.assertEqual(len(Presentation(io.BytesIO(generate_artifact('Report', content, 'pptx'))).slides), 2)
-        self.assertIn('Report', PdfReader(io.BytesIO(generate_artifact('Report', content, 'pdf'))).pages[0].extract_text())
-        self.assertEqual(list(csv.reader(io.StringIO(generate_artifact('Report', content, 'csv').decode('utf-8-sig'))))[1], ['Example', 'Done'])
+        self.assertIn(
+            'Report', PdfReader(io.BytesIO(generate_artifact('Report', content, 'pdf'))).pages[0].extract_text()
+        )
+        self.assertEqual(
+            list(csv.reader(io.StringIO(generate_artifact('Report', content, 'csv').decode('utf-8-sig'))))[1],
+            ['Example', 'Done'],
+        )
 
     def test_untrusted_text_is_not_a_formula(self):
         book = load_workbook(io.BytesIO(generate_artifact('=1+1', '=1+1\n=2+2', 'xlsx')))

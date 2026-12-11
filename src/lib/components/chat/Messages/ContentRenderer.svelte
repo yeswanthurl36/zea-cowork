@@ -140,7 +140,11 @@
 
 	const initialContent = content;
 	const initialOutputText = getOutputText(output);
-	$: rawComponent = done ? detectRawReactComponent(extractDetailsBlocks(getOutputText(output) || content || '').plainContent) : undefined;
+	$: rawComponent = done
+		? detectRawReactComponent(
+				extractDetailsBlocks(getOutputText(output) || content || '').plainContent
+			)
+		: undefined;
 	// The final code fence can render after the response is marked done.
 	let hasStreamed = !done;
 	$: if (!done) hasStreamed = true;
@@ -157,8 +161,7 @@
 		) => {
 			const { lang = '', raw = '', text: code = '' } = token;
 			const normalizedLang = lang.toLowerCase();
-			const isArtifact =
-				Boolean(code.trim());
+			const isArtifact = Boolean(code.trim());
 			const artifactId = codeBlockId || `${normalizedLang}:${raw}`;
 			if (!isArtifact || !hasClosingCodeFence(raw) || seenArtifactIds.has(artifactId)) return;
 			// Restored blocks are seen too, so continuing a response cannot reopen them.
@@ -276,8 +279,13 @@
 	{#if rawComponent && onOpenArtifacts && preview && !compactPreview}
 		<div class="rounded-xl border border-base-200 dark:border-base-700 p-4">
 			<div class="font-semibold text-sm">React / Next.js component</div>
-			<div class="text-xs text-base-500 mt-1">Open the source artifact to preview or download the component.</div>
-			<button class="mt-3 rounded-lg bg-base-900 text-white dark:bg-base-100 dark:text-base-900 px-3 py-2 text-sm" on:click={() => previewHandler(rawComponent.content)}>Open artifact</button>
+			<div class="text-xs text-base-500 mt-1">
+				Open the source artifact to preview or download the component.
+			</div>
+			<button
+				class="mt-3 rounded-lg bg-base-900 text-white dark:bg-base-100 dark:text-base-900 px-3 py-2 text-sm"
+				on:click={() => previewHandler(rawComponent.content)}>Open artifact</button
+			>
 			<pre class="mt-3 max-h-64 overflow-auto text-xs"><code>{rawComponent.content}</code></pre>
 		</div>
 	{:else if output?.length}

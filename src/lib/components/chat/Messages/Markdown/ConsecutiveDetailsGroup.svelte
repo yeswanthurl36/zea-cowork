@@ -315,7 +315,12 @@
 			: '';
 </script>
 
-<div {id} class="zea-step-group w-full min-w-0" data-step-active={hasActiveDetails} data-step-error={hasError||hasRejected}>
+<div
+	{id}
+	class="zea-step-group w-full min-w-0"
+	data-step-active={hasActiveDetails}
+	data-step-error={hasError || hasRejected}
+>
 	<div class="flex w-full min-w-0 items-center gap-2">
 		<div
 			role="button"
@@ -361,8 +366,12 @@
 
 				<!-- Summary text -->
 				<div class="flex-1 line-clamp-1">
-					{#if toolCallCount>0&&!hasRejected&&!hasError&&pendingToolTokens.length===0}
-						<span class="zea-step-summary" title={groupLabel||summaryText||actionText}>{toolCallCount} tool {toolCallCount===1?"step":"steps"} · {hasActiveDetails?"In progress":"Recorded"}</span>
+					{#if toolCallCount > 0 && !hasRejected && !hasError && pendingToolTokens.length === 0}
+						<span class="zea-step-summary" title={groupLabel || summaryText || actionText}
+							>{toolCallCount} tool {toolCallCount === 1 ? 'step' : 'steps'} · {hasActiveDetails
+								? 'In progress'
+								: 'Recorded'}</span
+						>
 					{:else if groupLabel}
 						<span
 							class="text-base-400 dark:text-base-500 {hasActiveDetails ? 'shimmer' : ''}"

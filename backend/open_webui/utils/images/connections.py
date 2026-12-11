@@ -145,12 +145,15 @@ def normalize_image_connection(connection: dict[str, Any]) -> dict[str, Any]:
         'id': connection_id,
         'name': str(connection.get('name') or '').strip() or connection_type,
         'type': connection_type,
-        'url': cloudflare_base_url(account_id) if connection_type == 'cloudflare' else str(connection.get('url') or '').strip().rstrip('/'),
+        'url': cloudflare_base_url(account_id)
+        if connection_type == 'cloudflare'
+        else str(connection.get('url') or '').strip().rstrip('/'),
         'key': str(connection.get('key') or ''),
         'config': {
             'enable': bool(config.get('enable', True)),
             'capabilities': {
-                capability: (capability == 'image_generation') if connection_type == 'cloudflare'
+                capability: (capability == 'image_generation')
+                if connection_type == 'cloudflare'
                 else bool((config.get('capabilities') or {}).get(capability, True))
                 for capability in IMAGE_CAPABILITIES
             },

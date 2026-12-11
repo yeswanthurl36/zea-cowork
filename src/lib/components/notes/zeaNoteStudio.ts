@@ -1,21 +1,62 @@
 // Note Studio: per-note look (cover emoji, colour mood) and writing goal, kept on this device.
 import { writable } from 'svelte/store';
 
-export type NoteMood = 'none' | 'sky' | 'mint' | 'sunset' | 'lavender' | 'rose' | 'graphite' | 'matrix';
+export type NoteMood =
+	| 'none'
+	| 'sky'
+	| 'mint'
+	| 'sunset'
+	| 'lavender'
+	| 'rose'
+	| 'graphite'
+	| 'matrix';
 export type NoteStyle = { emoji: string; mood: NoteMood; goal: number };
 
 export const MOODS: { id: NoteMood; label: string; gradient: string }[] = [
 	{ id: 'none', label: 'None', gradient: 'transparent' },
 	{ id: 'sky', label: 'Sky', gradient: 'linear-gradient(120deg, #5ac8fa, #007aff 55%, #5856d6)' },
 	{ id: 'mint', label: 'Mint', gradient: 'linear-gradient(120deg, #a8f0c6, #34c759 55%, #0a8f6a)' },
-	{ id: 'sunset', label: 'Sunset', gradient: 'linear-gradient(120deg, #ffd166, #ff9f0a 45%, #ff375f)' },
-	{ id: 'lavender', label: 'Lavender', gradient: 'linear-gradient(120deg, #e0c3fc, #af52de 55%, #5e5ce6)' },
+	{
+		id: 'sunset',
+		label: 'Sunset',
+		gradient: 'linear-gradient(120deg, #ffd166, #ff9f0a 45%, #ff375f)'
+	},
+	{
+		id: 'lavender',
+		label: 'Lavender',
+		gradient: 'linear-gradient(120deg, #e0c3fc, #af52de 55%, #5e5ce6)'
+	},
 	{ id: 'rose', label: 'Rose', gradient: 'linear-gradient(120deg, #ffc1cc, #ff6482 55%, #c2185b)' },
-	{ id: 'graphite', label: 'Graphite', gradient: 'linear-gradient(120deg, #8e8e93, #48484a 55%, #1c1c1e)' },
-	{ id: 'matrix', label: 'Terminal', gradient: 'linear-gradient(120deg, #0b141c, #0e3a24 55%, #1f6bff)' }
+	{
+		id: 'graphite',
+		label: 'Graphite',
+		gradient: 'linear-gradient(120deg, #8e8e93, #48484a 55%, #1c1c1e)'
+	},
+	{
+		id: 'matrix',
+		label: 'Terminal',
+		gradient: 'linear-gradient(120deg, #0b141c, #0e3a24 55%, #1f6bff)'
+	}
 ];
 
-export const EMOJIS = ['📝', '💡', '🚀', '📌', '🎯', '📚', '🧠', '🗓️', '✅', '🔥', '🌱', '🎨', '🐞', '💬', '📈', '🐉'];
+export const EMOJIS = [
+	'📝',
+	'💡',
+	'🚀',
+	'📌',
+	'🎯',
+	'📚',
+	'🧠',
+	'🗓️',
+	'✅',
+	'🔥',
+	'🌱',
+	'🎨',
+	'🐞',
+	'💬',
+	'📈',
+	'🐉'
+];
 
 const KEY = 'zeaNoteStudio';
 const DEFAULT: NoteStyle = { emoji: '', mood: 'none', goal: 0 };
@@ -28,14 +69,19 @@ function load(): Record<string, NoteStyle> {
 	}
 }
 
-export const noteStyles = writable<Record<string, NoteStyle>>(typeof localStorage === 'undefined' ? {} : load());
+export const noteStyles = writable<Record<string, NoteStyle>>(
+	typeof localStorage === 'undefined' ? {} : load()
+);
 noteStyles.subscribe((value) => {
 	try {
 		if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, JSON.stringify(value));
 	} catch {}
 });
 
-export const styleFor = (all: Record<string, NoteStyle>, id: string | null | undefined): NoteStyle => ({
+export const styleFor = (
+	all: Record<string, NoteStyle>,
+	id: string | null | undefined
+): NoteStyle => ({
 	...DEFAULT,
 	...(id ? all[id] : {})
 });
@@ -44,14 +90,28 @@ export function setNoteStyle(id: string, patch: Partial<NoteStyle>) {
 	noteStyles.update((all) => ({ ...all, [id]: { ...styleFor(all, id), ...patch } }));
 }
 
-export const gradientFor = (mood: NoteMood) => MOODS.find((m) => m.id === mood)?.gradient ?? 'transparent';
+export const gradientFor = (mood: NoteMood) =>
+	MOODS.find((m) => m.id === mood)?.gradient ?? 'transparent';
 
 /** Focus mode is on while this holds the note id. */
 export const focusNoteId = writable<string | null>(null);
 
-const today = () => new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+const today = () =>
+	new Date().toLocaleDateString(undefined, {
+		weekday: 'long',
+		year: 'numeric',
+		month: 'long',
+		day: 'numeric'
+	});
 
-export const TEMPLATES: { id: string; icon: string; label: string; detail: string; mood: NoteMood; html: () => string }[] = [
+export const TEMPLATES: {
+	id: string;
+	icon: string;
+	label: string;
+	detail: string;
+	mood: NoteMood;
+	html: () => string;
+}[] = [
 	{
 		id: 'meeting',
 		mood: 'sky',

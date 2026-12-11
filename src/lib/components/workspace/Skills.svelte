@@ -707,9 +707,13 @@
 				</div>
 			{/if}
 		{:else}
-			<ZeaEmptyState icon="skills" title={hasFilters ? $i18n.t('No skills found') : $i18n.t('No skills yet')} hint={hasFilters
-							? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
-							: $i18n.t('Items you create or that are shared with you will appear here.')} />
+			<ZeaEmptyState
+				icon="skills"
+				title={hasFilters ? $i18n.t('No skills found') : $i18n.t('No skills yet')}
+				hint={hasFilters
+					? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
+					: $i18n.t('Items you create or that are shared with you will appear here.')}
+			/>
 		{/if}
 	</div>
 

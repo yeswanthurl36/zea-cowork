@@ -203,8 +203,8 @@
 								{#each question.options || [] as option, optionIndex}
 									<button
 										type="button"
-	role="radio"
-	aria-checked={isSelectedOption(question, optionIndex)}
+										role="radio"
+										aria-checked={isSelectedOption(question, optionIndex)}
 										class="zea-ask-option group flex w-full min-w-0 items-baseline gap-2 rounded-lg py-1.5 text-start transition-colors {isSelectedOption(
 											question,
 											optionIndex
@@ -238,7 +238,10 @@
 							</div>
 
 							{#if questionAllowsOther(question)}
-								<div class="zea-ask-option zea-ask-other flex min-w-0 items-baseline gap-2 rounded-lg py-1.5" class:selected={isSelectedOther(question)}>
+								<div
+									class="zea-ask-option zea-ask-other flex min-w-0 items-baseline gap-2 rounded-lg py-1.5"
+									class:selected={isSelectedOther(question)}
+								>
 									<div
 										class="shrink-0 text-xs {isSelectedOther(question)
 											? 'text-base-950 dark:text-base-0'

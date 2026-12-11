@@ -152,7 +152,7 @@
 		| ((instruction: string, file: import('$lib/apis/machines').FilesystemFile) => Promise<void>)
 		| null = null;
 	export let onDraftPrompt: ((text: string) => void) | null = null;
-export let onArtifactRepair: ((text:string)=>Promise<boolean>)|null=null;
+	export let onArtifactRepair: ((text: string) => Promise<boolean>) | null = null;
 	export let stopResponse: Function = () => {};
 	export let showMessage: Function = () => {};
 	export let files: any[] = [];
@@ -805,7 +805,10 @@ export let onArtifactRepair: ((text:string)=>Promise<boolean>)|null=null;
 		}
 		const existing = findPageTab(url);
 		if (existing) {
-			if(request.inSplit&&viewEntry){tabs=openTabInSplit(activateTab(tabs,mainChatTabId),existing);changeChatView(viewEntry,{...viewEntry.state,panels:tabs});}
+			if (request.inSplit && viewEntry) {
+				tabs = openTabInSplit(activateTab(tabs, mainChatTabId), existing);
+				changeChatView(viewEntry, { ...viewEntry.state, panels: tabs });
+			}
 			selectTab(existing.id);
 			if (
 				existing.kind === 'page' &&
@@ -2266,7 +2269,13 @@ export let onArtifactRepair: ((text:string)=>Promise<boolean>)|null=null;
 					<Artifacts
 						overlay={isDragging}
 						artifacts={getArtifactsStore(tab.sourceTabId)}
-                        onRepair={async(text)=>{const sourceId=tab.sourceTabId??mainChatTabId;if(sourceId===mainChatTabId)return await onArtifactRepair?.(text)??false;tabs=activateTab(tabs,sourceId);await tick();return await chatViews[sourceId]?.draftArtifactRepair(text)??false;}}
+						onRepair={async (text) => {
+							const sourceId = tab.sourceTabId ?? mainChatTabId;
+							if (sourceId === mainChatTabId) return (await onArtifactRepair?.(text)) ?? false;
+							tabs = activateTab(tabs, sourceId);
+							await tick();
+							return (await chatViews[sourceId]?.draftArtifactRepair(text)) ?? false;
+						}}
 						selection={artifactSelections[tab.id] ?? null}
 						chatId={(source?.id !== mainChatTabId && source?.kind === 'chat'
 							? source.chatId

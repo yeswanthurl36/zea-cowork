@@ -39,7 +39,12 @@
 		green: '#62ba46',
 		graphite: '#8c8c8c'
 	};
-	const GLASS_LABEL: Record<ZeaGlass, string> = { solid: 'Solid', subtle: 'Subtle', standard: 'Standard', vivid: 'Vivid' };
+	const GLASS_LABEL: Record<ZeaGlass, string> = {
+		solid: 'Solid',
+		subtle: 'Subtle',
+		standard: 'Standard',
+		vivid: 'Vivid'
+	};
 	const PERFORMANCE_LABEL: Record<ZeaPerformance, string> = { off: 'Off', auto: 'Auto', on: 'On' };
 	const MODES = [
 		['system', 'System'],
@@ -49,7 +54,8 @@
 
 	$: isMac = $zeaTheme === 'macos';
 	let motionOn = true;
-	$: if ($zeaAppearanceOpen) motionOn = document.documentElement.dataset.zeaMotion !== 'off' || $zeaPerformance === 'on';
+	$: if ($zeaAppearanceOpen)
+		motionOn = document.documentElement.dataset.zeaMotion !== 'off' || $zeaPerformance === 'on';
 	function toggleMotion(on: boolean) {
 		motionOn = on;
 		document.documentElement.dataset.zeaMotion = on ? 'on' : 'off';
@@ -66,17 +72,29 @@
 				<h2>Appearance</h2>
 				<p>Changes apply at once and stay on this device.</p>
 			</div>
-			<button type="button" class="close" aria-label="Close appearance" on:click={() => zeaAppearanceOpen.set(false)}>×</button>
+			<button
+				type="button"
+				class="close"
+				aria-label="Close appearance"
+				on:click={() => zeaAppearanceOpen.set(false)}>×</button
+			>
 		</header>
 
 		<section aria-labelledby="ap-theme">
 			<h3 id="ap-theme">Theme</h3>
 			<div class="themes" role="radiogroup" aria-labelledby="ap-theme">
 				{#each zeaThemes as item}
-					<button type="button" role="radio" aria-checked={$zeaTheme === item} class="theme" class:on={$zeaTheme === item} on:click={() => {
-						setZeaTheme(item);
-						if (item === 'kali' && $appTheme !== 'dark') setTheme('dark');
-					}}>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={$zeaTheme === item}
+						class="theme"
+						class:on={$zeaTheme === item}
+						on:click={() => {
+							setZeaTheme(item);
+							if (item === 'kali' && $appTheme !== 'dark') setTheme('dark');
+						}}
+					>
 						<span class="swatch" style:background={PREVIEW[item][0]}>
 							<i style:background={PREVIEW[item][1]}></i>
 							<b style:background={PREVIEW[item][2]}></b>
@@ -91,13 +109,21 @@
 			<h3 id="ap-mode">Mode</h3>
 			<div class="segmented" role="radiogroup" aria-labelledby="ap-mode">
 				{#each MODES.filter(([value]) => isMac || value === 'dark') as [value, label]}
-					<button type="button" role="radio" aria-checked={$appTheme === value} class:on={$appTheme === value} on:click={() => setTheme(value)}>{label}</button>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={$appTheme === value}
+						class:on={$appTheme === value}
+						on:click={() => setTheme(value)}>{label}</button
+					>
 				{/each}
 			</div>
 		</section>
 
 		<section aria-labelledby="ap-accent" class:disabled={!isMac}>
-			<h3 id="ap-accent">Accent colour {#if !isMac}<small>macOS theme only</small>{/if}</h3>
+			<h3 id="ap-accent">
+				Accent colour {#if !isMac}<small>macOS theme only</small>{/if}
+			</h3>
 			<div class="accents" role="radiogroup" aria-labelledby="ap-accent">
 				{#each zeaAccents as item}
 					<button
@@ -117,10 +143,19 @@
 		</section>
 
 		<section aria-labelledby="ap-glass" class:disabled={!isMac}>
-			<h3 id="ap-glass">Glass {#if !isMac}<small>macOS theme only</small>{/if}</h3>
+			<h3 id="ap-glass">
+				Glass {#if !isMac}<small>macOS theme only</small>{/if}
+			</h3>
 			<div class="segmented" role="radiogroup" aria-labelledby="ap-glass">
 				{#each zeaGlassLevels as level}
-					<button type="button" role="radio" aria-checked={$zeaGlass === level} class:on={$zeaGlass === level} disabled={!isMac} on:click={() => setZeaGlass(level)}>{GLASS_LABEL[level]}</button>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={$zeaGlass === level}
+						class:on={$zeaGlass === level}
+						disabled={!isMac}
+						on:click={() => setZeaGlass(level)}>{GLASS_LABEL[level]}</button
+					>
 				{/each}
 			</div>
 		</section>
@@ -128,8 +163,20 @@
 		<section aria-labelledby="ap-motion">
 			<h3 id="ap-motion">Motion</h3>
 			<div class="segmented" role="radiogroup" aria-labelledby="ap-motion">
-				<button type="button" role="radio" aria-checked={motionOn} class:on={motionOn} on:click={() => toggleMotion(true)}>On</button>
-				<button type="button" role="radio" aria-checked={!motionOn} class:on={!motionOn} on:click={() => toggleMotion(false)}>Off</button>
+				<button
+					type="button"
+					role="radio"
+					aria-checked={motionOn}
+					class:on={motionOn}
+					on:click={() => toggleMotion(true)}>On</button
+				>
+				<button
+					type="button"
+					role="radio"
+					aria-checked={!motionOn}
+					class:on={!motionOn}
+					on:click={() => toggleMotion(false)}>Off</button
+				>
 			</div>
 		</section>
 
@@ -137,10 +184,19 @@
 			<h3 id="ap-perf">Performance mode</h3>
 			<div class="segmented" role="radiogroup" aria-labelledby="ap-perf">
 				{#each zeaPerformanceModes as mode}
-					<button type="button" role="radio" aria-checked={$zeaPerformance === mode} class:on={$zeaPerformance === mode} on:click={() => setZeaPerformance(mode)}>{PERFORMANCE_LABEL[mode]}</button>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={$zeaPerformance === mode}
+						class:on={$zeaPerformance === mode}
+						on:click={() => setZeaPerformance(mode)}>{PERFORMANCE_LABEL[mode]}</button
+					>
 				{/each}
 			</div>
-			<p class="note">Turns off blur and animation for a faster interface. Auto does this on devices with 4 or fewer processor cores or 4 GB of memory or less.</p>
+			<p class="note">
+				Turns off blur and animation for a faster interface. Auto does this on devices with 4 or
+				fewer processor cores or 4 GB of memory or less.
+			</p>
 		</section>
 
 		<footer>

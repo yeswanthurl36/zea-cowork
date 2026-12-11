@@ -102,7 +102,11 @@ def task_scope(user):
 
 def report_scope(user):
     # Administrators see submitted team reports only, never another employee's drafts.
-    return or_(CoworkReport.owner_id == user.id, CoworkReport.status == 'submitted') if user.role == 'admin' else CoworkReport.owner_id == user.id
+    return (
+        or_(CoworkReport.owner_id == user.id, CoworkReport.status == 'submitted')
+        if user.role == 'admin'
+        else CoworkReport.owner_id == user.id
+    )
 
 
 async def accessible_task(db, user, task_id):
@@ -127,30 +131,45 @@ async def assignee(db, user, requested, default):
 async def list_team(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
     if user.role != 'admin':
         return [{'id': user.id, 'name': user.name}]
-    rows = (await db.execute(select(User.id, User.name).where(User.role.in_(['admin', 'user'])).order_by(User.name))).all()
+    rows = (
+        await db.execute(select(User.id, User.name).where(User.role.in_(['admin', 'user'])).order_by(User.name))
+    ).all()
     return [{'id': row.id, 'name': row.name} for row in rows]
 
 
 @router.get('/tasks', response_model=list[TaskView])
 async def list_tasks(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
-    return (await db.scalars(select(CoworkTask).where(task_scope(user)).order_by(CoworkTask.updated_at.desc()).limit(1000))).all()
+    return (
+        await db.scalars(select(CoworkTask).where(task_scope(user)).order_by(CoworkTask.updated_at.desc()).limit(1000))
+    ).all()
 
 
 @router.post('/tasks', response_model=TaskView, status_code=201)
 async def create_task(form: TaskForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
     target = await assignee(db, user, form.assignee_id, user.id)
     now = int(time.time())
-    item = CoworkTask(id=str(uuid4()), owner_id=user.id, assignee_id=target,
-        title=form.title, description=form.description, status=form.status, priority=form.priority,
-        due_date=form.due_date.isoformat() if form.due_date else None, completed_at=now if form.status == 'done' else None,
-        created_at=now, updated_at=now)
+    item = CoworkTask(
+        id=str(uuid4()),
+        owner_id=user.id,
+        assignee_id=target,
+        title=form.title,
+        description=form.description,
+        status=form.status,
+        priority=form.priority,
+        due_date=form.due_date.isoformat() if form.due_date else None,
+        completed_at=now if form.status == 'done' else None,
+        created_at=now,
+        updated_at=now,
+    )
     db.add(item)
     await db.commit()
     return item
 
 
 @router.put('/tasks/{task_id}', response_model=TaskView)
-async def update_task(task_id: str, form: TaskForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def update_task(
+    task_id: str, form: TaskForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     item = await accessible_task(db, user, task_id)
     if form.assignee_id and form.assignee_id != item.assignee_id and user.role != 'admin':
         raise HTTPException(403, 'Only administrators can reassign tasks.')
@@ -179,30 +198,46 @@ async def remove_task(task_id: str, user=Depends(get_verified_user), db: AsyncSe
 
 @router.get('/reports', response_model=list[ReportView])
 async def list_reports(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
-    return (await db.scalars(select(CoworkReport).where(report_scope(user)).order_by(CoworkReport.report_date.desc(), CoworkReport.updated_at.desc()).limit(366))).all()
+    return (
+        await db.scalars(
+            select(CoworkReport)
+            .where(report_scope(user))
+            .order_by(CoworkReport.report_date.desc(), CoworkReport.updated_at.desc())
+            .limit(366)
+        )
+    ).all()
 
 
 @router.get('/reports/suggest')
-async def suggest_report(report_date: date, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def suggest_report(
+    report_date: date, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     try:
         tz = ZoneInfo(user.timezone or 'UTC')
     except (AttributeError, ValueError, KeyError):
         tz = timezone.utc
     tasks = (await db.scalars(select(CoworkTask).where(CoworkTask.assignee_id == user.id).limit(1000))).all()
+
     def completed_today(task):
         return task.completed_at and datetime.fromtimestamp(task.completed_at, tz).date() == report_date
+
     def lines(items):
         return '\n'.join(f'- {t.title}' for t in items)
-    return {'completed': lines(t for t in tasks if t.status == 'done' and completed_today(t)),
+
+    return {
+        'completed': lines(t for t in tasks if t.status == 'done' and completed_today(t)),
         'in_progress': lines(t for t in tasks if t.status == 'in_progress'),
         'blockers': lines(t for t in tasks if t.status == 'blocked'),
-        'tomorrow': lines(t for t in tasks if t.status == 'todo')}
+        'tomorrow': lines(t for t in tasks if t.status == 'todo'),
+    }
 
 
 @router.put('/reports', response_model=ReportView)
 async def save_report(form: ReportForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
     day = form.report_date.isoformat()
-    item = (await db.scalars(select(CoworkReport).where(CoworkReport.owner_id == user.id, CoworkReport.report_date == day))).first()
+    item = (
+        await db.scalars(select(CoworkReport).where(CoworkReport.owner_id == user.id, CoworkReport.report_date == day))
+    ).first()
     now = int(time.time())
     if item is None:
         item = CoworkReport(id=str(uuid4()), owner_id=user.id, report_date=day, created_at=now)
@@ -220,9 +255,25 @@ async def save_report(form: ReportForm, user=Depends(get_verified_user), db: Asy
 
 @router.get('/artifacts', response_model=list[ArtifactView])
 async def list_artifacts(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
-    rows = (await db.execute(select(CoworkArtifact.id, CoworkArtifact.title, CoworkArtifact.filename,
-        CoworkArtifact.format, CoworkArtifact.size, CoworkArtifact.created_at).where(CoworkArtifact.owner_id == user.id)
-        .order_by(CoworkArtifact.created_at.desc()).limit(100))).mappings().all()
+    rows = (
+        (
+            await db.execute(
+                select(
+                    CoworkArtifact.id,
+                    CoworkArtifact.title,
+                    CoworkArtifact.filename,
+                    CoworkArtifact.format,
+                    CoworkArtifact.size,
+                    CoworkArtifact.created_at,
+                )
+                .where(CoworkArtifact.owner_id == user.id)
+                .order_by(CoworkArtifact.created_at.desc())
+                .limit(100)
+            )
+        )
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in rows]
 
 
@@ -234,21 +285,36 @@ async def store_artifact(db, user, title, fmt, content, rows=None):
         blob = await run_in_threadpool(generate_artifact, title, content, fmt, rows)
     except (ValueError, TypeError) as exc:
         raise HTTPException(400, str(exc)) from exc
-    item = CoworkArtifact(id=str(uuid4()), owner_id=user.id, title=title, filename=filename_for(title, fmt),
-        format=fmt, mime_type=MIME_TYPES[fmt], size=len(blob), content=blob, created_at=int(time.time()))
+    item = CoworkArtifact(
+        id=str(uuid4()),
+        owner_id=user.id,
+        title=title,
+        filename=filename_for(title, fmt),
+        format=fmt,
+        mime_type=MIME_TYPES[fmt],
+        size=len(blob),
+        content=blob,
+        created_at=int(time.time()),
+    )
     db.add(item)
     await db.commit()
     return item
 
 
 @router.post('/artifacts', response_model=ArtifactView, status_code=201)
-async def make_artifact(form: ArtifactForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def make_artifact(
+    form: ArtifactForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     return await store_artifact(db, user, form.title, form.format, form.content)
 
 
 @router.post('/tasks/export', response_model=ArtifactView)
-async def export_tasks(form: ExportForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
-    tasks = (await db.scalars(select(CoworkTask).where(task_scope(user)).order_by(CoworkTask.created_at).limit(999))).all()
+async def export_tasks(
+    form: ExportForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
+    tasks = (
+        await db.scalars(select(CoworkTask).where(task_scope(user)).order_by(CoworkTask.created_at).limit(999))
+    ).all()
     rows = [['Task', 'Status', 'Priority', 'Due date', 'Description']]
     rows.extend([[t.title, t.status, t.priority, t.due_date or '', t.description] for t in tasks])
     text = '\n'.join(' | '.join(row) for row in rows)
@@ -256,33 +322,54 @@ async def export_tasks(form: ExportForm, user=Depends(get_verified_user), db: As
 
 
 @router.post('/reports/{report_id}/export', response_model=ArtifactView)
-async def export_report(report_id: str, form: ExportForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def export_report(
+    report_id: str, form: ExportForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     item = (await db.scalars(select(CoworkReport).where(CoworkReport.id == report_id, report_scope(user)))).first()
     if item is None:
         raise HTTPException(404, 'Report not found.')
-    sections = [('Completed', item.completed), ('In progress', item.in_progress), ('Blockers', item.blockers), ('Tomorrow', item.tomorrow)]
+    sections = [
+        ('Completed', item.completed),
+        ('In progress', item.in_progress),
+        ('Blockers', item.blockers),
+        ('Tomorrow', item.tomorrow),
+    ]
     text = '\n\n'.join(f'# {label}\n{value or "None reported"}' for label, value in sections)
     rows = [['Section', 'Details']] + [[label, value] for label, value in sections]
     return await store_artifact(db, user, f'EOD Report {item.report_date}', form.format, text, rows)
 
 
 async def owned_artifact(db, user, artifact_id):
-    item = (await db.scalars(select(CoworkArtifact).where(CoworkArtifact.id == artifact_id, CoworkArtifact.owner_id == user.id))).first()
+    item = (
+        await db.scalars(
+            select(CoworkArtifact).where(CoworkArtifact.id == artifact_id, CoworkArtifact.owner_id == user.id)
+        )
+    ).first()
     if item is None:
         raise HTTPException(404, 'File not found.')
     return item
 
 
 @router.get('/artifacts/{artifact_id}/download')
-async def download_artifact(artifact_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def download_artifact(
+    artifact_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     item = await owned_artifact(db, user, artifact_id)
-    return Response(content=item.content, media_type=item.mime_type, headers={
-        'Content-Disposition': f'attachment; filename="{item.filename}"', 'Cache-Control': 'private, no-store',
-        'X-Content-Type-Options': 'nosniff'})
+    return Response(
+        content=item.content,
+        media_type=item.mime_type,
+        headers={
+            'Content-Disposition': f'attachment; filename="{item.filename}"',
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+        },
+    )
 
 
 @router.delete('/artifacts/{artifact_id}', status_code=204)
-async def delete_artifact(artifact_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def delete_artifact(
+    artifact_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     item = await owned_artifact(db, user, artifact_id)
     await db.delete(item)
     await db.commit()

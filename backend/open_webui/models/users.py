@@ -896,7 +896,9 @@ class UsersTable:
             await session.execute(delete(CoworkArtifact).where(CoworkArtifact.owner_id == id))
             await session.execute(delete(CoworkReport).where(CoworkReport.owner_id == id))
             await session.execute(delete(CoworkTask).where(CoworkTask.owner_id == id))
-            await session.execute(update(CoworkTask).where(CoworkTask.assignee_id == id).values(assignee_id=CoworkTask.owner_id))
+            await session.execute(
+                update(CoworkTask).where(CoworkTask.assignee_id == id).values(assignee_id=CoworkTask.owner_id)
+            )
             await session.execute(delete(User).where(User.id == id))
             await session.commit()
             return True

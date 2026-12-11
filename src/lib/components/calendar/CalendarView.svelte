@@ -182,7 +182,9 @@
 		<div class="flex-1 flex flex-col min-h-0 px-3 pb-3">
 			<div class="zea-cal-weekdays grid grid-cols-7">
 				{#each DAY_NAMES as day}
-					<div class="zea-cal-weekday px-2 py-1.5 text-xs text-base-400 dark:text-base-500 text-left truncate">
+					<div
+						class="zea-cal-weekday px-2 py-1.5 text-xs text-base-400 dark:text-base-500 text-left truncate"
+					>
 						{day}
 					</div>
 				{/each}
@@ -199,7 +201,13 @@
 					{@const col = i % 7}
 					{@const row = Math.floor(i / 7)}
 					<div
-						data-zea-day={isToday(day) ? 'today' : !isCurrentMonth(day) ? 'other' : col === 0 || col === 6 ? 'weekend' : 'day'}
+						data-zea-day={isToday(day)
+							? 'today'
+							: !isCurrentMonth(day)
+								? 'other'
+								: col === 0 || col === 6
+									? 'weekend'
+									: 'day'}
 						class="zea-cal-cell relative p-1 min-h-0 text-left overflow-hidden transition cursor-pointer flex flex-col
 							{isCurrentMonth(day) ? '' : ($settings?.highContrastMode ?? false) ? 'opacity-80' : 'opacity-40'}
 							hover:bg-base-50/80 dark:hover:bg-base-850/30

@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { user, config, baseModels, voiceCall } from '$lib/stores';
 	import ZeaCore from './ZeaCore.svelte';
-	import type {HologramModule} from './zeaCoreState';
+	import type { HologramModule } from './zeaCoreState';
 	import { createAutomation } from '$lib/apis/automations';
 	import { getPageContext } from '$lib/utils/page';
 	import { toast } from 'svelte-sonner';
@@ -34,9 +34,21 @@
 
 	const { active, goto, url } = getPageContext();
 	let tab: 'overview' | 'tasks' | 'eod' | 'files' = 'overview';
-	let appliedSection='';
-	function selectSection(section:'overview'|'tasks'|'eod'|'files'){tab=section;const next=new URL($url);if(section==='overview')next.searchParams.delete('section');else next.searchParams.set('section',section);if(next.href!==$url.href)void goto(next.pathname+next.search+next.hash);}
-	$: if($url){const section=$url.searchParams.get('section')??'overview';if(section!==appliedSection&&['overview','tasks','eod','files'].includes(section)){appliedSection=section;tab=section as typeof tab;}}
+	let appliedSection = '';
+	function selectSection(section: 'overview' | 'tasks' | 'eod' | 'files') {
+		tab = section;
+		const next = new URL($url);
+		if (section === 'overview') next.searchParams.delete('section');
+		else next.searchParams.set('section', section);
+		if (next.href !== $url.href) void goto(next.pathname + next.search + next.hash);
+	}
+	$: if ($url) {
+		const section = $url.searchParams.get('section') ?? 'overview';
+		if (section !== appliedSection && ['overview', 'tasks', 'eod', 'files'].includes(section)) {
+			appliedSection = section;
+			tab = section as typeof tab;
+		}
+	}
 	let tasks: Task[] = [];
 	let reports: Report[] = [];
 	let artifacts: Artifact[] = [];
@@ -326,22 +338,75 @@
 			: `${Math.max(1, Math.round(size / 1024))} KB`;
 	const formatDate = (timestamp: number) => new Date(timestamp * 1000).toLocaleDateString();
 	$: myTasks = tasks.filter((t) => t.assignee_id === $user?.id);
-	$: coreState = error ? 'error' : loading ? 'loading' : busy ? 'working' : $voiceCall ? 'voice' : 'ready';
-	$: completion = myTasks.length ? Math.round(100 * myTasks.filter(t=>t.status==='done').length / myTasks.length) : 0;
+	$: coreState = error
+		? 'error'
+		: loading
+			? 'loading'
+			: busy
+				? 'working'
+				: $voiceCall
+					? 'voice'
+					: 'ready';
+	$: completion = myTasks.length
+		? Math.round((100 * myTasks.filter((t) => t.status === 'done').length) / myTasks.length)
+		: 0;
 	$: filteredTasks = tasks.filter(
 		(t) =>
 			(taskFilter === 'all' || t.assignee_id === $user?.id) &&
 			`${t.title} ${t.description}`.toLowerCase().includes(taskSearch.toLowerCase())
 	);
 	$: visibleReport = selectedTeamReport ?? reportForm;
-	$: todayReport=reports.find(r=>r.owner_id===$user?.id&&r.report_date===today());
-	$: holoModules=[
-		{label:'My open tasks',value:myTasks.filter(t=>t.status!=='done').length,detail:'Assigned work in your workspace',actionLabel:'Open tasks',action:()=>{selectSection('tasks');taskFilter='mine';}},
-		{label:'Completion',value:`${completion}%`,detail:`${myTasks.filter(t=>t.status==='done').length} of ${myTasks.length} assigned tasks done`},
-		{label:'Daily report',value:todayReport?.status==='submitted'?'Submitted':todayReport?'Draft':'Not started',detail:'Today’s EOD report',actionLabel:'Open report',action:()=>{selectSection('eod');reportForDate(today());}},
-		{label:'Generated files',value:artifacts.length,detail:'Your downloadable documents and files',actionLabel:'Open files',action:()=>{selectSection('files');}},
-		{label:'AI models',value:($baseModels??[]).length,detail:'Available model connections'},
-		{label:'AI conversation',value:'New chat',detail:'Start a workspace conversation',actionLabel:'Open chat',action:()=>{void goto('/');}}
+	$: todayReport = reports.find((r) => r.owner_id === $user?.id && r.report_date === today());
+	$: holoModules = [
+		{
+			label: 'My open tasks',
+			value: myTasks.filter((t) => t.status !== 'done').length,
+			detail: 'Assigned work in your workspace',
+			actionLabel: 'Open tasks',
+			action: () => {
+				selectSection('tasks');
+				taskFilter = 'mine';
+			}
+		},
+		{
+			label: 'Completion',
+			value: `${completion}%`,
+			detail: `${myTasks.filter((t) => t.status === 'done').length} of ${myTasks.length} assigned tasks done`
+		},
+		{
+			label: 'Daily report',
+			value:
+				todayReport?.status === 'submitted' ? 'Submitted' : todayReport ? 'Draft' : 'Not started',
+			detail: 'Today’s EOD report',
+			actionLabel: 'Open report',
+			action: () => {
+				selectSection('eod');
+				reportForDate(today());
+			}
+		},
+		{
+			label: 'Generated files',
+			value: artifacts.length,
+			detail: 'Your downloadable documents and files',
+			actionLabel: 'Open files',
+			action: () => {
+				selectSection('files');
+			}
+		},
+		{
+			label: 'AI models',
+			value: ($baseModels ?? []).length,
+			detail: 'Available model connections'
+		},
+		{
+			label: 'AI conversation',
+			value: 'New chat',
+			detail: 'Start a workspace conversation',
+			actionLabel: 'Open chat',
+			action: () => {
+				void goto('/');
+			}
+		}
 	] satisfies HologramModule[];
 	$: employeeName = (id: string) =>
 		team.find((member) => member.id === id)?.name ??
@@ -372,78 +437,129 @@
 		<section class="command-center" aria-label="Zea Cowork command center">
 			<div class="command-header">
 				<span><span class="signal-dot"></span> ZEA WORKSPACE</span>
-				<span class="command-tag">{coreState === 'error' ? 'CHECK CONNECTION' : coreState === 'working' ? 'WORKING' : coreState === 'voice' ? 'VOICE ACTIVE' : 'READY'}</span>
+				<span class="command-tag"
+					>{coreState === 'error'
+						? 'CHECK CONNECTION'
+						: coreState === 'working'
+							? 'WORKING'
+							: coreState === 'voice'
+								? 'VOICE ACTIVE'
+								: 'READY'}</span
+				>
 			</div>
 			<div class="command-grid">
-			<section class="metrics" aria-label="Workspace summary">
-				<div class="panel-label">WORKSPACE METRICS</div>
-			<button
-				class="metric"
-				on:click={() => {
-					selectSection('tasks');
-					taskFilter = 'mine';
-				}}
-				><span>My open tasks</span><strong
-					>{myTasks.filter((t) => t.status !== 'done').length}</strong
-				><small>To do, in progress and blocked</small></button
-			>
-			<button
-				class="metric"
-				on:click={() => {
-					selectSection('tasks');
-					taskFilter = 'mine';
-				}}
-				><span>Completed tasks</span><strong
-					>{myTasks.filter((t) => t.status === 'done').length}</strong
-				><small>Work completed</small></button
-			>
-			<button
-				class="metric"
-				on:click={() => {
-					selectSection('eod');
-					reportForDate(today());
-				}}
-				><span>Today's report</span><strong class="metric-text"
-					>{reports.find((r) => r.owner_id === $user?.id && r.report_date === today())?.status ===
-					'submitted'
-						? 'Submitted'
-						: reports.find((r) => r.owner_id === $user?.id && r.report_date === today())
-							? 'Draft'
-							: 'Not started'}</strong
-				><small>Daily EOD status</small></button
-			>
-			<button class="metric" on:click={() => selectSection('files')}
-				><span>Generated files</span><strong>{artifacts.length}</strong><small
-					>Your downloadable work</small
-				></button
-			>
-				<div class="completion-card">
-					<div class="completion-label"><span>Task completion</span><strong>{completion}%</strong></div>
-					<div class="completion-track" role="progressbar" aria-label="My task completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow={completion}><div style:width={`${completion}%`}></div></div>
-					<small>{myTasks.filter(t=>t.status==='done').length} of {myTasks.length} assigned tasks complete</small>
-				</div>
-			</section>
-			<div class="command-core">
-				<ZeaCore state={coreState} active={$active && tab === 'overview'} paused={motionPaused} cinematic showRenderer expandable hologramModules={holoModules} />
-				<div class="core-caption">
-					<div class="core-title">Zea Cowork</div>
-					<p>{coreState === 'working' ? 'Updating your workspace' : coreState === 'voice' ? 'Voice session active' : coreState === 'error' ? 'Workspace needs attention' : 'Ready to collaborate'}</p>
-					<div class="core-actions">
-						<a href="/" class="core-primary">Start a conversation <span aria-hidden="true">↗</span></a>
-						<button class="motion-toggle" aria-pressed={motionPaused} on:click={() => motionPaused = !motionPaused}>{motionPaused ? 'Resume motion' : 'Pause motion'}</button>
+				<section class="metrics" aria-label="Workspace summary">
+					<div class="panel-label">WORKSPACE METRICS</div>
+					<button
+						class="metric"
+						on:click={() => {
+							selectSection('tasks');
+							taskFilter = 'mine';
+						}}
+						><span>My open tasks</span><strong
+							>{myTasks.filter((t) => t.status !== 'done').length}</strong
+						><small>To do, in progress and blocked</small></button
+					>
+					<button
+						class="metric"
+						on:click={() => {
+							selectSection('tasks');
+							taskFilter = 'mine';
+						}}
+						><span>Completed tasks</span><strong
+							>{myTasks.filter((t) => t.status === 'done').length}</strong
+						><small>Work completed</small></button
+					>
+					<button
+						class="metric"
+						on:click={() => {
+							selectSection('eod');
+							reportForDate(today());
+						}}
+						><span>Today's report</span><strong class="metric-text"
+							>{reports.find((r) => r.owner_id === $user?.id && r.report_date === today())
+								?.status === 'submitted'
+								? 'Submitted'
+								: reports.find((r) => r.owner_id === $user?.id && r.report_date === today())
+									? 'Draft'
+									: 'Not started'}</strong
+						><small>Daily EOD status</small></button
+					>
+					<button class="metric" on:click={() => selectSection('files')}
+						><span>Generated files</span><strong>{artifacts.length}</strong><small
+							>Your downloadable work</small
+						></button
+					>
+					<div class="completion-card">
+						<div class="completion-label">
+							<span>Task completion</span><strong>{completion}%</strong>
+						</div>
+						<div
+							class="completion-track"
+							role="progressbar"
+							aria-label="My task completion"
+							aria-valuemin="0"
+							aria-valuemax="100"
+							aria-valuenow={completion}
+						>
+							<div style:width={`${completion}%`}></div>
+						</div>
+						<small
+							>{myTasks.filter((t) => t.status === 'done').length} of {myTasks.length} assigned tasks
+							complete</small
+						>
+					</div>
+				</section>
+				<div class="command-core">
+					<ZeaCore
+						state={coreState}
+						active={$active && tab === 'overview'}
+						paused={motionPaused}
+						cinematic
+						showRenderer
+						expandable
+						hologramModules={holoModules}
+					/>
+					<div class="core-caption">
+						<div class="core-title">Zea Cowork</div>
+						<p>
+							{coreState === 'working'
+								? 'Updating your workspace'
+								: coreState === 'voice'
+									? 'Voice session active'
+									: coreState === 'error'
+										? 'Workspace needs attention'
+										: 'Ready to collaborate'}
+						</p>
+						<div class="core-actions">
+							<a href="/" class="core-primary"
+								>Start a conversation <span aria-hidden="true">↗</span></a
+							>
+							<button
+								class="motion-toggle"
+								aria-pressed={motionPaused}
+								on:click={() => (motionPaused = !motionPaused)}
+								>{motionPaused ? 'Resume motion' : 'Pause motion'}</button
+							>
+						</div>
 					</div>
 				</div>
+				<div class="command-shortcuts">
+					<div class="panel-label">QUICK ACTIONS</div>
+					{#each quickActions as item}
+						<a href={chatLink(item.prompt)} class="command-action">
+							<span class="command-icon">{item.icon}</span>
+							<div><strong>{item.label}</strong><small>{item.detail}</small></div>
+							<span aria-hidden="true">↗</span>
+						</a>
+					{/each}
+				</div>
 			</div>
-			<div class="command-shortcuts">
-				<div class="panel-label">QUICK ACTIONS</div>
-				{#each quickActions as item}
-					<a href={chatLink(item.prompt)} class="command-action">
-						<span class="command-icon">{item.icon}</span><div><strong>{item.label}</strong><small>{item.detail}</small></div><span aria-hidden="true">↗</span>
-					</a>
-				{/each}
+			<div class="command-footer">
+				<span><span class="signal-dot"></span> Workspace online</span><span
+					>DATA FROM YOUR WORKSPACE</span
+				>
 			</div>
-			</div>
-			<div class="command-footer"><span><span class="signal-dot"></span> Workspace online</span><span>DATA FROM YOUR WORKSPACE</span></div>
 		</section>
 		<section class="section">
 			<div class="section-header">
@@ -749,7 +865,12 @@
 							><strong>{report.report_date}</strong><span
 								>{employeeName(report.owner_id)} · {report.status}</span
 							></button
-						>{:else}<ZeaEmptyState compact icon="reports" title="No reports yet" hint="Saved reports appear here." />{/each}
+						>{:else}<ZeaEmptyState
+							compact
+							icon="reports"
+							title="No reports yet"
+							hint="Saved reports appear here."
+						/>{/each}
 				</aside>
 			</div>
 		</section>
@@ -825,7 +946,12 @@
 								>Delete</button
 							>
 						</div>
-					</article>{:else}<ZeaEmptyState compact icon="files" title="No generated files" hint="Create your first document above." />{/each}
+					</article>{:else}<ZeaEmptyState
+						compact
+						icon="files"
+						title="No generated files"
+						hint="Create your first document above."
+					/>{/each}
 			</div>
 		</section>
 	{/if}
@@ -928,60 +1054,292 @@
 		overflow: hidden;
 		box-shadow: 0 18px 60px #0d20171c;
 	}
-	.command-header, .command-footer {
-		display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
-		padding:14px 20px; font:600 10px ui-monospace,monospace; letter-spacing:.12em; color:#a0b7a6;
+	.command-header,
+	.command-footer {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 10px;
+		padding: 14px 20px;
+		font:
+			600 10px ui-monospace,
+			monospace;
+		letter-spacing: 0.12em;
+		color: #a0b7a6;
 	}
-	.command-header { border-bottom:1px solid #ffffff0d; }
-	.command-footer { border-top:1px solid #ffffff0d; color:#90a59a; font-size:9px; }
-	.signal-dot { display:inline-block; height:7px; width:7px; border-radius:50%; background:#a5e18e; box-shadow:0 0 10px #b1ec8c55; margin-right:5px; vertical-align:middle; }
-	.command-tag { border:1px solid #89c0a139; border-radius:20px; padding:5px 10px; color:#c2edbb; }
-	.command-grid { display:grid; grid-template-columns:minmax(165px,.86fr) minmax(0,1.55fr) minmax(180px,1fr); gap:18px; align-items:center; padding:22px; }
-	.command-grid .metrics { grid-template-columns:1fr; gap:7px; align-self:stretch; align-content:center; min-width:0; }
-	.panel-label { font:600 10px ui-monospace,monospace; letter-spacing:.13em; color:#9eb5a4; margin-bottom:6px; }
-	.command-grid .metric { background:#ffffff04; border:1px solid #92c8a21c; border-radius:10px; padding:11px 13px; gap:4px; color:#e6eee4; min-width:0; transition:background .2s,border-color .2s,transform .2s; }
-	.command-grid .metric:hover {background:#8fcd9c12; border-color:#9cca9a66; transform:translateX(2px);}
-	.command-grid .metric span,.command-grid .metric small {color:#a5b9ab; font-size:10px;}
-	.command-grid .metric strong {font:600 25px ui-monospace,monospace; letter-spacing:-.04em; line-height:1.2; color:#e2efd9;}
-	.command-grid .metric .metric-text {font-size:16px; overflow-wrap:anywhere;}
-	.completion-card {padding:12px 13px;border:1px solid #9ec5a735;border-radius:10px;background:#80bb8909;}
-	.completion-label {display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#bccfbc;}
-	.completion-label strong{color:#caefa9;font-family:ui-monospace,monospace;}
-	.completion-track {height:5px;border-radius:10px;background:#ffffff10;overflow:hidden;margin:9px 0;}
-	.completion-track div {height:100%;border-radius:10px;background:linear-gradient(90deg,#4c9f70,#b2e78c);transition:width .5s;}
-	.completion-card small {font-size:10px;color:#a0b5a5;}
-	.command-core {min-width:0;text-align:center;align-self:center;}
-	.core-caption {margin-top:-7px;padding:0 0 10px;}
-	.core-title {font-size:clamp(24px,3vw,34px);letter-spacing:-.055em;font-weight:650;color:#e5f4da;}
-	.core-caption p {font-size:12px;color:#afc4b1;margin:4px 0 17px;}
-	.core-actions {display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;}
-	.core-primary,.motion-toggle {border-radius:9px;font-size:12px;font-weight:600;padding:10px 13px;transition:background .2s,transform .2s;}
-	.core-primary {color:#302315;background:#f4c889;text-decoration:none;}
-	.core-primary:hover {background:#ffe1a6;transform:translateY(-2px);}
-	.motion-toggle {color:#b6cbb6;background:transparent;border:1px solid #9fcba339;}
-	.motion-toggle:hover {background:#ffffff0c;}
-	.command-shortcuts {display:flex;flex-direction:column;gap:8px;align-self:stretch;justify-content:center;min-width:0;}
-	.command-action {display:flex;align-items:center;gap:10px;min-width:0;padding:12px 10px;border:1px solid #a8c8a91c;border-radius:10px;background:#ffffff04;text-decoration:none;color:#e0edde;transition:transform .2s,background .2s,border-color .2s;}
-	.command-action:hover {background:#adf2b110;border-color:#b1d8aa65;transform:translateY(-2px);}
-	.command-action strong,.command-action small {display:block;overflow-wrap:anywhere;}
-	.command-action strong {font-size:12px;font-weight:600;}
-	.command-action small {font-size:10px;color:#a0b5a5;line-height:1.4;margin-top:3px;}
-	.command-icon {width:29px;height:29px;flex-shrink:0;display:grid;place-items:center;background:#a4e8aa10;border-radius:7px;color:#c4e8ad;font-size:17px;}
-	.command-action>span:last-child {margin-left:auto;color:#a4c4a9;font-size:13px;}
+	.command-header {
+		border-bottom: 1px solid #ffffff0d;
+	}
+	.command-footer {
+		border-top: 1px solid #ffffff0d;
+		color: #90a59a;
+		font-size: 9px;
+	}
+	.signal-dot {
+		display: inline-block;
+		height: 7px;
+		width: 7px;
+		border-radius: 50%;
+		background: #a5e18e;
+		box-shadow: 0 0 10px #b1ec8c55;
+		margin-right: 5px;
+		vertical-align: middle;
+	}
+	.command-tag {
+		border: 1px solid #89c0a139;
+		border-radius: 20px;
+		padding: 5px 10px;
+		color: #c2edbb;
+	}
+	.command-grid {
+		display: grid;
+		grid-template-columns: minmax(165px, 0.86fr) minmax(0, 1.55fr) minmax(180px, 1fr);
+		gap: 18px;
+		align-items: center;
+		padding: 22px;
+	}
+	.command-grid .metrics {
+		grid-template-columns: 1fr;
+		gap: 7px;
+		align-self: stretch;
+		align-content: center;
+		min-width: 0;
+	}
+	.panel-label {
+		font:
+			600 10px ui-monospace,
+			monospace;
+		letter-spacing: 0.13em;
+		color: #9eb5a4;
+		margin-bottom: 6px;
+	}
+	.command-grid .metric {
+		background: #ffffff04;
+		border: 1px solid #92c8a21c;
+		border-radius: 10px;
+		padding: 11px 13px;
+		gap: 4px;
+		color: #e6eee4;
+		min-width: 0;
+		transition:
+			background 0.2s,
+			border-color 0.2s,
+			transform 0.2s;
+	}
+	.command-grid .metric:hover {
+		background: #8fcd9c12;
+		border-color: #9cca9a66;
+		transform: translateX(2px);
+	}
+	.command-grid .metric span,
+	.command-grid .metric small {
+		color: #a5b9ab;
+		font-size: 10px;
+	}
+	.command-grid .metric strong {
+		font:
+			600 25px ui-monospace,
+			monospace;
+		letter-spacing: -0.04em;
+		line-height: 1.2;
+		color: #e2efd9;
+	}
+	.command-grid .metric .metric-text {
+		font-size: 16px;
+		overflow-wrap: anywhere;
+	}
+	.completion-card {
+		padding: 12px 13px;
+		border: 1px solid #9ec5a735;
+		border-radius: 10px;
+		background: #80bb8909;
+	}
+	.completion-label {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 11px;
+		color: #bccfbc;
+	}
+	.completion-label strong {
+		color: #caefa9;
+		font-family: ui-monospace, monospace;
+	}
+	.completion-track {
+		height: 5px;
+		border-radius: 10px;
+		background: #ffffff10;
+		overflow: hidden;
+		margin: 9px 0;
+	}
+	.completion-track div {
+		height: 100%;
+		border-radius: 10px;
+		background: linear-gradient(90deg, #4c9f70, #b2e78c);
+		transition: width 0.5s;
+	}
+	.completion-card small {
+		font-size: 10px;
+		color: #a0b5a5;
+	}
+	.command-core {
+		min-width: 0;
+		text-align: center;
+		align-self: center;
+	}
+	.core-caption {
+		margin-top: -7px;
+		padding: 0 0 10px;
+	}
+	.core-title {
+		font-size: clamp(24px, 3vw, 34px);
+		letter-spacing: -0.055em;
+		font-weight: 650;
+		color: #e5f4da;
+	}
+	.core-caption p {
+		font-size: 12px;
+		color: #afc4b1;
+		margin: 4px 0 17px;
+	}
+	.core-actions {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+	.core-primary,
+	.motion-toggle {
+		border-radius: 9px;
+		font-size: 12px;
+		font-weight: 600;
+		padding: 10px 13px;
+		transition:
+			background 0.2s,
+			transform 0.2s;
+	}
+	.core-primary {
+		color: #302315;
+		background: #f4c889;
+		text-decoration: none;
+	}
+	.core-primary:hover {
+		background: #ffe1a6;
+		transform: translateY(-2px);
+	}
+	.motion-toggle {
+		color: #b6cbb6;
+		background: transparent;
+		border: 1px solid #9fcba339;
+	}
+	.motion-toggle:hover {
+		background: #ffffff0c;
+	}
+	.command-shortcuts {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		align-self: stretch;
+		justify-content: center;
+		min-width: 0;
+	}
+	.command-action {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		padding: 12px 10px;
+		border: 1px solid #a8c8a91c;
+		border-radius: 10px;
+		background: #ffffff04;
+		text-decoration: none;
+		color: #e0edde;
+		transition:
+			transform 0.2s,
+			background 0.2s,
+			border-color 0.2s;
+	}
+	.command-action:hover {
+		background: #adf2b110;
+		border-color: #b1d8aa65;
+		transform: translateY(-2px);
+	}
+	.command-action strong,
+	.command-action small {
+		display: block;
+		overflow-wrap: anywhere;
+	}
+	.command-action strong {
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.command-action small {
+		font-size: 10px;
+		color: #a0b5a5;
+		line-height: 1.4;
+		margin-top: 3px;
+	}
+	.command-icon {
+		width: 29px;
+		height: 29px;
+		flex-shrink: 0;
+		display: grid;
+		place-items: center;
+		background: #a4e8aa10;
+		border-radius: 7px;
+		color: #c4e8ad;
+		font-size: 17px;
+	}
+	.command-action > span:last-child {
+		margin-left: auto;
+		color: #a4c4a9;
+		font-size: 13px;
+	}
 	@container (max-width: 805px) {
-		.command-grid {grid-template-columns:1fr 1fr;gap:14px;padding:16px;}
-		.command-core {grid-column:1/-1;grid-row:1;}
-		.command-grid .metrics,.command-shortcuts{align-content:start;justify-content:start;}
+		.command-grid {
+			grid-template-columns: 1fr 1fr;
+			gap: 14px;
+			padding: 16px;
+		}
+		.command-core {
+			grid-column: 1/-1;
+			grid-row: 1;
+		}
+		.command-grid .metrics,
+		.command-shortcuts {
+			align-content: start;
+			justify-content: start;
+		}
 	}
 	@container (max-width: 470px) {
-		.command-grid {grid-template-columns:1fr;}
-		.command-core {grid-column:auto;}
-		.command-grid .metrics{grid-template-columns:repeat(2,minmax(0,1fr));}
-		.command-grid .panel-label,.completion-card {grid-column:1/-1;}
-		.command-header,.command-footer{padding:12px;}
+		.command-grid {
+			grid-template-columns: 1fr;
+		}
+		.command-core {
+			grid-column: auto;
+		}
+		.command-grid .metrics {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.command-grid .panel-label,
+		.completion-card {
+			grid-column: 1/-1;
+		}
+		.command-header,
+		.command-footer {
+			padding: 12px;
+		}
 	}
-	@media(prefers-reduced-motion:reduce) {
-		.command-grid .metric,.command-action,.core-primary,.motion-toggle,.completion-track div {transition:none;}
+	@media (prefers-reduced-motion: reduce) {
+		.command-grid .metric,
+		.command-action,
+		.core-primary,
+		.motion-toggle,
+		.completion-track div {
+			transition: none;
+		}
 	}
 	.metric {
 		display: flex;

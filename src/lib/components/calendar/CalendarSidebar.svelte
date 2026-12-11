@@ -112,7 +112,10 @@
 	<!-- Mini Month Calendar -->
 	<div>
 		<div class="flex items-center justify-between px-1 mb-1.5 mt-1.5">
-			<div class="zea-cal-mini-title text-[0.6875rem] font-normal">{miniMonthNames[miniMonth]} {miniYear}</div>
+			<div class="zea-cal-mini-title text-[0.6875rem] font-normal">
+				{miniMonthNames[miniMonth]}
+				{miniYear}
+			</div>
 			<div class="flex items-center gap-0.5">
 				<button
 					class="{($settings?.highContrastMode ?? false)
@@ -194,7 +197,9 @@
 	<!-- Calendar List -->
 	<div>
 		<div class="flex items-center justify-between mb-1 px-1">
-			<div class="zea-cal-label text-[0.6875rem] text-base-400 dark:text-base-500 uppercase tracking-wider">
+			<div
+				class="zea-cal-label text-[0.6875rem] text-base-400 dark:text-base-500 uppercase tracking-wider"
+			>
 				{$i18n.t('Calendars')}
 			</div>
 			<button

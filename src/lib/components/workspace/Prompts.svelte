@@ -796,9 +796,13 @@
 				</div>
 			{/if}
 		{:else}
-			<ZeaEmptyState icon="prompts" title={hasFilters ? $i18n.t('No prompts found') : $i18n.t('No prompts yet')} hint={hasFilters
-							? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
-							: $i18n.t('Items you create or that are shared with you will appear here.')} />
+			<ZeaEmptyState
+				icon="prompts"
+				title={hasFilters ? $i18n.t('No prompts found') : $i18n.t('No prompts yet')}
+				hint={hasFilters
+					? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
+					: $i18n.t('Items you create or that are shared with you will appear here.')}
+			/>
 		{/if}
 	</div>
 

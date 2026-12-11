@@ -41,7 +41,13 @@
 		const previous = note === lastNote ? lastWords : null;
 		lastWords = words;
 		lastNote = note;
-		if (goal > 0 && previous !== null && previous < goal && words >= goal && celebratedFor !== `${note}:${goal}`) {
+		if (
+			goal > 0 &&
+			previous !== null &&
+			previous < goal &&
+			words >= goal &&
+			celebratedFor !== `${note}:${goal}`
+		) {
 			celebratedFor = `${note}:${goal}`;
 			celebrate();
 			toast.success(`🎉 Goal reached: ${goal} words`);
@@ -100,12 +106,17 @@
 		const pm: HTMLElement = editor.view.dom;
 		const at = editor.view.domAtPos(from);
 		// When the caret sits between top-level blocks, ProseMirror reports the editor itself plus a child index.
-		let node: Node | null = at?.node === pm ? (pm.childNodes[at.offset] ?? pm.lastChild) : (at?.node ?? null);
+		let node: Node | null =
+			at?.node === pm ? (pm.childNodes[at.offset] ?? pm.lastChild) : (at?.node ?? null);
 		while (node && node.parentNode && node.parentNode !== pm) node = node.parentNode;
 		const line = node instanceof Element && node.parentNode === pm ? node : null;
 		// A style rule by position, not a class: ProseMirror redraws its blocks and would drop a class.
 		const index = line ? Array.prototype.indexOf.call(pm.children, line) + 1 : 0;
-		setFocusRule(index ? `#note-content-container .ProseMirror > :nth-child(${index}){opacity:1 !important}` : '');
+		setFocusRule(
+			index
+				? `#note-content-container .ProseMirror > :nth-child(${index}){opacity:1 !important}`
+				: ''
+		);
 		const container = document.getElementById('note-content-container');
 		if (container) {
 			const caret = editor.view.coordsAtPos(from);
@@ -166,14 +177,22 @@
 	}
 	function usePrompt() {
 		if (!editor || !editable) return;
-		editor.chain().focus('end').insertContent(`<blockquote><p>✨ ${prompt}</p></blockquote><p></p>`).run();
+		editor
+			.chain()
+			.focus('end')
+			.insertContent(`<blockquote><p>✨ ${prompt}</p></blockquote><p></p>`)
+			.run();
 		open = false;
 	}
 
 	// ---------- Confetti ----------
 	let burst: { id: number; x: number; y: number; r: number; c: string; d: number }[] = [];
 	function celebrate() {
-		if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		if (
+			typeof window === 'undefined' ||
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches
+		)
+			return;
 		const colours = ['#ff3b30', '#ff9f0a', '#ffd60a', '#34c759', '#0a84ff', '#bf5af2', '#3dd56d'];
 		burst = Array.from({ length: 46 }, (_, i) => ({
 			id: Date.now() + i,
@@ -217,23 +236,58 @@
 		{#if style.goal > 0}
 			<svg class="zns-ring" viewBox="0 0 20 20" aria-label={`${wordCount} of ${style.goal} words`}>
 				<circle cx="10" cy="10" r="8" />
-				<circle cx="10" cy="10" r="8" class="fill" style:stroke-dashoffset={50.3 * (1 - goalProgress)} />
+				<circle
+					cx="10"
+					cy="10"
+					r="8"
+					class="fill"
+					style:stroke-dashoffset={50.3 * (1 - goalProgress)}
+				/>
 			</svg>
 		{/if}
 	</button>
 	<span class="zns-meta">{readMinutes} min read</span>
 	{#if sprintEnd}
-		<button type="button" class="zns-sprint" title="Stop sprint" on:click={() => finishSprint(true)}>
+		<button
+			type="button"
+			class="zns-sprint"
+			title="Stop sprint"
+			on:click={() => finishSprint(true)}
+		>
 			⏱ {mmss(sprintLeft)} · +{sprintWords}
 		</button>
 	{/if}
 
 	{#if open}
-		<div class="zns-panel" role="dialog" aria-label="Note Studio" style:top="{panelTop}px" style:left="{panelLeft}px">
+		<div
+			class="zns-panel"
+			role="dialog"
+			aria-label="Note Studio"
+			style:top="{panelTop}px"
+			style:left="{panelLeft}px"
+		>
 			<div class="zns-tabs" role="tablist">
-				<button type="button" role="tab" aria-selected={tab === 'look'} class:on={tab === 'look'} on:click={() => (tab = 'look')}>🎨 Look</button>
-				<button type="button" role="tab" aria-selected={tab === 'write'} class:on={tab === 'write'} on:click={() => (tab = 'write')}>✍️ Write</button>
-				<button type="button" role="tab" aria-selected={tab === 'templates'} class:on={tab === 'templates'} on:click={() => (tab = 'templates')}>📄 Templates</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === 'look'}
+					class:on={tab === 'look'}
+					on:click={() => (tab = 'look')}>🎨 Look</button
+				>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === 'write'}
+					class:on={tab === 'write'}
+					on:click={() => (tab = 'write')}>✍️ Write</button
+				>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === 'templates'}
+					class:on={tab === 'templates'}
+					on:click={() => (tab = 'templates')}>📄 Templates</button
+				>
 			</div>
 
 			{#if tab === 'look'}
@@ -248,54 +302,89 @@
 							aria-label={mood.label}
 							style:background={mood.id === 'none' ? '' : mood.gradient}
 							on:click={() => setNoteStyle(noteId, { mood: mood.id as NoteMood })}
-						>{mood.id === 'none' ? '∅' : ''}</button>
+							>{mood.id === 'none' ? '∅' : ''}</button
+						>
 					{/each}
 				</div>
 				<h4>Icon</h4>
 				<div class="zns-emojis">
-					<button type="button" class:on={!style.emoji} on:click={() => setNoteStyle(noteId, { emoji: '' })} aria-label="No icon">∅</button>
+					<button
+						type="button"
+						class:on={!style.emoji}
+						on:click={() => setNoteStyle(noteId, { emoji: '' })}
+						aria-label="No icon">∅</button
+					>
 					{#each EMOJIS as emoji}
-						<button type="button" class:on={style.emoji === emoji} on:click={() => setNoteStyle(noteId, { emoji })}>{emoji}</button>
+						<button
+							type="button"
+							class:on={style.emoji === emoji}
+							on:click={() => setNoteStyle(noteId, { emoji })}>{emoji}</button
+						>
 					{/each}
 				</div>
 			{:else if tab === 'write'}
 				<div class="zns-row">
-					<button type="button" class="zns-big" class:on={focusing} on:click={() => { toggleFocus(); open = false; }}>
+					<button
+						type="button"
+						class="zns-big"
+						class:on={focusing}
+						on:click={() => {
+							toggleFocus();
+							open = false;
+						}}
+					>
 						<b>{focusing ? 'Exit focus mode' : 'Focus mode'}</b>
 						<small>Distraction-free, typewriter scrolling · Ctrl+Shift+F</small>
 					</button>
 				</div>
-				<h4>Word goal {#if style.goal}<small>{wordCount} / {style.goal}</small>{/if}</h4>
+				<h4>
+					Word goal {#if style.goal}<small>{wordCount} / {style.goal}</small>{/if}
+				</h4>
 				<div class="zns-chips">
 					{#each GOALS as goal}
-						<button type="button" class:on={style.goal === goal} on:click={() => setNoteStyle(noteId, { goal })}>{goal === 0 ? 'Off' : goal}</button>
+						<button
+							type="button"
+							class:on={style.goal === goal}
+							on:click={() => setNoteStyle(noteId, { goal })}>{goal === 0 ? 'Off' : goal}</button
+						>
 					{/each}
 				</div>
 				<h4>Writing sprint</h4>
 				<div class="zns-chips">
 					{#each [5, 15, 25] as minutes}
-						<button type="button" disabled={!editable} on:click={() => startSprint(minutes)}>{minutes} min</button>
+						<button type="button" disabled={!editable} on:click={() => startSprint(minutes)}
+							>{minutes} min</button
+						>
 					{/each}
-					{#if sprintEnd}<button type="button" on:click={() => finishSprint(true)}>Stop</button>{/if}
+					{#if sprintEnd}<button type="button" on:click={() => finishSprint(true)}>Stop</button
+						>{/if}
 				</div>
 				<h4>Spark a thought</h4>
 				<div class="zns-prompt">
 					<p>“{prompt}”</p>
 					<div>
 						<button type="button" on:click={shufflePrompt} aria-label="Another prompt">↻</button>
-						<button type="button" class="primary" disabled={!editable} on:click={usePrompt}>Add to note</button>
+						<button type="button" class="primary" disabled={!editable} on:click={usePrompt}
+							>Add to note</button
+						>
 					</div>
 				</div>
 			{:else}
 				<div class="zns-templates">
 					{#each TEMPLATES as template}
-						<button type="button" disabled={!editable || !editor} on:click={() => insertTemplate(template.html())}>
+						<button
+							type="button"
+							disabled={!editable || !editor}
+							on:click={() => insertTemplate(template.html())}
+						>
 							<span class="icon">{template.icon}</span>
 							<span><b>{template.label}</b><small>{template.detail}</small></span>
 						</button>
 					{/each}
 				</div>
-				<p class="zns-hint">Empty notes are replaced; otherwise the template is added at the end.</p>
+				<p class="zns-hint">
+					Empty notes are replaced; otherwise the template is added at the end.
+				</p>
 			{/if}
 		</div>
 	{/if}
@@ -304,7 +393,10 @@
 {#if focusing}
 	<div class="zns-focusbar" role="status">
 		<span>Focus</span>
-		<span>{wordCount} words{#if style.goal} / {style.goal}{/if}</span>
+		<span
+			>{wordCount} words{#if style.goal}
+				/ {style.goal}{/if}</span
+		>
 		{#if sprintEnd}<span>⏱ {mmss(sprintLeft)} · +{sprintWords}</span>{/if}
 		<button type="button" on:click={() => focusNoteId.set(null)}>Exit · Esc</button>
 	</div>
@@ -664,7 +756,9 @@
 	:global(html[data-zea-theme='kali']) .zns-panel {
 		border-color: var(--kali-edge, #2f8cff);
 		border-radius: 8px;
-		box-shadow: 0 0 30px -10px rgba(47, 140, 255, 0.6), 0 24px 60px -20px #000;
+		box-shadow:
+			0 0 30px -10px rgba(47, 140, 255, 0.6),
+			0 24px 60px -20px #000;
 	}
 	:global(html[data-zea-theme='kali']) .zns-trigger {
 		border-radius: 4px;

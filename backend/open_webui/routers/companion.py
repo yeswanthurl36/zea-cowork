@@ -112,7 +112,9 @@ async def get_preferences(user=Depends(get_verified_user), db: AsyncSession = De
 
 
 @router.put('/preferences', response_model=Preferences)
-async def save_preferences(form: Preferences, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def save_preferences(
+    form: Preferences, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     row = await db.get(CompanionPreference, user.id)
     if row is None:
         row = CompanionPreference(user_id=user.id)
@@ -134,9 +136,12 @@ async def list_reminders(user=Depends(get_verified_user), db: AsyncSession = Dep
 
 
 @router.post('/reminders', response_model=ReminderView, status_code=201)
-async def create_reminder(form: ReminderForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def create_reminder(
+    form: ReminderForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     count = await db.scalar(
-        select(func.count()).select_from(CompanionReminder)
+        select(func.count())
+        .select_from(CompanionReminder)
         .where(CompanionReminder.user_id == user.id, CompanionReminder.active.is_(True))
     )
     if count >= MAX_REMINDERS:
@@ -151,15 +156,25 @@ async def create_reminder(form: ReminderForm, user=Depends(get_verified_user), d
         due <= now or (form.repeat == 'weekdays' and datetime.fromtimestamp(due, zone).weekday() >= 5)
     ):
         due = next_occurrence(due, form.repeat, zone, now)
-    item = CompanionReminder(id=str(uuid4()), user_id=user.id, title=form.title, repeat=form.repeat,
-                             timezone=str(zone), next_at=due, active=True, created_at=now)
+    item = CompanionReminder(
+        id=str(uuid4()),
+        user_id=user.id,
+        title=form.title,
+        repeat=form.repeat,
+        timezone=str(zone),
+        next_at=due,
+        active=True,
+        created_at=now,
+    )
     db.add(item)
     await db.commit()
     return item
 
 
 @router.delete('/reminders/{reminder_id}', status_code=204)
-async def delete_reminder(reminder_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def delete_reminder(
+    reminder_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     item = await db.get(CompanionReminder, reminder_id)
     if item is None or item.user_id != user.id:
         raise HTTPException(404, 'Reminder not found.')
@@ -175,9 +190,7 @@ async def refresh_events(db, user, prefs, now):
             CompanionEvent.user_id == user.id, CompanionEvent.updated_at < now_ts - HISTORY_SECONDS
         )
     )
-    reminders = (
-        await db.scalars(select(CompanionReminder).where(CompanionReminder.user_id == user.id))
-    ).all()
+    reminders = (await db.scalars(select(CompanionReminder).where(CompanionReminder.user_id == user.id))).all()
     live = {item['event_key']: item for item in await due_occurrences(db, user, prefs.model_dump(), reminders, now)}
     existing = (
         await db.scalars(
@@ -221,8 +234,9 @@ async def refresh_events(db, user, prefs, now):
     for key, item in live.items():
         if key in keys or item['kind'] in snoozed_wellbeing:
             continue
-        event = CompanionEvent(id=str(uuid4()), user_id=user.id, status='pending',
-                               created_at=now_ts, updated_at=now_ts, **item)
+        event = CompanionEvent(
+            id=str(uuid4()), user_id=user.id, status='pending', created_at=now_ts, updated_at=now_ts, **item
+        )
         db.add(event)
         visible.append(event)
 
@@ -247,7 +261,9 @@ async def due_events(tz: str = '', user=Depends(get_verified_user), db: AsyncSes
 
 
 @router.post('/events/{event_id}/action', response_model=EventView)
-async def act_on_event(event_id: str, form: ActionForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def act_on_event(
+    event_id: str, form: ActionForm, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     event = await db.get(CompanionEvent, event_id)
     if event is None or event.user_id != user.id:
         raise HTTPException(404, 'Reminder not found.')
@@ -287,7 +303,9 @@ async def act_on_event(event_id: str, form: ActionForm, user=Depends(get_verifie
 async def history(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
     return (
         await db.scalars(
-            select(CompanionEvent).where(CompanionEvent.user_id == user.id)
-            .order_by(CompanionEvent.updated_at.desc()).limit(100)
+            select(CompanionEvent)
+            .where(CompanionEvent.user_id == user.id)
+            .order_by(CompanionEvent.updated_at.desc())
+            .limit(100)
         )
     ).all()

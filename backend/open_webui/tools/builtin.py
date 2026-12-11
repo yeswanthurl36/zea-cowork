@@ -107,10 +107,18 @@ async def create_cowork_artifact(
         form = ArtifactForm(title=title, format=format, content=content)
         async with get_async_db() as db:
             item = await store_artifact(db, current_user, form.title, form.format, form.content)
-        return JSONCodec.dumps({'status': 'created', 'filename': item.filename, 'file_id': item.id,
-            'download_location': 'Zea Cowork Home > Generated files'})
+        return JSONCodec.dumps(
+            {
+                'status': 'created',
+                'filename': item.filename,
+                'file_id': item.id,
+                'download_location': 'Zea Cowork Home > Generated files',
+            }
+        )
     except Exception as exc:
-        return JSONCodec.dumps({'error': getattr(exc, 'detail', 'File generation failed. Check the format and length.')})
+        return JSONCodec.dumps(
+            {'error': getattr(exc, 'detail', 'File generation failed. Check the format and length.')}
+        )
 
 
 async def list_cowork_tasks(__user__: dict = None) -> str:
@@ -124,10 +132,29 @@ async def list_cowork_tasks(__user__: dict = None) -> str:
     if current_user is None:
         return JSONCodec.dumps({'error': 'Verified account required.'})
     async with get_async_db() as db:
-        items = (await db.scalars(select(CoworkTask).where(CoworkTask.assignee_id == current_user.id)
-            .order_by(CoworkTask.updated_at.desc()).limit(100))).all()
-        return JSONCodec.dumps({'tasks': [{'title': item.title, 'status': item.status, 'priority': item.priority,
-            'due_date': item.due_date, 'description': item.description[:2000], 'completed_at': item.completed_at} for item in items]})
+        items = (
+            await db.scalars(
+                select(CoworkTask)
+                .where(CoworkTask.assignee_id == current_user.id)
+                .order_by(CoworkTask.updated_at.desc())
+                .limit(100)
+            )
+        ).all()
+        return JSONCodec.dumps(
+            {
+                'tasks': [
+                    {
+                        'title': item.title,
+                        'status': item.status,
+                        'priority': item.priority,
+                        'due_date': item.due_date,
+                        'description': item.description[:2000],
+                        'completed_at': item.completed_at,
+                    }
+                    for item in items
+                ]
+            }
+        )
 
 
 async def read_cowork_report(report_date: str, __user__: dict = None) -> str:
@@ -150,12 +177,24 @@ async def read_cowork_report(report_date: str, __user__: dict = None) -> str:
     except (TypeError, ValueError):
         return JSONCodec.dumps({'error': 'Enter a date in YYYY-MM-DD format.'})
     async with get_async_db() as db:
-        item = (await db.scalars(select(CoworkReport).where(CoworkReport.owner_id == current_user.id,
-            CoworkReport.report_date == day))).first()
+        item = (
+            await db.scalars(
+                select(CoworkReport).where(CoworkReport.owner_id == current_user.id, CoworkReport.report_date == day)
+            )
+        ).first()
         if item is None:
             return JSONCodec.dumps({'error': 'No saved report for this date.'})
-        return JSONCodec.dumps({'report_date': day, 'completed': item.completed, 'in_progress': item.in_progress,
-            'blockers': item.blockers, 'tomorrow': item.tomorrow, 'status': item.status})
+        return JSONCodec.dumps(
+            {
+                'report_date': day,
+                'completed': item.completed,
+                'in_progress': item.in_progress,
+                'blockers': item.blockers,
+                'tomorrow': item.tomorrow,
+                'status': item.status,
+            }
+        )
+
 
 MAX_KNOWLEDGE_BASE_SEARCH_ITEMS = 10_000
 
@@ -433,7 +472,9 @@ async def fetch_url(
 async def _emit_image_status(emitter, description: str, done: bool):
     if emitter:
         try:
-            await emitter({'type': 'status', 'data': {'action': 'image_generation', 'description': description, 'done': done}})
+            await emitter(
+                {'type': 'status', 'data': {'action': 'image_generation', 'description': description, 'done': done}}
+            )
         except Exception:
             log.debug('Unable to emit image progress status', exc_info=True)
 

@@ -261,10 +261,13 @@ class FilesTable:
     async def get_website_assets(self, user_id: str, chat_id: str, db: AsyncSession | None = None) -> list[FileModel]:
         async with get_async_db_context(db) as db:
             result = await db.execute(
-                select(File).where(
+                select(File)
+                .where(
                     File.user_id == user_id,
                     File.meta['data']['website_asset_chat_id'].as_string() == chat_id,
-                ).order_by(File.created_at.desc(), File.id.desc()).limit(100)
+                )
+                .order_by(File.created_at.desc(), File.id.desc())
+                .limit(100)
             )
             return [FileModel.model_validate(file) for file in result.scalars().all()]
 

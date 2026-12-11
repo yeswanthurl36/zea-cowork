@@ -78,7 +78,12 @@
 
 {#key mounted}
 	<div class="zea-chat-welcome m-auto w-full max-w-[82rem] px-3 lg:px-6">
-		<ZeaCommandHUD modelName={selectedModelName} modelCount={($_models ?? []).length} temporary={$temporary} {onSelect} />
+		<ZeaCommandHUD
+			modelName={selectedModelName}
+			modelCount={($_models ?? []).length}
+			temporary={$temporary}
+			{onSelect}
+		/>
 		<div class="flex justify-start" class:hidden={showGreeting}>
 			<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 200 }}>
 				{#each models as model, modelIdx}

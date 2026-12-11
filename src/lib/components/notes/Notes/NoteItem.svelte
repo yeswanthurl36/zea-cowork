@@ -115,11 +115,18 @@
 
 	$: noteLook = styleFor($noteStyles, note?.id);
 	// Body text after the title, for themes that show a preview line (macOS) and file sizes (Kali).
-	$: bodyText = String(note?.data?.content?.md ?? '').replace(/[#>*_`~\[\]-]+/g, ' ').replace(/\s+/g, ' ').trim();
-	$: preview = bodyText.startsWith(note?.title ?? '') ? bodyText.slice((note?.title ?? '').length).trim() : bodyText;
+	$: bodyText = String(note?.data?.content?.md ?? '')
+		.replace(/[#>*_`~\[\]-]+/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	$: preview = bodyText.startsWith(note?.title ?? '')
+		? bodyText.slice((note?.title ?? '').length).trim()
+		: bodyText;
 	$: sizeLabel = (() => {
 		const bytes = new Blob([note?.data?.content?.md ?? '']).size;
-		return bytes < 1024 ? `${bytes}B`.padStart(5, ' ') : `${(bytes / 1024).toFixed(1)}K`.padStart(5, ' ');
+		return bytes < 1024
+			? `${bytes}B`.padStart(5, ' ')
+			: `${(bytes / 1024).toFixed(1)}K`.padStart(5, ' ');
 	})();
 
 	const clickHandler = (event: MouseEvent) => {

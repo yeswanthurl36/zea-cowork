@@ -972,13 +972,17 @@
 							{/if}
 
 							{#each groupedNotes as [timeRange, notesList], idx (timeRange)}
-								<div class="zea-notes-group w-full px-2 pb-1 text-xs text-base-500 dark:text-base-500">
+								<div
+									class="zea-notes-group w-full px-2 pb-1 text-xs text-base-500 dark:text-base-500"
+								>
 									{$i18n.t(timeRange)}
 								</div>
 
 								{#if displayOption === null}
 									<ul
-										class="zea-notes-ul {groupedNotes.length - 1 !== idx ? 'mb-3' : ''} flex flex-col gap-y-0.5"
+										class="zea-notes-ul {groupedNotes.length - 1 !== idx
+											? 'mb-3'
+											: ''} flex flex-col gap-y-0.5"
 										aria-label={$i18n.t(timeRange)}
 									>
 										<!-- Preserve the former row label for i18n extraction: $i18n.t('Open note') -->
@@ -1179,20 +1183,20 @@
 					{@const filtered = Boolean(query || filterCount)}
 					<div class="flex min-h-[calc(100dvh-13rem)] w-full flex-col items-center justify-center">
 						<ZeaEmptyState
-								icon="notes"
-								title={filtered ? $i18n.t('No notes found') : $i18n.t('No Notes')}
-								hint={filtered
-									? $i18n.t('Try a different search or remove a filter.')
-									: $i18n.t('Create your first note from the + menu.')}
-							>
-								{#if filtered}
+							icon="notes"
+							title={filtered ? $i18n.t('No notes found') : $i18n.t('No Notes')}
+							hint={filtered
+								? $i18n.t('Try a different search or remove a filter.')
+								: $i18n.t('Create your first note from the + menu.')}
+						>
+							{#if filtered}
 								<button
 									type="button"
 									class="mt-2 text-xs text-base-400 transition-colors hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
 									on:click={() => clearFilters()}>{$i18n.t('Clear filters')}</button
 								>
 							{/if}
-							</ZeaEmptyState>
+						</ZeaEmptyState>
 						{#if !filtered}
 							<ZeaNoteStarters />
 						{/if}

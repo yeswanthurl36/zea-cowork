@@ -364,13 +364,16 @@ async def verify_image_connection(request: Request, form_data: ImageConnection, 
                 f'{base}/models/search',
                 params={'search': 'flux-1-schnell'},
                 headers={'Authorization': f'Bearer {connection["key"]}'},
-                allow_redirects=False, ssl=True,
+                allow_redirects=False,
+                ssl=True,
             ) as response:
                 payload = await response.json(content_type=None)
                 if not response.ok or not payload.get('success'):
                     raise ValueError(cloudflare_error(response.status, payload))
-                if not any(isinstance(item, dict) and item.get('name') == DEFAULT_CLOUDFLARE_IMAGE_MODEL
-                           for item in payload.get('result') or []):
+                if not any(
+                    isinstance(item, dict) and item.get('name') == DEFAULT_CLOUDFLARE_IMAGE_MODEL
+                    for item in payload.get('result') or []
+                ):
                     raise ValueError('FLUX.1 Schnell is not listed for this Cloudflare account.')
             return [{'id': DEFAULT_CLOUDFLARE_IMAGE_MODEL, 'name': 'FLUX.1 Schnell', 'image': True}]
         return await get_automatic1111_connection_models(connection)
@@ -613,8 +616,12 @@ async def _website_assets(chat_id: str, user):
         asset_metadata = meta.get('data')
         slot = asset_metadata.get('website_asset_slot') if isinstance(asset_metadata, dict) else None
         mime = meta.get('content_type')
-        if (isinstance(slot, str) and re.fullmatch(r'[a-f0-9]{64}', slot)
-                and mime in ('image/png', 'image/jpeg', 'image/webp') and slot not in assets):
+        if (
+            isinstance(slot, str)
+            and re.fullmatch(r'[a-f0-9]{64}', slot)
+            and mime in ('image/png', 'image/jpeg', 'image/webp')
+            and slot not in assets
+        ):
             assets[slot] = {'slot': slot, 'id': file.id, 'content_type': mime, 'size': meta.get('size')}
     return assets
 
@@ -625,28 +632,37 @@ async def get_website_assets(chat_id: str, user=Depends(get_verified_user)):
 
 
 @router.post('/website-assets/{chat_id}')
-async def generate_website_asset(chat_id: str, form: WebsiteImageForm, request: Request, user=Depends(get_verified_user)):
+async def generate_website_asset(
+    chat_id: str, form: WebsiteImageForm, request: Request, user=Depends(get_verified_user)
+):
     assets = await _website_assets(chat_id, user)
     if form.slot in assets:
         return assets[form.slot]
     image_config = await get_image_config()
     if not image_config.ENABLE_IMAGE_GENERATION or (
-        user.role != 'admin' and not await has_permission(
-            user.id, 'features.image_generation', image_config.USER_PERMISSIONS
-        )
+        user.role != 'admin'
+        and not await has_permission(user.id, 'features.image_generation', image_config.USER_PERMISSIONS)
     ):
         raise HTTPException(status_code=403, detail='Image generation is not enabled for this account.')
     if len(assets) >= 12:
         raise HTTPException(status_code=400, detail='This chat already has 12 generated website images.')
     images = await image_generations(
-        request, CreateImageForm(prompt=form.prompt, n=1),
+        request,
+        CreateImageForm(prompt=form.prompt, n=1),
         metadata={'website_asset_chat_id': chat_id, 'website_asset_slot': form.slot},
-        user=user, strict=True,
+        user=user,
+        strict=True,
     )
     if not images:
         raise HTTPException(status_code=502, detail='The image provider returned no image.')
-    await publish_event(request, EVENTS.IMAGE_GENERATED, actor=user, subject_id=None,
-                        subject_type='image', data={'purpose': 'website_asset', 'n': 1})
+    await publish_event(
+        request,
+        EVENTS.IMAGE_GENERATED,
+        actor=user,
+        subject_id=None,
+        subject_type='image',
+        data={'purpose': 'website_asset', 'n': 1},
+    )
     assets = await _website_assets(chat_id, user)
     if form.slot not in assets:
         raise HTTPException(status_code=502, detail='Provider returned an unsupported image format.')
@@ -747,7 +763,9 @@ async def image_generations(
                 raise ValueError('Cloudflare image connection currently supports FLUX.1 Schnell only.')
             if not 1 <= form_data.n <= 4:
                 raise ValueError('Cloudflare supports 1–4 images per Zea Cowork request.')
-            data = cloudflare_payload(form_data.prompt, form_data.steps if form_data.steps is not None else connection_steps)
+            data = cloudflare_payload(
+                form_data.prompt, form_data.steps if form_data.steps is not None else connection_steps
+            )
             base = cloudflare_base_url(connection_config.get('account_id') or '')
             session = await get_session()
             images = []
@@ -756,7 +774,8 @@ async def image_generations(
                     f'{base}/run/{DEFAULT_CLOUDFLARE_IMAGE_MODEL}',
                     json=data,
                     headers={'Authorization': f'Bearer {connection["key"]}', 'Content-Type': 'application/json'},
-                    allow_redirects=False, ssl=True,
+                    allow_redirects=False,
+                    ssl=True,
                 ) as response:
                     try:
                         payload = await response.json(content_type=None)

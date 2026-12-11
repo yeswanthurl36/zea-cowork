@@ -81,8 +81,8 @@ export class RealtimeCall {
 	voice = '';
 	inputLevel = 0;
 	outputLevel = 0;
-	inputCaption='';
-	outputCaption='';
+	inputCaption = '';
+	outputCaption = '';
 	error = '';
 	animationPlayer?: (name: string) => string;
 	animationInterruption = 0;
@@ -123,7 +123,7 @@ export class RealtimeCall {
 	async connect(token: string) {
 		if (this.connected || this.connecting) return;
 		this.error = '';
-		this.inputCaption=this.outputCaption='';
+		this.inputCaption = this.outputCaption = '';
 		this.connecting = true;
 		this.options.change();
 		const session = ++this.session;
@@ -386,7 +386,11 @@ export class RealtimeCall {
 			if (this.inputs.has(event.item_id)) return;
 			const failed = type === 'conversation.item.input_audio_transcription.failed';
 			const text = failed ? '' : event.transcript?.trim();
-			if (text) {this.inputCaption=String(text).slice(-1200);this.outputCaption='';this.stopSpeaking();}
+			if (text) {
+				this.inputCaption = String(text).slice(-1200);
+				this.outputCaption = '';
+				this.stopSpeaking();
+			}
 			if (!this.receivingSpeech) this.audio?.port.postMessage({ type: 'pause', paused: false });
 			if (!text) {
 				// Empty VAD segments are not requests and must not produce assistant replies.
@@ -457,13 +461,18 @@ export class RealtimeCall {
 			);
 		} else if (type === 'response.output_audio_transcript.delta') {
 			const response = this.responses.get(event.response_id);
-			if (response){
-				response.speech.set(event.item_id,(response.speech.get(event.item_id) ?? '') + event.delta);
-				if(!this.interrupted.has(event.response_id))this.outputCaption=String(response.speech.get(event.item_id)??'').slice(-1200);
+			if (response) {
+				response.speech.set(
+					event.item_id,
+					(response.speech.get(event.item_id) ?? '') + event.delta
+				);
+				if (!this.interrupted.has(event.response_id))
+					this.outputCaption = String(response.speech.get(event.item_id) ?? '').slice(-1200);
 			}
 		} else if (type === 'response.output_audio_transcript.done') {
 			this.responses.get(event.response_id)?.speech.set(event.item_id, event.transcript);
-			if(!this.interrupted.has(event.response_id))this.outputCaption=String(event.transcript??'').slice(-1200);
+			if (!this.interrupted.has(event.response_id))
+				this.outputCaption = String(event.transcript ?? '').slice(-1200);
 		} else if (
 			type === 'response.output_item.done' &&
 			event.item?.type === 'function_call' &&
@@ -781,7 +790,7 @@ export class RealtimeCall {
 		this.audio = undefined;
 		this.connected = this.connecting = this.speaking = this.working = this.approval = false;
 		this.inputLevel = this.outputLevel = 0;
-		this.inputCaption=this.outputCaption='';
+		this.inputCaption = this.outputCaption = '';
 		this.playbackActive = false;
 		this.responseRequested = false;
 		this.cancelRequested = false;

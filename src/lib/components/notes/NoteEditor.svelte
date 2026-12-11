@@ -1552,10 +1552,12 @@ ${content}
 						</NotePanel>
 						<div class="relative min-w-0 flex-1 h-full flex flex-col">
 							<div class="zea-nano-foot" aria-hidden="true">
-								<span><b>^G</b> Help</span><span><b>^O</b> Write Out</span><span><b>^W</b> Where Is</span
-								><span><b>^K</b> Cut</span><span><b>^T</b> Execute</span><span><b>^X</b> Exit</span><span
-									><b>^R</b> Read File</span
-								><span><b>^\</b> Replace</span><span><b>^U</b> Paste</span><span><b>^J</b> Justify</span>
+								<span><b>^G</b> Help</span><span><b>^O</b> Write Out</span><span
+									><b>^W</b> Where Is</span
+								><span><b>^K</b> Cut</span><span><b>^T</b> Execute</span><span><b>^X</b> Exit</span
+								><span><b>^R</b> Read File</span><span><b>^\</b> Replace</span><span
+									><b>^U</b> Paste</span
+								><span><b>^J</b> Justify</span>
 							</div>
 							<div
 								class="min-w-0 flex-1 h-full overflow-auto px-3 pb-32 relative flex flex-col"

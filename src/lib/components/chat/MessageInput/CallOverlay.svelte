@@ -64,7 +64,8 @@
 	let readyAvatar = '';
 	let avatarSpeaking = false;
 	let outputLevel = 0;
-	let userCaption='',assistantCaption='';
+	let userCaption = '',
+		assistantCaption = '';
 	let callAudioElement: HTMLAudioElement;
 	let playbackContext: AudioContext | undefined;
 	let playbackSource: MediaElementAudioSourceNode | undefined;
@@ -278,7 +279,8 @@
 			console.log(res.text);
 
 			if (res.text !== '') {
-				userCaption=String(res.text).slice(-1200);assistantCaption='';
+				userCaption = String(res.text).slice(-1200);
+				assistantCaption = '';
 				const _responses = await submitPrompt(res.text, { _raw: true });
 				console.log(_responses);
 			}
@@ -697,7 +699,7 @@
 				const content = messages[id].shift(); // Dequeues the content for playing
 
 				if (audioCache.has(content)) {
-					assistantCaption=String(content).slice(-1200);
+					assistantCaption = String(content).slice(-1200);
 					// If content is available in the cache, play it
 
 					// Set the emoji for the content if available
@@ -1132,7 +1134,14 @@
 		</div>
 
 		<div class="flex flex-col items-center gap-4 pb-4 w-full">
-			<ZeaVoiceTelemetry input={rmsLevel} output={outputLevel} {userCaption} {assistantCaption} speaking={assistantSpeaking} {muted}/>
+			<ZeaVoiceTelemetry
+				input={rmsLevel}
+				output={outputLevel}
+				{userCaption}
+				{assistantCaption}
+				speaking={assistantSpeaking}
+				{muted}
+			/>
 			<div class="z-10 line-clamp-1 text-sm font-normal" role="status" aria-live="polite">
 				<button
 					type="button"

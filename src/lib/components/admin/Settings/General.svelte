@@ -258,7 +258,6 @@
 							Technical documentation
 						</a>
 					</div>
-
 				</div>
 
 				<div class="text-xs">
@@ -294,8 +293,14 @@
 						{/if}
 					{:else}
 						<div class="mt-0.5 text-base-500">
-							Zea Cowork is an internal deployment. The original third-party license terms remain applicable.
-							<a href="https://github.com/open-webui/open-webui/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="underline">View license</a>
+							Zea Cowork is an internal deployment. The original third-party license terms remain
+							applicable.
+							<a
+								href="https://github.com/open-webui/open-webui/blob/main/LICENSE"
+								target="_blank"
+								rel="noopener noreferrer"
+								class="underline">View license</a
+							>
 						</div>
 					{/if}
 				</div>

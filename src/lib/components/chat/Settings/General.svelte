@@ -235,7 +235,6 @@
 					{/each}
 				</SettingsSelect>
 			</UserSettingRow>
-			
 		</UserSettingSection>
 
 		{#if canEditSystemPrompt}

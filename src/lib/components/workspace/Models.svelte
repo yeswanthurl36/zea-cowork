@@ -997,9 +997,13 @@
 					<Pagination bind:page count={total} perPage={30} />
 				{/if}
 			{:else}
-				<ZeaEmptyState icon="models" title={hasFilters ? $i18n.t('No models found') : $i18n.t('No models yet')} hint={hasFilters
-								? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
-								: $i18n.t('Items you create or that are shared with you will appear here.')} />
+				<ZeaEmptyState
+					icon="models"
+					title={hasFilters ? $i18n.t('No models found') : $i18n.t('No models yet')}
+					hint={hasFilters
+						? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
+						: $i18n.t('Items you create or that are shared with you will appear here.')}
+				/>
 			{/if}
 		{:else}
 			<div class="w-full h-full flex justify-center items-center py-10">

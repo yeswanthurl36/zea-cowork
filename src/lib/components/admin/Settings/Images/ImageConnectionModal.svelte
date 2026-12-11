@@ -165,7 +165,10 @@
 				toast.error('Enter a valid Cloudflare Account ID and API token.');
 				return false;
 			}
-			if (steps !== '' && (!Number.isInteger(Number(steps)) || Number(steps) < 1 || Number(steps) > 8)) {
+			if (
+				steps !== '' &&
+				(!Number.isInteger(Number(steps)) || Number(steps) < 1 || Number(steps) > 8)
+			) {
 				toast.error('Cloudflare FLUX supports 1–8 steps.');
 				return false;
 			}
@@ -205,11 +208,17 @@
 		...(connection?.id ? { id: connection.id } : {}),
 		name: name.trim() || typeLabel,
 		type: connectionType,
-		url: connectionType === 'cloudflare' ? `https://api.cloudflare.com/client/v4/accounts/${accountId.trim()}/ai` : url,
+		url:
+			connectionType === 'cloudflare'
+				? `https://api.cloudflare.com/client/v4/accounts/${accountId.trim()}/ai`
+				: url,
 		key: connectionType !== 'openai' && auth_type === 'none' ? '' : key,
 		config: {
 			enable,
-			capabilities: connectionType === 'cloudflare' ? { image_generation: true, image_edit: false } : capabilities,
+			capabilities:
+				connectionType === 'cloudflare'
+					? { image_generation: true, image_edit: false }
+					: capabilities,
 			model_ids: connectionType === 'cloudflare' ? [CLOUDFLARE_FLUX_MODEL] : modelIds,
 			...(connectionType === 'cloudflare' ? { account_id: accountId.trim() } : {}),
 			access_grants: accessGrants,
@@ -301,8 +310,10 @@
 		auth_type = config.auth_type ?? (connection && !connection.key ? 'none' : 'bearer');
 		enable = config.enable ?? true;
 		capabilities = {
-			image_generation: connectionType === 'cloudflare' ? true : (config.capabilities?.image_generation ?? true),
-			image_edit: connectionType === 'cloudflare' ? false : (config.capabilities?.image_edit ?? true)
+			image_generation:
+				connectionType === 'cloudflare' ? true : (config.capabilities?.image_generation ?? true),
+			image_edit:
+				connectionType === 'cloudflare' ? false : (config.capabilities?.image_edit ?? true)
 		};
 		accessGrants = structuredClone(config.access_grants ?? []);
 		modelIds = [...new Set<string>(config.model_ids ?? [])];
@@ -375,18 +386,27 @@
 									bind:value={connectionType}
 									on:change={() => {
 										availableModelIds = [];
-									// Do not carry a credential from one provider into another.
-									key = '';
-									if (connectionType !== 'cloudflare' && modelIds.includes(CLOUDFLARE_FLUX_MODEL)) {
-										modelIds = []; url = ''; steps = ''; capabilities = { image_generation: true, image_edit: true };
-									}
-									if (connectionType === 'cloudflare') {
-										auth_type = 'bearer';
-										modelIds = [CLOUDFLARE_FLUX_MODEL];
-										capabilities = { image_generation: true, image_edit: false };
-										steps = '';
-										size = ''; editSize = ''; headers = ''; params = '';
-									}
+										// Do not carry a credential from one provider into another.
+										key = '';
+										if (
+											connectionType !== 'cloudflare' &&
+											modelIds.includes(CLOUDFLARE_FLUX_MODEL)
+										) {
+											modelIds = [];
+											url = '';
+											steps = '';
+											capabilities = { image_generation: true, image_edit: true };
+										}
+										if (connectionType === 'cloudflare') {
+											auth_type = 'bearer';
+											modelIds = [CLOUDFLARE_FLUX_MODEL];
+											capabilities = { image_generation: true, image_edit: false };
+											steps = '';
+											size = '';
+											editSize = '';
+											headers = '';
+											params = '';
+										}
 									}}
 									class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
 								>
@@ -394,7 +414,7 @@
 									<option value="gemini">{$i18n.t('Gemini')}</option>
 									<option value="comfyui">{$i18n.t('ComfyUI')}</option>
 									<option value="automatic1111">{$i18n.t('AUTOMATIC1111')}</option>
-								<option value="cloudflare">Cloudflare Workers AI</option>
+									<option value="cloudflare">Cloudflare Workers AI</option>
 								</select>
 							</div>
 						</div>
@@ -417,7 +437,8 @@
 											type="button"
 											aria-pressed={supportedCapabilities[option.value] &&
 												capabilities[option.value]}
-											disabled={connectionType === 'cloudflare' || !supportedCapabilities[option.value]}
+											disabled={connectionType === 'cloudflare' ||
+												!supportedCapabilities[option.value]}
 											class="transition disabled:cursor-not-allowed {supportedCapabilities[
 												option.value
 											] && capabilities[option.value]
@@ -459,36 +480,46 @@
 						<div class="flex gap-2 mt-2">
 							<div class="flex flex-col w-full">
 								<label for="image-connection-url" class="mb-0.5 text-xs text-base-500"
-								>{connectionType === 'cloudflare' ? 'Cloudflare Account ID' : $i18n.t('URL')}</label
+									>{connectionType === 'cloudflare'
+										? 'Cloudflare Account ID'
+										: $i18n.t('URL')}</label
 								>
 
 								<div class="flex-1">
 									{#if connectionType === 'cloudflare'}
-										<input id="image-connection-url" class={`w-full text-sm ${inputClass}`} type="text" bind:value={accountId} placeholder="32-character Account ID" autocomplete="off" required />
+										<input
+											id="image-connection-url"
+											class={`w-full text-sm ${inputClass}`}
+											type="text"
+											bind:value={accountId}
+											placeholder="32-character Account ID"
+											autocomplete="off"
+											required
+										/>
 									{:else}
-									<input
-										id="image-connection-url"
-										class={`w-full text-sm ${inputClass}`}
-										type="text"
-										bind:value={url}
-										placeholder={connectionType === 'openai' || connectionType === 'gemini'
-											? $i18n.t('API Base URL')
-											: $i18n.t('Enter URL (e.g. http://127.0.0.1:7860/)')}
-										autocomplete="off"
-										list={connectionType === 'openai'
-											? 'image-connection-openai-urls'
-											: connectionType === 'gemini'
-												? 'image-connection-gemini-urls'
-												: undefined}
-										required
-									/>
+										<input
+											id="image-connection-url"
+											class={`w-full text-sm ${inputClass}`}
+											type="text"
+											bind:value={url}
+											placeholder={connectionType === 'openai' || connectionType === 'gemini'
+												? $i18n.t('API Base URL')
+												: $i18n.t('Enter URL (e.g. http://127.0.0.1:7860/)')}
+											autocomplete="off"
+											list={connectionType === 'openai'
+												? 'image-connection-openai-urls'
+												: connectionType === 'gemini'
+													? 'image-connection-gemini-urls'
+													: undefined}
+											required
+										/>
 
-									<datalist id="image-connection-openai-urls">
-										<option value="https://api.openai.com/v1" />
-									</datalist>
-									<datalist id="image-connection-gemini-urls">
-										<option value="https://generativelanguage.googleapis.com/v1beta" />
-									</datalist>
+										<datalist id="image-connection-openai-urls">
+											<option value="https://api.openai.com/v1" />
+										</datalist>
+										<datalist id="image-connection-gemini-urls">
+											<option value="https://generativelanguage.googleapis.com/v1beta" />
+										</datalist>
 									{/if}
 								</div>
 							</div>
@@ -541,7 +572,9 @@
 											class={`w-full text-sm ${selectClass}`}
 											bind:value={auth_type}
 										>
-											{#if connectionType !== 'cloudflare'}<option value="none">{$i18n.t('None')}</option>{/if}
+											{#if connectionType !== 'cloudflare'}<option value="none"
+													>{$i18n.t('None')}</option
+												>{/if}
 											<option value="bearer">
 												{connectionType === 'automatic1111' ? $i18n.t('Basic') : $i18n.t('Bearer')}
 											</option>
@@ -558,9 +591,11 @@
 										{#if auth_type === 'bearer'}
 											<SensitiveInput
 												bind:value={key}
-												placeholder={connectionType === 'cloudflare' ? 'Cloudflare API token' : connectionType === 'automatic1111'
-													? $i18n.t('Enter api auth string (e.g. username:password)')
-													: $i18n.t('API Key')}
+												placeholder={connectionType === 'cloudflare'
+													? 'Cloudflare API token'
+													: connectionType === 'automatic1111'
+														? $i18n.t('Enter api auth string (e.g. username:password)')
+														: $i18n.t('API Key')}
 												required={false}
 											/>
 										{:else if auth_type === 'none'}
@@ -589,103 +624,106 @@
 							<div class="flex flex-col w-full mt-2 gap-1">
 								<span class="text-xs text-base-500">Model</span>
 								<span class="text-sm break-all">{CLOUDFLARE_FLUX_MODEL}</span>
-								<span class="text-xs text-base-500">Uses the account's Workers AI quota. Image editing is not supported.</span>
+								<span class="text-xs text-base-500"
+									>Uses the account's Workers AI quota. Image editing is not supported.</span
+								>
 							</div>
 						{:else}
-						<div class="flex flex-col w-full mt-2">
-							<div class="mb-1 flex justify-between">
-								<div class="mb-0.5 text-xs text-base-500">
-									{$i18n.t('Model IDs')}
+							<div class="flex flex-col w-full mt-2">
+								<div class="mb-1 flex justify-between">
+									<div class="mb-0.5 text-xs text-base-500">
+										{$i18n.t('Model IDs')}
+									</div>
 								</div>
-							</div>
 
-							{#if modelIds.length > 0}
-								<ul class="flex flex-col">
-									{#each modelIds as modelId, modelIdx}
-										<li class=" flex gap-2 w-full justify-between items-center">
-											<div class=" text-sm flex-1 py-1 rounded-lg">
-												{modelId}
-											</div>
-											<div class="shrink-0">
-												<button
-													aria-label={$i18n.t(`Remove {{MODELID}} from list.`, {
-														MODELID: modelId
-													})}
-													type="button"
-													on:click={() => {
-														modelIds = modelIds.filter((_, idx) => idx !== modelIdx);
-													}}
-												>
-													<Minus strokeWidth="2" className="size-3.5" />
-												</button>
-											</div>
-										</li>
-									{/each}
-								</ul>
+								{#if modelIds.length > 0}
+									<ul class="flex flex-col">
+										{#each modelIds as modelId, modelIdx}
+											<li class=" flex gap-2 w-full justify-between items-center">
+												<div class=" text-sm flex-1 py-1 rounded-lg">
+													{modelId}
+												</div>
+												<div class="shrink-0">
+													<button
+														aria-label={$i18n.t(`Remove {{MODELID}} from list.`, {
+															MODELID: modelId
+														})}
+														type="button"
+														on:click={() => {
+															modelIds = modelIds.filter((_, idx) => idx !== modelIdx);
+														}}
+													>
+														<Minus strokeWidth="2" className="size-3.5" />
+													</button>
+												</div>
+											</li>
+										{/each}
+									</ul>
 
-								{#if connectionType === 'automatic1111'}
-									<div class="text-xs text-base-500 pt-1">
-										{$i18n.t(
-											'Switching between these models changes the loaded checkpoint for everyone using this server.'
-										)}
+									{#if connectionType === 'automatic1111'}
+										<div class="text-xs text-base-500 pt-1">
+											{$i18n.t(
+												'Switching between these models changes the loaded checkpoint for everyone using this server.'
+											)}
+										</div>
+									{/if}
+								{:else}
+									<div class={`text-base-500 text-xs text-center py-2 px-10`}>
+										{#if connectionType === 'openai'}
+											{$i18n.t(
+												'Leave empty to include all image models from "{{url}}/models" endpoint, or {{model}} if it does not mark which models make images',
+												{ url, model: 'gpt-image-2' }
+											)}
+										{:else if connectionType === 'gemini'}
+											{$i18n.t('Leave empty to use {{model}}', {
+												model: 'imagen-3.0-generate-002'
+											})}
+										{:else if connectionType === 'comfyui'}
+											{$i18n.t('Leave empty to use the model set in the workflow')}
+										{:else}
+											{$i18n.t('Leave empty to use the checkpoint loaded in AUTOMATIC1111')}
+										{/if}
 									</div>
 								{/if}
-							{:else}
-								<div class={`text-base-500 text-xs text-center py-2 px-10`}>
-									{#if connectionType === 'openai'}
-										{$i18n.t(
-											'Leave empty to include all image models from "{{url}}/models" endpoint, or {{model}} if it does not mark which models make images',
-											{ url, model: 'gpt-image-2' }
-										)}
-									{:else if connectionType === 'gemini'}
-										{$i18n.t('Leave empty to use {{model}}', { model: 'imagen-3.0-generate-002' })}
-									{:else if connectionType === 'comfyui'}
-										{$i18n.t('Leave empty to use the model set in the workflow')}
-									{:else}
-										{$i18n.t('Leave empty to use the checkpoint loaded in AUTOMATIC1111')}
-									{/if}
-								</div>
-							{/if}
-						</div>
-
-						<div class="flex items-center">
-							<label class="sr-only" for="add-image-model-id-input"
-								>{$i18n.t('Add a model ID')}</label
-							>
-							<input
-								class={`w-full text-sm ${inputClass} ${modelId ? '' : 'text-base-500'}`}
-								bind:value={modelId}
-								id="add-image-model-id-input"
-								placeholder={$i18n.t('Add a model ID')}
-								list={availableModelIds.length ? 'image-model-id-suggestions' : undefined}
-								on:keydown={(event) => {
-									if (event.key === 'Enter') {
-										event.preventDefault();
-										addModelHandler();
-									}
-								}}
-							/>
-							{#if availableModelIds.length}
-								<datalist id="image-model-id-suggestions">
-									{#each availableModelIds.filter((id) => !modelIds.includes(id)) as id}
-										<option value={id}></option>
-									{/each}
-								</datalist>
-							{/if}
-
-							<div>
-								<button
-									type="button"
-									aria-label={$i18n.t('Add')}
-									on:click={() => {
-										addModelHandler();
-									}}
-								>
-									<Plus className="size-3.5" strokeWidth="2" />
-								</button>
 							</div>
-						</div>
 
+							<div class="flex items-center">
+								<label class="sr-only" for="add-image-model-id-input"
+									>{$i18n.t('Add a model ID')}</label
+								>
+								<input
+									class={`w-full text-sm ${inputClass} ${modelId ? '' : 'text-base-500'}`}
+									bind:value={modelId}
+									id="add-image-model-id-input"
+									placeholder={$i18n.t('Add a model ID')}
+									list={availableModelIds.length ? 'image-model-id-suggestions' : undefined}
+									on:keydown={(event) => {
+										if (event.key === 'Enter') {
+											event.preventDefault();
+											addModelHandler();
+										}
+									}}
+								/>
+								{#if availableModelIds.length}
+									<datalist id="image-model-id-suggestions">
+										{#each availableModelIds.filter((id) => !modelIds.includes(id)) as id}
+											<option value={id}></option>
+										{/each}
+									</datalist>
+								{/if}
+
+								<div>
+									<button
+										type="button"
+										aria-label={$i18n.t('Add')}
+										on:click={() => {
+											addModelHandler();
+										}}
+									>
+										<Plus className="size-3.5" strokeWidth="2" />
+									</button>
+								</div>
+							</div>
 						{/if}
 						{#if connectionType === 'comfyui'}
 							<ComfyUIWorkflow
@@ -740,37 +778,37 @@
 
 						{#if showAdvanced}
 							{#if connectionType !== 'cloudflare'}
-							<div class="flex gap-2 mt-2">
-								<div class="flex flex-col w-full">
-									<label for="image-connection-size" class="mb-0.5 text-xs text-base-500"
-										>{$i18n.t('Image Size')}</label
-									>
-									<input
-										id="image-connection-size"
-										class={`w-full text-sm ${inputClass}`}
-										type="text"
-										bind:value={size}
-										placeholder={$i18n.t('Enter Image Size (e.g. 512x512)')}
-										autocomplete="off"
-									/>
-								</div>
-
-								{#if connectionType !== 'automatic1111'}
+								<div class="flex gap-2 mt-2">
 									<div class="flex flex-col w-full">
-										<label for="image-connection-edit-size" class="mb-0.5 text-xs text-base-500"
-											>{$i18n.t('Edit Image Size')}</label
+										<label for="image-connection-size" class="mb-0.5 text-xs text-base-500"
+											>{$i18n.t('Image Size')}</label
 										>
 										<input
-											id="image-connection-edit-size"
+											id="image-connection-size"
 											class={`w-full text-sm ${inputClass}`}
 											type="text"
-											bind:value={editSize}
+											bind:value={size}
 											placeholder={$i18n.t('Enter Image Size (e.g. 512x512)')}
 											autocomplete="off"
 										/>
 									</div>
-								{/if}
-							</div>
+
+									{#if connectionType !== 'automatic1111'}
+										<div class="flex flex-col w-full">
+											<label for="image-connection-edit-size" class="mb-0.5 text-xs text-base-500"
+												>{$i18n.t('Edit Image Size')}</label
+											>
+											<input
+												id="image-connection-edit-size"
+												class={`w-full text-sm ${inputClass}`}
+												type="text"
+												bind:value={editSize}
+												placeholder={$i18n.t('Enter Image Size (e.g. 512x512)')}
+												autocomplete="off"
+											/>
+										</div>
+									{/if}
+								</div>
 							{/if}
 
 							{#if connectionType === 'comfyui' || connectionType === 'automatic1111' || connectionType === 'cloudflare'}
@@ -784,7 +822,9 @@
 											class={`w-full text-sm ${inputClass}`}
 											type="text"
 											bind:value={steps}
-											placeholder={connectionType === 'cloudflare' ? '1–8 (default 4)' : $i18n.t('Enter Number of Steps (e.g. 50)')}
+											placeholder={connectionType === 'cloudflare'
+												? '1–8 (default 4)'
+												: $i18n.t('Enter Number of Steps (e.g. 50)')}
 											autocomplete="off"
 										/>
 									</div>

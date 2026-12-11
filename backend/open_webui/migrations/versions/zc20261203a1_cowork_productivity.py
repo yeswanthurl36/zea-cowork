@@ -10,7 +10,8 @@ depends_on = None
 
 
 def upgrade():
-    op.create_table('cowork_task',
+    op.create_table(
+        'cowork_task',
         sa.Column('id', sa.String(36), primary_key=True),
         sa.Column('owner_id', sa.String(), nullable=False),
         sa.Column('assignee_id', sa.String(), nullable=False),
@@ -21,10 +22,12 @@ def upgrade():
         sa.Column('due_date', sa.String(10), nullable=True),
         sa.Column('completed_at', sa.BigInteger(), nullable=True),
         sa.Column('created_at', sa.BigInteger(), nullable=False),
-        sa.Column('updated_at', sa.BigInteger(), nullable=False))
+        sa.Column('updated_at', sa.BigInteger(), nullable=False),
+    )
     op.create_index('ix_cowork_task_owner', 'cowork_task', ['owner_id'])
     op.create_index('ix_cowork_task_assignee', 'cowork_task', ['assignee_id'])
-    op.create_table('cowork_report',
+    op.create_table(
+        'cowork_report',
         sa.Column('id', sa.String(36), primary_key=True),
         sa.Column('owner_id', sa.String(), nullable=False),
         sa.Column('report_date', sa.String(10), nullable=False),
@@ -35,8 +38,10 @@ def upgrade():
         sa.Column('status', sa.String(20), nullable=False),
         sa.Column('created_at', sa.BigInteger(), nullable=False),
         sa.Column('updated_at', sa.BigInteger(), nullable=False),
-        sa.UniqueConstraint('owner_id', 'report_date', name='uq_cowork_report_owner_date'))
-    op.create_table('cowork_artifact',
+        sa.UniqueConstraint('owner_id', 'report_date', name='uq_cowork_report_owner_date'),
+    )
+    op.create_table(
+        'cowork_artifact',
         sa.Column('id', sa.String(36), primary_key=True),
         sa.Column('owner_id', sa.String(), nullable=False),
         sa.Column('title', sa.String(200), nullable=False),
@@ -45,7 +50,8 @@ def upgrade():
         sa.Column('mime_type', sa.String(120), nullable=False),
         sa.Column('size', sa.BigInteger(), nullable=False),
         sa.Column('content', sa.LargeBinary(), nullable=False),
-        sa.Column('created_at', sa.BigInteger(), nullable=False))
+        sa.Column('created_at', sa.BigInteger(), nullable=False),
+    )
     op.create_index('ix_cowork_artifact_owner_id', 'cowork_artifact', ['owner_id'])
 
 

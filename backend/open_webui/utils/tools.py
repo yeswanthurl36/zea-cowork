@@ -769,7 +769,11 @@ async def get_builtin_tools(
     if is_builtin_tool_enabled('time'):
         builtin_functions.extend([get_current_timestamp, calculate_timestamp])
 
-    if is_builtin_tool_enabled('files') and get_model_capability('file_upload') and await has_user_chat_permission('file_upload'):
+    if (
+        is_builtin_tool_enabled('files')
+        and get_model_capability('file_upload')
+        and await has_user_chat_permission('file_upload')
+    ):
         builtin_functions.append(create_cowork_artifact)
     if is_builtin_tool_enabled('tasks'):
         builtin_functions.extend([list_cowork_tasks, read_cowork_report])

@@ -9,17 +9,17 @@ For installation, development, deployment and troubleshooting, see [RUNNING.md](
 
 ## Current functionality
 
-| Area | Capabilities |
-|---|---|
-| AI chat | Streaming responses, chat history, model selection, saved prompts, folders and memory |
-| Cowork Home | Productivity overview, quick AI work actions, and recurring automation templates |
-| Tasks | Kanban-style board, priorities, due dates, employee assignment and Excel export |
-| EOD reports | Daily drafts, task-based preparation, submitted report history, email drafting and exports |
-| Generated files | Downloadable Excel, Word, PowerPoint, PDF and CSV files, including task summary charts |
-| Code artifacts | All fenced source languages, individual file downloads, multi-file ZIP export, HTML/CSS/JS, SVG, React/TSX and multi-page website previews |
-| Knowledge | File uploads, document collections and retrieval when an embedding model is configured |
-| Integrations | Ollama, external OpenAI-compatible providers, authenticated MCP and OpenAPI tool servers |
-| Administration | Users, permissions, model presets, analytics, evaluation, configuration and notifications |
+| Area            | Capabilities                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| AI chat         | Streaming responses, chat history, model selection, saved prompts, folders and memory                                                      |
+| Cowork Home     | Productivity overview, quick AI work actions, and recurring automation templates                                                           |
+| Tasks           | Kanban-style board, priorities, due dates, employee assignment and Excel export                                                            |
+| EOD reports     | Daily drafts, task-based preparation, submitted report history, email drafting and exports                                                 |
+| Generated files | Downloadable Excel, Word, PowerPoint, PDF and CSV files, including task summary charts                                                     |
+| Code artifacts  | All fenced source languages, individual file downloads, multi-file ZIP export, HTML/CSS/JS, SVG, React/TSX and multi-page website previews |
+| Knowledge       | File uploads, document collections and retrieval when an embedding model is configured                                                     |
+| Integrations    | Ollama, external OpenAI-compatible providers, authenticated MCP and OpenAPI tool servers                                                   |
+| Administration  | Users, permissions, model presets, analytics, evaluation, configuration and notifications                                                  |
 
 Open **Cowork Home** at `/home` after signing in. Manual task management, EOD reporting and file generation do not require an LLM. AI-assisted workflows require a configured model; knowledge retrieval additionally requires embeddings. Email drafting does not send email automatically. Company connectors require their own authorized service endpoints and credentials.
 
@@ -49,17 +49,17 @@ The adapter sends requests directly to the official Cloudflare endpoint, saves t
 
 The next major enhancement is an isolated, full-stack Next.js application runtime. The current browser preview remains available and does not execute server-side code. The future runtime will enable approved generated projects to operate as complete applications rather than frontend-only previews.
 
-| Priority | Planned capability | Expected outcome |
-|---|---|---|
-| P1 | Project workspace and version history | Preserve named files, project revisions, configuration and downloadable source independently of the runtime |
-| P1 | Isolated Node.js/Next.js runtime | Build, start, stop and restart reviewed projects without running generated code inside Zea Cowork's main application container |
-| P1 | Server routes and API execution | Support Next.js App Router `app/api/**/route.ts` handlers, server-rendered pages and server components |
-| P1 | Build and runtime diagnostics | Show dependency, compilation and application errors, build status, logs and a live preview |
-| P1 | Secure runtime lifecycle | Require appropriate user permissions, approved dependencies, resource limits, timeouts and separate project storage |
-| P2 | Environment configuration and secrets | Allow authorized administrators to provision project-specific credentials without exposing them to chat output or browser code |
-| P2 | Project databases | Connect approved applications to separately provisioned test databases, with PostgreSQL support and least-privilege credentials |
-| P2 | Business integrations | Enable approved APIs for inventory, authentication, notifications, and payment-provider test environments |
-| P3 | Deployment management | Provide reviewed deployment workflows, version rollback, audit history and controlled production promotion |
+| Priority | Planned capability                    | Expected outcome                                                                                                                |
+| -------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| P1       | Project workspace and version history | Preserve named files, project revisions, configuration and downloadable source independently of the runtime                     |
+| P1       | Isolated Node.js/Next.js runtime      | Build, start, stop and restart reviewed projects without running generated code inside Zea Cowork's main application container  |
+| P1       | Server routes and API execution       | Support Next.js App Router `app/api/**/route.ts` handlers, server-rendered pages and server components                          |
+| P1       | Build and runtime diagnostics         | Show dependency, compilation and application errors, build status, logs and a live preview                                      |
+| P1       | Secure runtime lifecycle              | Require appropriate user permissions, approved dependencies, resource limits, timeouts and separate project storage             |
+| P2       | Environment configuration and secrets | Allow authorized administrators to provision project-specific credentials without exposing them to chat output or browser code  |
+| P2       | Project databases                     | Connect approved applications to separately provisioned test databases, with PostgreSQL support and least-privilege credentials |
+| P2       | Business integrations                 | Enable approved APIs for inventory, authentication, notifications, and payment-provider test environments                       |
+| P3       | Deployment management                 | Provide reviewed deployment workflows, version rollback, audit history and controlled production promotion                      |
 
 ### Security and acceptance criteria
 
@@ -71,16 +71,16 @@ The next major enhancement is an isolated, full-stack Next.js application runtim
 
 ## Architecture
 
-| Directory | Responsibility |
-|---|---|
-| `src/` | SvelteKit/TypeScript frontend, pages, components, API clients and state |
-| `backend/open_webui/` | Python/FastAPI backend, AI integrations, authorization and application logic |
-| `backend/open_webui/models/` | SQLAlchemy database models |
-| `backend/open_webui/migrations/` | Alembic database schema migrations |
-| `backend/open_webui/routers/` | API routes |
-| `backend/data/` | Default local persistent data directory |
-| `static/` | Frontend assets and Zea branding |
-| `test/cowork/` | Productivity module and document-generation tests |
+| Directory                        | Responsibility                                                               |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| `src/`                           | SvelteKit/TypeScript frontend, pages, components, API clients and state      |
+| `backend/open_webui/`            | Python/FastAPI backend, AI integrations, authorization and application logic |
+| `backend/open_webui/models/`     | SQLAlchemy database models                                                   |
+| `backend/open_webui/migrations/` | Alembic database schema migrations                                           |
+| `backend/open_webui/routers/`    | API routes                                                                   |
+| `backend/data/`                  | Default local persistent data directory                                      |
+| `static/`                        | Frontend assets and Zea branding                                             |
+| `test/cowork/`                   | Productivity module and document-generation tests                            |
 
 ### Workplace module implementation
 

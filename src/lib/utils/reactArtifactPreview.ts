@@ -2,85 +2,170 @@ import type { SourceArtifact } from './sourceArtifacts';
 import type { WebsiteProject } from './websiteProject';
 
 export const canPreviewReact = (artifact: SourceArtifact | undefined): boolean =>
-	!!artifact && artifact.type === 'source' &&
+	!!artifact &&
+	artifact.type === 'source' &&
 	(['tsx', 'jsx', 'typescriptreact', 'javascriptreact'].includes(artifact.language ?? '') ||
-	 /\bfrom\s*['"](?:react|next\/[^'"]+)['"]/.test(artifact.content)) &&
+		/\bfrom\s*['"](?:react|next\/[^'"]+)['"]/.test(artifact.content)) &&
 	(/\bexport\s+default\b/.test(artifact.content) ||
-		(!!artifact.filename?.includes('/') && /\.(?:tsx|jsx)$/.test(artifact.filename ?? '') &&
+		(!!artifact.filename?.includes('/') &&
+			/\.(?:tsx|jsx)$/.test(artifact.filename ?? '') &&
 			/\bexport\s+(?:const|function|class)\s+[A-Z][A-Za-z0-9_$]*\b/.test(artifact.content)));
 
-const runtimeFiles = ['react.production.min.js', 'react-dom.production.min.js', 'typescript.js', 'index.global.js', 'lucide-react.min.js', 'framer-motion.js', 'confetti.browser.js'];
+const runtimeFiles = [
+	'react.production.min.js',
+	'react-dom.production.min.js',
+	'typescript.js',
+	'index.global.js',
+	'lucide-react.min.js',
+	'framer-motion.js',
+	'confetti.browser.js'
+];
 let runtime: Promise<string[]> | undefined;
 
 function loadRuntime() {
-	if (!runtime) runtime = Promise.all(runtimeFiles.map(async (file) => {
-		const response = await fetch('/artifact-runtime/' + file);
-		if (!response.ok) throw new Error('Local preview runtime is not available.');
-		return response.text();
-	})).then(scripts=>[scripts[0], 'window.react=window.React;', ...scripts.slice(1)]).catch((error) => { runtime = undefined; throw error; });
+	if (!runtime)
+		runtime = Promise.all(
+			runtimeFiles.map(async (file) => {
+				const response = await fetch('/artifact-runtime/' + file);
+				if (!response.ok) throw new Error('Local preview runtime is not available.');
+				return response.text();
+			})
+		)
+			.then((scripts) => [scripts[0], 'window.react=window.React;', ...scripts.slice(1)])
+			.catch((error) => {
+				runtime = undefined;
+				throw error;
+			});
 	return runtime;
 }
 
-type PreviewRegistry = Record<string,string>;
-let registryPromise:Promise<PreviewRegistry>|undefined;
-const packageScripts=new Map<string,Promise<string>>();
-const builtInPackages=new Set(['react','react-dom','react-dom/client','next/link','next/navigation','next/router','next/image','next/font/google','next/font/local','next/dynamic','lucide-react','framer-motion','motion/react','canvas-confetti']);
-function getPreviewRegistry(){
- if(!registryPromise)registryPromise=fetch('/artifact-runtime/packages/manifest.json').then(async response=>{
-  if(!response.ok)throw Error('Local preview package registry is unavailable. Rebuild the application.');
-  const value=await response.json();
-  const result=Object.create(null) as PreviewRegistry;
-  for(const [name,file] of Object.entries(value??{})){
-   if(typeof file==='string'&&/^[a-z0-9-]+\.js$/i.test(file))result[name]=file;
-  }
-  return result;
- }).catch(error=>{registryPromise=undefined;throw error});
- return registryPromise;
+type PreviewRegistry = Record<string, string>;
+let registryPromise: Promise<PreviewRegistry> | undefined;
+const packageScripts = new Map<string, Promise<string>>();
+const builtInPackages = new Set([
+	'react',
+	'react-dom',
+	'react-dom/client',
+	'next/link',
+	'next/navigation',
+	'next/router',
+	'next/image',
+	'next/font/google',
+	'next/font/local',
+	'next/dynamic',
+	'lucide-react',
+	'framer-motion',
+	'motion/react',
+	'canvas-confetti'
+]);
+function getPreviewRegistry() {
+	if (!registryPromise)
+		registryPromise = fetch('/artifact-runtime/packages/manifest.json')
+			.then(async (response) => {
+				if (!response.ok)
+					throw Error('Local preview package registry is unavailable. Rebuild the application.');
+				const value = await response.json();
+				const result = Object.create(null) as PreviewRegistry;
+				for (const [name, file] of Object.entries(value ?? {})) {
+					if (typeof file === 'string' && /^[a-z0-9-]+\.js$/i.test(file)) result[name] = file;
+				}
+				return result;
+			})
+			.catch((error) => {
+				registryPromise = undefined;
+				throw error;
+			});
+	return registryPromise;
 }
-function listExternalImports(sources:string[]):Set<string>{
- const result=new Set<string>();
- for(const code of sources){
-  for(const match of code.matchAll(/\b(?:import|export)\s+(?!type\s)(?:[^'";]+?\s+from\s*)?['"]([^'"]+)['"]|\b(?:require|import)\s*\(\s*['"]([^'"]+)['"]\s*\)/g)){
-   const name=match[1]??match[2];
-   if(name&&!name.startsWith('.')&&!name.startsWith('@/')&&!name.startsWith('/'))result.add(name);
-  }
- }
- return result;
+function listExternalImports(sources: string[]): Set<string> {
+	const result = new Set<string>();
+	for (const code of sources) {
+		for (const match of code.matchAll(
+			/\b(?:import|export)\s+(?!type\s)(?:[^'";]+?\s+from\s*)?['"]([^'"]+)['"]|\b(?:require|import)\s*\(\s*['"]([^'"]+)['"]\s*\)/g
+		)) {
+			const name = match[1] ?? match[2];
+			if (name && !name.startsWith('.') && !name.startsWith('@/') && !name.startsWith('/'))
+				result.add(name);
+		}
+	}
+	return result;
 }
-export async function getPreviewDependencyReport(project:WebsiteProject){
- const registry=await getPreviewRegistry();
- const names=listExternalImports(Object.entries(project.files).filter(([file])=>/\.(?:tsx|jsx|ts|js)$/.test(file)&&!file.endsWith('.d.ts')&&!/\/(?:api\/|route\.)/.test(file)&&!/(?:^|\/)(?:next|tailwind|postcss)\.config\./.test(file)).map(([,code])=>code));
- const supported=[...names].filter(name=>builtInPackages.has(name)||Object.prototype.hasOwnProperty.call(registry,name));
- const unsupported=[...names].filter(name=>name!=='next'&&!builtInPackages.has(name)&&!Object.prototype.hasOwnProperty.call(registry,name));
- return {supported,unsupported};
+export async function getPreviewDependencyReport(project: WebsiteProject) {
+	const registry = await getPreviewRegistry();
+	const names = listExternalImports(
+		Object.entries(project.files)
+			.filter(
+				([file]) =>
+					/\.(?:tsx|jsx|ts|js)$/.test(file) &&
+					!file.endsWith('.d.ts') &&
+					!/\/(?:api\/|route\.)/.test(file) &&
+					!/(?:^|\/)(?:next|tailwind|postcss)\.config\./.test(file)
+			)
+			.map(([, code]) => code)
+	);
+	const supported = [...names].filter(
+		(name) => builtInPackages.has(name) || Object.prototype.hasOwnProperty.call(registry, name)
+	);
+	const unsupported = [...names].filter(
+		(name) =>
+			name !== 'next' &&
+			!builtInPackages.has(name) &&
+			!Object.prototype.hasOwnProperty.call(registry, name)
+	);
+	return { supported, unsupported };
 }
-export type PreviewSyntaxIssue={file:string;line:number|null;message:string};
-export function validatePreviewProject(project:WebsiteProject):Promise<PreviewSyntaxIssue[]>{
- return new Promise((resolve,reject)=>{
-  const worker=new Worker('/artifact-runtime/validate-worker.js');
-  const finish=()=>{clearTimeout(timer);worker.terminate()};
-  const timer=setTimeout(()=>{finish();reject(Error('Source validation timed out'))},30000);
-  worker.onmessage=event=>{finish();if(event.data?.error)reject(Error(event.data.error));else resolve(event.data?.issues??[])};
-  worker.onerror=()=>{finish();reject(Error('Local source validator is unavailable'))};
-  worker.postMessage({files:project.files});
- });
+export type PreviewSyntaxIssue = { file: string; line: number | null; message: string };
+export function validatePreviewProject(project: WebsiteProject): Promise<PreviewSyntaxIssue[]> {
+	return new Promise((resolve, reject) => {
+		const worker = new Worker('/artifact-runtime/validate-worker.js');
+		const finish = () => {
+			clearTimeout(timer);
+			worker.terminate();
+		};
+		const timer = setTimeout(() => {
+			finish();
+			reject(Error('Source validation timed out'));
+		}, 30000);
+		worker.onmessage = (event) => {
+			finish();
+			if (event.data?.error) reject(Error(event.data.error));
+			else resolve(event.data?.issues ?? []);
+		};
+		worker.onerror = () => {
+			finish();
+			reject(Error('Local source validator is unavailable'));
+		};
+		worker.postMessage({ files: project.files });
+	});
 }
-async function loadDependencyScripts(sources:string[]){
- const registry=await getPreviewRegistry();
- const names=listExternalImports(sources);
- // The manifest is generated from a trusted build-time allowlist. Model code
- // never controls the URL or triggers a package install.
- const scripts=await Promise.all([...names].filter(name=>Object.prototype.hasOwnProperty.call(registry,name)).map(name=>{
-  const filename=registry[name];
-  if(!packageScripts.has(filename)){
-   packageScripts.set(filename,fetch('/artifact-runtime/packages/'+filename).then(async response=>{
-    if(!response.ok)throw Error('Local preview package is unavailable: '+name);
-    return response.text();
-   }).catch(error=>{packageScripts.delete(filename);throw error}));
-  }
-  return packageScripts.get(filename)!;
- }));
- return scripts;
+async function loadDependencyScripts(sources: string[]) {
+	const registry = await getPreviewRegistry();
+	const names = listExternalImports(sources);
+	// The manifest is generated from a trusted build-time allowlist. Model code
+	// never controls the URL or triggers a package install.
+	const scripts = await Promise.all(
+		[...names]
+			.filter((name) => Object.prototype.hasOwnProperty.call(registry, name))
+			.map((name) => {
+				const filename = registry[name];
+				if (!packageScripts.has(filename)) {
+					packageScripts.set(
+						filename,
+						fetch('/artifact-runtime/packages/' + filename)
+							.then(async (response) => {
+								if (!response.ok) throw Error('Local preview package is unavailable: ' + name);
+								return response.text();
+							})
+							.catch((error) => {
+								packageScripts.delete(filename);
+								throw error;
+							})
+					);
+				}
+				return packageScripts.get(filename)!;
+			})
+	);
+	return scripts;
 }
 const storageBootstrap = `
  // Storage in an opaque-origin sandbox is unavailable. Provide ephemeral
@@ -92,7 +177,7 @@ const storageBootstrap = `
    try{Object.defineProperty(window,key,{value:storage,configurable:true})}catch{}
   }
  }`;
-const frameworkAdapters=`
+const frameworkAdapters = `
  const previewFont = () => ({className:'',variable:'',style:{fontFamily:'system-ui, sans-serif'}});
  const previewFonts = new Proxy({},{get:(_,name)=>name==='__esModule'?true:previewFont});
  const previewDynamic = (loader, options={}) => {
@@ -119,34 +204,51 @@ const hoistModuleImports = (context => root => {
 `;
 // Only trusted local runtime scripts are embedded. Model code is serialized as data,
 // then compiled and executed exclusively inside a unique-origin sandboxed iframe.
-const script = (body: string) => '<script>' + body.replace(/<\/script/gi, '<\\/script') + '</script>';
+const script = (body: string) =>
+	'<script>' + body.replace(/<\/script/gi, '<\\/script') + '</script>';
 
 const previewHtml = (scripts: string[], body: string) =>
 	'<!doctype html><html><head><meta charset="utf-8">' +
 	'<meta name="viewport" content="width=device-width, initial-scale=1">' +
-	'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; base-uri \'none\'; form-action \'none\'; object-src \'none\'; frame-src \'none\'">' +
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'\">" +
 	'<style>@layer base{body{margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif}}#preview-error{white-space:pre-wrap;padding:16px;color:#fecaca;background:#450a0a}</style>' +
-	scripts.map(script).join('') + '</head><body><pre id="preview-error" hidden></pre><div id="root"></div>' +
-	script(body) + '</body></html>';
+	scripts.map(script).join('') +
+	'</head><body><pre id="preview-error" hidden></pre><div id="root"></div>' +
+	script(body) +
+	'</body></html>';
 
 /** Multi-file client-side website simulator. No npm install, server processes, or host filesystem access. */
-export async function createWebsitePreview(project: WebsiteProject, images: Record<string, string> = {}, entry?: string, initialRoute?: string): Promise<string> {
-	if (Object.keys(project.files).length > 100 ||
-		Object.values(project.files).reduce((size, content) => size + content.length, 0) > 1_000_000) {
+export async function createWebsitePreview(
+	project: WebsiteProject,
+	images: Record<string, string> = {},
+	entry?: string,
+	initialRoute?: string
+): Promise<string> {
+	if (
+		Object.keys(project.files).length > 100 ||
+		Object.values(project.files).reduce((size, content) => size + content.length, 0) > 1_000_000
+	) {
 		throw new Error('Website exceeds the preview size limit.');
 	}
-	const scripts = [...await loadRuntime(), storageBootstrap, ...await loadDependencyScripts(Object.values(project.files))];
+	const scripts = [
+		...(await loadRuntime()),
+		storageBootstrap,
+		...(await loadDependencyScripts(Object.values(project.files)))
+	];
 	const data = JSON.stringify(project).replace(/</g, '\\u003c');
 	if (Object.values(images).reduce((size, value) => size + value.length, 0) > 32_000_000)
 		throw new Error('Generated image assets exceed the preview size limit.');
 	const imageData = JSON.stringify(images).replace(/</g, '\\u003c');
-	if (entry && !Object.prototype.hasOwnProperty.call(project.files, entry)) throw new Error('The selected component is not in the project.');
+	if (entry && !Object.prototype.hasOwnProperty.call(project.files, entry))
+		throw new Error('The selected component is not in the project.');
 	const entryData = JSON.stringify(entry ?? null).replace(/</g, '\\u003c');
-	return previewHtml(scripts, `
+	return previewHtml(
+		scripts,
+		`
 		(() => {
 			const project = ${data};
 			const entry = ${entryData};
-            const preferredRoute = ${JSON.stringify(initialRoute??null).replace(/</g,"\\u003c")};
+            const preferredRoute = ${JSON.stringify(initialRoute ?? null).replace(/</g, '\\u003c')};
 			const imageUrls = Object.entries(${imageData}).map(([source, data]) => {
 				const match = data.match(/^data:(image[/](?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
 				if (!match) return null;
@@ -394,12 +496,17 @@ export async function createWebsitePreview(project: WebsiteProject, images: Reco
             try { ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Website)); reportRoute(); }
 			catch(error){showError(error.message);}
 		})();
-	`);
+	`
+	);
 }
 
 export async function createReactPreview(source: string): Promise<string> {
 	if (source.length > 200_000) throw new Error('Component exceeds the preview size limit.');
-	const scripts = [...await loadRuntime(), storageBootstrap, ...await loadDependencyScripts([source])];
+	const scripts = [
+		...(await loadRuntime()),
+		storageBootstrap,
+		...(await loadDependencyScripts([source]))
+	];
 	const encodedSource = JSON.stringify(source).replace(/</g, '\\u003c');
 	const bootstrap = `
         ${importHoistBootstrap}
@@ -443,10 +550,15 @@ export async function createReactPreview(source: string): Promise<string> {
 			throw new Error('Unsupported preview dependency: ' + name + '. Download the project to run it with Next.js.');
 		};
 	`;
-	return '<!doctype html><html><head><meta charset="utf-8">' +
+	return (
+		'<!doctype html><html><head><meta charset="utf-8">' +
 		'<meta name="viewport" content="width=device-width, initial-scale=1">' +
-		'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; base-uri \'none\'; form-action \'none\'; object-src \'none\'; frame-src \'none\'">' +
+		"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'\">" +
 		'<style>@layer base{body{margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif}}#preview-error{white-space:pre-wrap;padding:16px;color:#fecaca;background:#450a0a}</style>' +
-		scripts.map(script).join('') + '</head><body><pre id="preview-error" hidden></pre><div id="root"></div>' +
-		script(adapter) + script(bootstrap) + '</body></html>';
+		scripts.map(script).join('') +
+		'</head><body><pre id="preview-error" hidden></pre><div id="root"></div>' +
+		script(adapter) +
+		script(bootstrap) +
+		'</body></html>'
+	);
 }

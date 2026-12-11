@@ -51,7 +51,9 @@
 		height: 56px;
 		border-radius: 14px;
 		background: var(--zea-panel, #fff);
-		box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--zea-line, rgba(0, 0, 0, 0.08));
+		box-shadow:
+			0 8px 22px -8px rgba(0, 0, 0, 0.45),
+			0 0 0 1px var(--zea-line, rgba(0, 0, 0, 0.08));
 		font-size: 32px;
 		line-height: 1;
 	}
@@ -67,7 +69,9 @@
 	}
 	:global(html[data-zea-theme='kali']) .znc-band {
 		border-radius: 8px;
-		box-shadow: inset 0 0 0 1px rgba(47, 140, 255, 0.45), 0 0 26px -10px rgba(47, 140, 255, 0.7);
+		box-shadow:
+			inset 0 0 0 1px rgba(47, 140, 255, 0.45),
+			0 0 26px -10px rgba(47, 140, 255, 0.7);
 	}
 	:global(html[data-zea-theme='kali']) .znc-icon {
 		border-radius: 8px;
