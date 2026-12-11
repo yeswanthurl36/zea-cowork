@@ -50,15 +50,13 @@
 			value: voice ? 'Voice' : 'Text',
 			detail: `${fileCount} attached file${fileCount === 1 ? '' : 's'}`
 		},
-		...workflows
-			.slice(0, 3)
-			.map((workflow) => ({
-				label: 'Workflow',
-				value: workflow.title,
-				detail: workflow.detail,
-				actionLabel: 'Start workflow',
-				action: () => onSelect({ type: 'prompt', data: workflow.prompt })
-			}))
+		...workflows.slice(0, 3).map((workflow) => ({
+			label: 'Workflow',
+			value: workflow.title,
+			detail: workflow.detail,
+			actionLabel: 'Start workflow',
+			action: () => onSelect({ type: 'prompt', data: workflow.prompt })
+		}))
 	] satisfies HologramModule[];
 </script>
 
