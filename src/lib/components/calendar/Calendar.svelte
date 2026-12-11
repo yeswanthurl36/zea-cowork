@@ -209,6 +209,10 @@
 
 	$: defaultCalendarId = calendars.find((c) => c.is_default)?.id || calendars[0]?.id || '';
 
+	// Split for themes that set the month bold and the year light (macOS).
+	$: titleMatch = String(headerText ?? '').match(/^(.*?)(\s+\d{4})$/);
+	$: titleMain = titleMatch ? titleMatch[1] : String(headerText ?? '');
+	$: titleYear = titleMatch ? titleMatch[2] : '';
 	$: headerText =
 		view === 'day'
 			? `${DAY_NAMES[currentDate.getDay()]}, ${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getDate()}, ${currentDate.getFullYear()}`
@@ -287,14 +291,14 @@
 />
 
 <div
-	class="@container flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
+	class="zea-cal @container flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
 	!pageTab
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''} max-w-full"
 >
 	{#if loaded}
 		<!-- Top Navbar — spans above sidebar and calendar -->
-		<nav class="px-1.5 pb-2 md:px-3 drag-region select-none shrink-0">
+		<nav class="zea-cal-toolbar px-1.5 pb-2 md:px-3 drag-region select-none shrink-0">
 			<div class="flex items-center gap-0.5 md:gap-1">
 				{#if $mobile && !pageTab}
 					<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center self-start">
@@ -316,11 +320,13 @@
 					</div>
 				{/if}
 
-				<div class="flex w-full items-center">
-					<div class="flex items-center gap-0.5 py-1">
-						<span class="min-w-fit px-1 text-sm select-none">{headerText}</span>
+				<div class="zea-cal-row flex w-full items-center">
+					<div class="zea-cal-titlegroup flex items-center gap-0.5 py-1">
+						<span class="zea-cal-title min-w-fit px-1 text-sm select-none"
+							>{titleMain}{#if titleYear}<span class="zea-cal-year">{titleYear}</span>{/if}</span
+						>
 						<button
-							class="p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
+							class="zea-cal-prev p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
 							on:click={() => navigateCalendar(-1)}
 							aria-label={$i18n.t('Previous')}
 						>
@@ -339,7 +345,7 @@
 							>
 						</button>
 						<button
-							class="p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
+							class="zea-cal-next p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
 							on:click={() => navigateCalendar(1)}
 							aria-label={$i18n.t('Next')}
 						>
@@ -359,9 +365,23 @@
 						</button>
 					</div>
 
-					<div class="ml-auto flex items-center gap-1">
+					<div class="zea-cal-actions ml-auto flex items-center gap-1">
+						<div class="zea-cal-seg" role="radiogroup" aria-label={$i18n.t('View')}>
+							{#each [['day', $i18n.t('Day')], ['week', $i18n.t('Week')], ['month', $i18n.t('Month')]] as [value, label]}
+								<button
+									type="button"
+									role="radio"
+									aria-checked={view === value}
+									class:on={view === value}
+									on:click={() => {
+										view = value;
+										handleNavigate();
+									}}>{label}</button
+								>
+							{/each}
+						</div>
 						<button
-							class="hidden sm:inline text-xs px-2 py-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition text-base-500 hover:text-base-700 dark:hover:text-base-0"
+							class="zea-cal-today hidden sm:inline text-xs px-2 py-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition text-base-500 hover:text-base-700 dark:hover:text-base-0"
 							on:click={goToToday}
 						>
 							{$i18n.t('Today')}
@@ -375,7 +395,7 @@
 								{ value: 'month', label: $i18n.t('Month') }
 							]}
 							onChange={() => handleNavigate()}
-							triggerClass="relative flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-base-500 transition hover:bg-base-50 hover:text-base-700 dark:hover:bg-base-850 dark:hover:text-base-0"
+							triggerClass="zea-cal-view relative flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-base-500 transition hover:bg-base-50 hover:text-base-700 dark:hover:bg-base-850 dark:hover:text-base-0"
 							contentClass="rounded-xl w-28 p-1 border border-base-100 dark:border-base-800 bg-base-0 dark:bg-base-850 dark:text-base-0 shadow-lg"
 							align="end"
 						>
@@ -397,7 +417,7 @@
 						</Select>
 
 						<button
-							class="ml-1 rounded-lg bg-base-50 px-2.5 py-1 text-xs text-base-900 transition ring-1 ring-base-200 hover:bg-base-100 dark:bg-base-850 dark:text-base-100 dark:ring-base-800 dark:hover:bg-base-800"
+							class="zea-cal-create ml-1 rounded-lg bg-base-50 px-2.5 py-1 text-xs text-base-900 transition ring-1 ring-base-200 hover:bg-base-100 dark:bg-base-850 dark:text-base-100 dark:ring-base-800 dark:hover:bg-base-800"
 							on:click={handleNewEvent}
 						>
 							{$i18n.t('Create')}
@@ -409,7 +429,7 @@
 
 		<div class="flex flex-1 min-h-0">
 			<!-- Sidebar -->
-			<div class="hidden @3xl:flex flex-col w-56 shrink-0 pr-1.5 pl-3 overflow-y-auto">
+			<div class="zea-cal-side hidden @3xl:flex flex-col w-56 shrink-0 pr-1.5 pl-3 overflow-y-auto">
 				<CalendarSidebar
 					{calendars}
 					{visibleCalendarIds}

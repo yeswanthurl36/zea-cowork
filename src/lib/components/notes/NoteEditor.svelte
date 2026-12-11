@@ -38,6 +38,8 @@
 
 	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
+	import ZeaNoteStudio from './ZeaNoteStudio.svelte';
+	import ZeaNoteCover from './ZeaNoteCover.svelte';
 	import { equalEditorJSON } from '$lib/utils/editorJson';
 
 	import { onNavigate } from '$app/navigation';
@@ -1137,7 +1139,7 @@ ${content}
 	</div>
 </DeleteConfirmDialog>
 
-<div bind:this={noteRoot} class="w-full h-full flex">
+<div bind:this={noteRoot} class="zea-note-editor w-full h-full flex">
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
 		<div class="relative flex-1 w-full h-full flex justify-center" id="note-editor">
 			{#if loading}
@@ -1393,7 +1395,7 @@ ${content}
 						</div>
 					</div>
 
-					<div class="  px-1.5">
+					<div class="zea-note-meta px-1.5">
 						<div
 							class=" flex w-full bg-transparent overflow-x-auto scrollbar-none"
 							on:wheel={(e) => {
@@ -1471,6 +1473,12 @@ ${content}
 											})}
 										</div>
 									</div>
+									<ZeaNoteStudio
+										noteId={note.id}
+										{editor}
+										{wordCount}
+										editable={versionIdx === null && (note?.write_access ?? false)}
+									/>
 								{/if}
 							</div>
 						</div>
@@ -1543,6 +1551,12 @@ ${content}
 							/>
 						</NotePanel>
 						<div class="relative min-w-0 flex-1 h-full flex flex-col">
+							<div class="zea-nano-foot" aria-hidden="true">
+								<span><b>^G</b> Help</span><span><b>^O</b> Write Out</span><span><b>^W</b> Where Is</span
+								><span><b>^K</b> Cut</span><span><b>^T</b> Execute</span><span><b>^X</b> Exit</span><span
+									><b>^R</b> Read File</span
+								><span><b>^\</b> Replace</span><span><b>^U</b> Paste</span><span><b>^J</b> Justify</span>
+							</div>
 							<div
 								class="min-w-0 flex-1 h-full overflow-auto px-3 pb-32 relative flex flex-col"
 								id="note-content-container"
@@ -1552,6 +1566,17 @@ ${content}
 									? note.title || $i18n.t('Untitled')
 									: activePage?.title}
 							>
+								<div class="zea-nano-head" aria-hidden="true">
+									<span>GNU nano 7.2</span><b
+										>~/notes/{(note.title || 'untitled').replace(/\s+/g, '-').toLowerCase()}.md</b
+									><span>{wordCount} words</span>
+								</div>
+								<div class="zea-note-stamp" aria-hidden="true">
+									{dayjs(note.updated_at / 1000000)
+										.locale($i18n.language)
+										.format('D MMMM YYYY [at] h:mm A')}
+								</div>
+								<ZeaNoteCover noteId={note.id} />
 								<div
 									use:commentSurface={{
 										resource_type: 'note',

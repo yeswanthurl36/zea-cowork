@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ZeaEmptyState from '$lib/components/common/ZeaEmptyState.svelte';
+	import ZeaNoteStarters from './ZeaNoteStarters.svelte';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, tab: pageTab, active } = getPageContext();
@@ -593,8 +595,8 @@
 			</div>
 		</DeleteConfirmDialog>
 
-		<div class="space-y-1">
-			<div class="flex h-8 items-center gap-1">
+		<div class="zea-notes-top space-y-1">
+			<div class="zea-notes-bar flex h-8 items-center gap-1">
 				{#if $mobile && !pageTab}
 					<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
 						<Tooltip
@@ -618,7 +620,7 @@
 				{/if}
 
 				<label
-					class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+					class="zea-notes-search flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 				>
 					<FileNavIcon name="search" size={14} class="shrink-0" />
 					<input
@@ -929,11 +931,11 @@
 					{@const groupedNotes = groupNotes(items)}
 
 					<!-- svelte-ignore a11y-no-static-element-interactions -->
-					<div class="@container h-full my-1" on:keydown={navigate}>
+					<div class="zea-notes-list @container h-full my-1" on:keydown={navigate}>
 						<div>
 							{#if displayOption === null}
 								<div
-									class="flex w-full items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
+									class="zea-notes-head flex w-full items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
 								>
 									<div class="flex min-w-0 flex-1 items-center">
 										<button
@@ -970,13 +972,13 @@
 							{/if}
 
 							{#each groupedNotes as [timeRange, notesList], idx (timeRange)}
-								<div class="w-full px-2 pb-1 text-xs text-base-500 dark:text-base-500">
+								<div class="zea-notes-group w-full px-2 pb-1 text-xs text-base-500 dark:text-base-500">
 									{$i18n.t(timeRange)}
 								</div>
 
 								{#if displayOption === null}
 									<ul
-										class="{groupedNotes.length - 1 !== idx ? 'mb-3' : ''} flex flex-col gap-y-0.5"
+										class="zea-notes-ul {groupedNotes.length - 1 !== idx ? 'mb-3' : ''} flex flex-col gap-y-0.5"
 										aria-label={$i18n.t(timeRange)}
 									>
 										<!-- Preserve the former row label for i18n extraction: $i18n.t('Open note') -->
@@ -1176,25 +1178,24 @@
 				{:else if !error}
 					{@const filtered = Boolean(query || filterCount)}
 					<div class="flex min-h-[calc(100dvh-13rem)] w-full flex-col items-center justify-center">
-						<div class="max-w-sm text-center text-base-900 dark:text-base-100">
-							<div class="mb-1.5 text-sm">
-								{filtered ? $i18n.t('No notes found') : $i18n.t('No Notes')}
-							</div>
-
-							<div class="text-xs leading-5 text-base-500">
-								{filtered
+						<ZeaEmptyState
+								icon="notes"
+								title={filtered ? $i18n.t('No notes found') : $i18n.t('No Notes')}
+								hint={filtered
 									? $i18n.t('Try a different search or remove a filter.')
 									: $i18n.t('Create your first note from the + menu.')}
-							</div>
-
-							{#if filtered}
+							>
+								{#if filtered}
 								<button
 									type="button"
 									class="mt-2 text-xs text-base-400 transition-colors hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
 									on:click={() => clearFilters()}>{$i18n.t('Clear filters')}</button
 								>
 							{/if}
-						</div>
+							</ZeaEmptyState>
+						{#if !filtered}
+							<ZeaNoteStarters />
+						{/if}
 					</div>
 				{/if}
 			{:else}

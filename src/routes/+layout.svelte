@@ -55,6 +55,13 @@
 
 	import '../tailwind.css';
 	import '../app.css';
+	import '../zea-motion.css';
+	import '../zea-glass.css';
+	import '../zea-macos.css';
+	import '../zea-kali.css';
+	import '../zea-calendar.css';
+	import '../zea-notes.css';
+	import '../zea-perf.css';
 	import 'tippy.js/dist/tippy.css';
 
 	import { getBackendConfig, getModels, getVersion } from '$lib/apis';

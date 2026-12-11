@@ -160,6 +160,7 @@ from open_webui.routers import (
     channels,
     chats,
     comments,
+    companion,
     configs,
     cowork,
     evaluations,
@@ -871,6 +872,7 @@ app.include_router(utils.router, prefix='/api/v1/utils', tags=['utils'])
 app.include_router(machines.router, prefix='/api/v1/machines', tags=['machines'])
 app.include_router(automations.router, prefix='/api/v1/automations', tags=['automations'])
 app.include_router(cowork.router, prefix='/api/v1/cowork', tags=['cowork'])
+app.include_router(companion.router, prefix='/api/v1/companion', tags=['companion'])
 app.include_router(calendar.router, prefix='/api/v1/calendars', tags=['calendars'])
 
 # SCIM 2.0 API for identity management

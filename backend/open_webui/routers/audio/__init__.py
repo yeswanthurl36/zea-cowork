@@ -912,7 +912,25 @@ async def _transcribe_openai(request, file_path, filename, languages, file_dir, 
             if language:
                 payload['language'] = language
 
-            if request_format == 'json':
+            if request_format == 'cloudflare':
+                # Cloudflare Workers AI native run endpoint, e.g. base URL
+                # https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai
+                # and model @cf/openai/whisper-large-v3-turbo.
+                model = payload['model'] or '@cf/openai/whisper-large-v3-turbo'
+                base = api_base_url.rstrip('/')
+                url = base if '/ai/run/' in base else f'{base}/run/{model}'
+                async with aiofiles.open(file_path, 'rb') as f:
+                    cf_payload = {'audio': base64.b64encode(await f.read()).decode('utf-8')}
+                if language:
+                    cf_payload['language'] = language
+
+                r = await session.post(
+                    url=url,
+                    headers={**headers, 'Content-Type': 'application/json'},
+                    json=cf_payload,
+                    ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                )
+            elif request_format == 'json':
                 ext = os.path.splitext(filename)[1].lower().lstrip('.') or 'wav'
                 async with aiofiles.open(file_path, 'rb') as f:
                     payload['input_audio'] = {
@@ -951,6 +969,10 @@ async def _transcribe_openai(request, file_path, filename, languages, file_dir, 
         await r.read()
         r.raise_for_status()
         data = await r.json()
+        if request_format == 'cloudflare':
+            # Cloudflare wraps the output: {"result": {"text": ...}, "success": true}
+            result = data.get('result') or {}
+            data = {'text': (result.get('text') or '').strip()}
 
         async with aiofiles.open(os.path.join(file_dir, f'{id}.json'), 'w') as f:
             await f.write(JSONCodec.dumps(data))
@@ -961,7 +983,9 @@ async def _transcribe_openai(request, file_path, filename, languages, file_dir, 
         if r is not None:
             try:
                 res = await r.json()
-                if 'error' in res:
+                if isinstance(res.get('errors'), list) and res['errors']:
+                    detail = f'External: {res["errors"][0].get("message", "")}'
+                elif 'error' in res:
                     detail = f'External: {res["error"].get("message", "")}'
                 else:
                     detail = f'External: {e}'

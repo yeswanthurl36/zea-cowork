@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
+	import ZeaMotionToggle from '$lib/components/common/ZeaMotionToggle.svelte';
 	import equal from 'fast-deep-equal';
 	import { v4 as uuidv4 } from 'uuid';
 	import Sortable from 'sortablejs';
@@ -1422,7 +1423,7 @@
 						<img
 							crossorigin="anonymous"
 							src="{WEBUI_BASE_URL}/static/zea-logo.svg"
-							class="sidebar-new-chat-icon size-5 rounded-md"
+							class="sidebar-new-chat-icon size-5 rounded-md zea-brand-icon"
 							alt=""
 						/>
 					</a>
@@ -1472,6 +1473,7 @@
 					></div>
 				</div>
 
+				<div class="zea-sidebar-status"><ZeaMotionToggle /></div>
 				{#if $config?.features?.enable_notifications}
 					{#key $user?.id}
 						<InboxPanel

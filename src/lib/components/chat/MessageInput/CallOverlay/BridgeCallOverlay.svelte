@@ -3,7 +3,11 @@
 	import { voiceCall } from '$lib/stores';
 	import type { RealtimeCall } from '$lib/utils/realtime';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import VoiceOrb from './VoiceOrb.svelte';
+	import ZeaCoreHologram from './ZeaCoreHologram.svelte';
+	import ZeaHandControl from './ZeaHandControl.svelte';
+	import { createView, type Command } from './zeaGestures';
+	const handView = createView();
+	import ZeaVoiceTelemetry from './ZeaVoiceTelemetry.svelte';
 	import VoiceAvatar from './VoiceAvatar.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 
@@ -31,6 +35,16 @@
 				: bridge.muted
 					? $i18n.t('Microphone off')
 					: $i18n.t('Listening');
+
+	let handActions: Partial<Record<Command, string>> = {};
+	$: handActions = {
+		...(bridge.speaking ? { stop: 'Stop talking' } : {}),
+		...(bridge.connected ? { mute: bridge.muted ? 'Unmute' : 'Mute' } : {})
+	};
+	const handCommand = (command: Command) => {
+		if (command === 'stop') bridge.stopSpeaking();
+		else if (command === 'mute') bridge.mute();
+	};
 
 	const endCall = () => {
 		bridge.end();
@@ -62,12 +76,20 @@
 	});
 </script>
 
-<section class="bridge-call" class:avatar-call={showAvatar} aria-label={$i18n.t('Voice call')}>
+<section
+	class="bridge-call"
+	class:avatar-call={true}
+	class:zea-holo-call={!showAvatar}
+	aria-label={$i18n.t('Voice call')}
+>
+	{#if !showAvatar}
+		<ZeaHandControl view={handView} actions={handActions} onCommand={handCommand} />
+	{/if}
 	<div class="call-stage">
 		<button
 			type="button"
-			class="orb-button"
-			class:avatar-button={showAvatar}
+			class="orb-button zea-live-voice"
+			class:avatar-button={true}
 			disabled={!bridge.speaking}
 			aria-label={$i18n.t('Stop speaking')}
 			on:click={() => bridge.stopSpeaking()}
@@ -104,20 +126,26 @@
 					</div>
 				{/if}
 			{:else}
-				<VoiceOrb
-					speaking={bridge.speaking && !unavailable}
-					level={unavailable
-						? 0
-						: bridge.speaking
-							? bridge.outputLevel
-							: bridge.muted
-								? 0
-								: bridge.inputLevel}
-					muted={unavailable || (bridge.muted && !bridge.speaking)}
-				/>
+				<div class="avatar-content" class:unavailable-avatar={unavailable}>
+					<ZeaCoreHologram
+						view={handView}
+						speaking={bridge.playbackActive && !unavailable}
+						level={bridge.outputLevel}
+						inputLevel={bridge.muted || unavailable ? 0 : bridge.inputLevel}
+						thinking={bridge.connecting || (bridge.working && !bridge.speaking)}
+					/>
+				</div>
 			{/if}
 		</button>
 
+		<ZeaVoiceTelemetry
+			input={bridge.inputLevel}
+			output={bridge.outputLevel}
+			userCaption={bridge.inputCaption}
+			assistantCaption={bridge.outputCaption}
+			speaking={bridge.speaking}
+			muted={bridge.muted}
+		/>
 		<div class="call-status" role="status" aria-live="polite" aria-atomic="true">
 			<p class="status-label">
 				{#if bridge.connecting}<span class="connecting-dot" aria-hidden="true"></span>{/if}
@@ -237,7 +265,7 @@
 	.avatar-button {
 		flex: 1;
 		width: 100%;
-		min-height: 160px;
+		min-height: 260px;
 		position: relative;
 		padding: 0;
 		border-radius: 16px;

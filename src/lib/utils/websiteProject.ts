@@ -15,7 +15,7 @@ function localModule(files: Record<string, string>, from: string, target: string
 		bases = [parts.join('/')];
 	} else return;
 	for (const base of bases) {
-		for (const candidate of [base, ...['.tsx','.jsx','.ts','.js','/index.tsx','/index.jsx','/index.ts','/index.js'].map(ext => base + ext)]) {
+		for (const candidate of [base, ...['.tsx','.jsx','.ts','.js','.mjs','.cjs','.css','.json','/index.tsx','/index.jsx','/index.ts','/index.js','/index.mjs','/index.cjs'].map(ext => base + ext)]) {
 			if (Object.prototype.hasOwnProperty.call(files, candidate)) return candidate;
 		}
 	}
@@ -59,8 +59,9 @@ export function collectWebsiteProject(artifacts: SourceArtifact[], allowComponen
 	for (const artifact of artifacts) {
 		if (artifact.type !== 'source' || !artifact.filename) continue;
 		const path = safeArtifactPath(artifact.filename);
-		if (!path || !/^(?:src\/)?(?:app|pages|components|lib|hooks|styles)\//.test(path) ||
-			!/\.(?:tsx|jsx|ts|js|css|json)$/.test(path)) continue;
+		if (!path || path.split('/').some(part=>part.startsWith('.')||['node_modules','dist','build','coverage'].includes(part.toLowerCase())) ||
+            /^source-\d+\./i.test(path) || /(?:^|\/)(?:credentials|secrets|service-account)(?:[.-]|$)/i.test(path) ||
+            !/\.(?:tsx|jsx|ts|js|mjs|cjs|css|json)$/.test(path)) continue;
 		files[path] = artifact.content;
 		const versions = revisions.get(path) ?? [];
 		versions.push(artifact.content);
@@ -89,14 +90,36 @@ export function collectWebsiteProject(artifacts: SourceArtifact[], allowComponen
 		}
 		if (!changed) break;
 	}
-	const routes = Object.create(null) as Record<string, string>;
+	 // Static diagnostics: do not label this a successful Next.js build.
+ for(const [from,code] of Object.entries(files)){
+  if(!/\.(?:tsx|jsx|ts|js)$/.test(from))continue;
+  for(const match of code.matchAll(/\b(?:import|export)\s+(?:[^'";\n]+?\s+from\s*)?['"]((?:@\/|\.\.?\/)[^'"]+)['"]/g)){
+   const name=match[1];
+   if(!localModule(files,from,name)&&!(/\.(?:css|scss|png|jpg|jpeg|svg|webp)$/.test(name)))warnings.add('Missing local import '+name+' in '+from+'.');
+  }
+  if(/^\s*\.\.\.\s*$|\/\/\s*(?:TODO|implement (?:this|here)|rest of (?:the )?code)/im.test(code))warnings.add('Possible incomplete placeholder in '+from+'.');
+ }
+ const routes = Object.create(null) as Record<string, string>;
 	for (const path of Object.keys(files)) {
 		const match = path.match(/^(?:src\/)?app\/((?:[^/]+\/)*)page\.(?:tsx|jsx|ts|js)$/);
 		if (!match) continue;
 		const segment = match[1].replace(/\/$/, '');
-		if (segment.includes('[') || segment.includes('(') || segment.includes('@')) continue;
+		if (segment.includes('(') || segment.includes('@')) continue;
 		routes['/' + segment] = path;
 	}
-	if (!Object.keys(routes).length && (!allowComponentsOnly || !Object.keys(files).length)) return;
-	return { files, routes, ...(warnings.size ? {warnings: [...warnings]} : {}) };
+	 // Basic Pages Router and standalone React app support.
+ if(!Object.keys(routes).length){
+  for(const path of Object.keys(files)){
+   const match=path.match(/^(?:src\/)?pages\/([^\[\]]+)\.(?:tsx|jsx|ts|js)$/);
+   if(!match||match[1].startsWith('_')||match[1].startsWith('api/'))continue;
+   const page=match[1].replace(/(?:^|\/)index$/,'').replace(/\/$/,'');
+   routes['/'+page]=path;
+  }
+  if(!Object.keys(routes).length){
+   const entry=['src/App.tsx','src/App.jsx','App.tsx','App.jsx','src/app.tsx','src/app.jsx','app.tsx','app.jsx'].find(path=>Object.prototype.hasOwnProperty.call(files,path));
+   if(entry)routes['/']=entry;
+  }
+ }
+ if (!Object.keys(routes).length && (!allowComponentsOnly || !Object.keys(files).length)) return;
+	return { files, routes, ...(warnings.size ? {warnings: [...warnings].slice(0,20)} : {}) };
 }

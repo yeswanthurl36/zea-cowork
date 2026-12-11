@@ -1,0 +1,709 @@
+/*
+ * Zea macOS theme: system blue, vibrancy sidebar and toolbar, grouped cards, iMessage-style
+ * bubbles, blue focus rings, accent-highlighted menus and Terminal-style code windows.
+ * Colours are the macOS system palette. Fonts fall back to Inter where SF Pro is not installed.
+ */
+html:not(.dark):not(.her)[data-zea-theme='macos'] {
+	--app-bg: #f5f5f7;
+	--app-fg: #1d1d1f;
+	--zea-accent: #007aff;
+	--zea-amber: #ff9500;
+	--zea-line: rgba(60, 60, 67, 0.16);
+	--zea-glow: rgba(120, 120, 128, 0.12);
+	--mac-select: rgba(60, 60, 67, 0.14);
+	--zea-panel: #ffffff;
+	--zea-chrome: #ececf0;
+	--mac-secondary: rgba(60, 60, 67, 0.76);
+	--mac-fill: rgba(120, 120, 128, 0.12);
+	--mac-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 10px 28px -14px rgba(0, 0, 0, 0.18);
+}
+html.dark:not(.her)[data-zea-theme='macos'] {
+	--app-bg: #1c1c1e;
+	--app-fg: #f5f5f7;
+	--zea-accent: #0a84ff;
+	--zea-amber: #ff9f0a;
+	--zea-line: rgba(255, 255, 255, 0.13);
+	--zea-glow: rgba(120, 120, 128, 0.22);
+	--mac-select: rgba(255, 255, 255, 0.14);
+	--zea-panel: #2c2c2e;
+	--zea-chrome: #242426;
+	--mac-secondary: rgba(235, 235, 245, 0.68);
+	--mac-fill: rgba(120, 120, 128, 0.24);
+	--mac-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 30px -14px rgba(0, 0, 0, 0.6);
+}
+
+html[data-zea-theme="macos"]:not(.her) {
+	--zea-accent-fill: color-mix(in srgb, var(--zea-accent) 80%, #000);
+	--g-edge: var(--zea-line);
+	--g-hi: rgba(255, 255, 255, 0.5);
+	--g-shadow: var(--mac-shadow);
+	--g-blur: blur(var(--mac-blur, 40px)) saturate(190%);
+	--mac-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', system-ui, sans-serif;
+}
+html[data-zea-theme="macos"]:not(.her).dark {
+	--g-hi: rgba(255, 255, 255, 0.08);
+}
+html[data-zea-theme="macos"]:not(.her) body {
+	font-family: var(--mac-font);
+	-webkit-font-smoothing: antialiased;
+	letter-spacing: -0.011em;
+}
+
+/* A quiet wallpaper behind the translucent chrome. */
+html[data-zea-theme="macos"]:not(.her) .app {
+	background:
+		radial-gradient(70vmax 55vmax at 0% 0%, rgba(0, 122, 255, 0.16), transparent 60%),
+		radial-gradient(60vmax 50vmax at 100% 0%, rgba(175, 82, 222, 0.12), transparent 60%),
+		radial-gradient(60vmax 50vmax at 100% 100%, rgba(255, 149, 0, 0.1), transparent 60%),
+		var(--app-bg);
+}
+html[data-zea-theme="macos"]:not(.her) #chat-pane {
+	background-image: none;
+}
+
+/* Sidebar: vibrancy, rounded source-list rows, a prominent compose button. */
+html[data-zea-theme="macos"]:not(.her) #sidebar {
+	background: color-mix(in srgb, var(--zea-chrome) var(--v-side, 68%), transparent);
+	-webkit-backdrop-filter: blur(var(--mac-blur, 40px)) saturate(190%);
+	backdrop-filter: blur(var(--mac-blur, 40px)) saturate(190%);
+	border-inline-end: 1px solid var(--zea-line);
+	box-shadow: none;
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar-webui-name {
+	color: var(--app-fg);
+	font-weight: 600;
+	letter-spacing: -0.02em;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-brand-icon {
+	outline: none;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+	border-radius: 7px;
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar [id^='sidebar-'][id$='-button'],
+html[data-zea-theme="macos"]:not(.her) #sidebar-chat-item {
+	border-radius: 8px;
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar [id^='sidebar-'][id$='-button']:hover,
+html[data-zea-theme="macos"]:not(.her) #sidebar-chat-item:hover {
+	background-color: var(--mac-fill);
+	box-shadow: none;
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar-new-chat-button {
+	border: 0;
+	border-radius: 9px;
+	background: var(--mac-fill);
+	color: var(--app-fg);
+	font-weight: 500;
+	box-shadow: none;
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar-new-chat-button:hover {
+	background: var(--mac-select);
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar-new-chat-button svg {
+	color: var(--zea-accent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-sidebar-status {
+	border: 0;
+	border-radius: 10px;
+	background: var(--mac-fill);
+	box-shadow: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+/* Toolbar and tabs. */
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-conversation-telemetry {
+	background: color-mix(in srgb, var(--app-bg) var(--v-bar, 72%), transparent);
+	-webkit-backdrop-filter: blur(calc(var(--mac-blur, 40px) * 0.75)) saturate(180%);
+	backdrop-filter: blur(calc(var(--mac-blur, 40px) * 0.75)) saturate(180%);
+	border-bottom: 1px solid var(--zea-line);
+	box-shadow: none;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-telemetry-main small,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-telemetry-model,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-telemetry-context {
+	font-family: var(--mac-font);
+	color: var(--mac-secondary);
+	letter-spacing: 0;
+	text-transform: none;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-telemetry-main small {
+	font-size: 10.5px;
+	font-weight: 500;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-activity-toggle {
+	border: 0;
+	border-radius: 8px;
+	background: var(--zea-panel);
+	color: var(--app-fg);
+	box-shadow:
+		0 0 0 0.5px var(--zea-line),
+		0 1px 2px rgba(0, 0, 0, 0.12);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-activity-toggle:hover {
+	background: color-mix(in srgb, var(--zea-panel) 92%, var(--app-fg));
+}
+html[data-zea-theme="macos"]:not(.her) .app [role='tab'] {
+	border-radius: 8px;
+	border-color: transparent;
+}
+html[data-zea-theme="macos"]:not(.her) .app [role='tab']:hover {
+	background-color: var(--mac-fill);
+}
+html[data-zea-theme="macos"]:not(.her) .app [role='tab'][aria-selected='true'] {
+	border-color: transparent;
+	background: var(--zea-panel);
+	color: var(--app-fg);
+	box-shadow:
+		0 0 0 0.5px var(--zea-line),
+		0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+/* Messages: grouped card for the assistant, blue bubble for you. */
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-chat-conversation .zea-response {
+	padding: 16px 18px;
+	border-radius: 14px;
+	border: 0;
+	background: var(--zea-panel);
+	box-shadow:
+		0 0 0 0.5px var(--zea-line),
+		var(--mac-shadow);
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-chat-conversation .zea-response[data-zea-streaming='true'] {
+	box-shadow:
+		0 0 0 1px color-mix(in srgb, var(--zea-accent) 55%, transparent),
+		var(--mac-shadow);
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-response #response-message-model-name {
+	font-family: var(--mac-font);
+	font-size: 0.86rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	color: var(--app-fg);
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-response .assistant-message-profile-image {
+	outline: none;
+	border-radius: 8px;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-response-chip {
+	border: 0;
+	border-radius: 6px;
+	background: var(--mac-fill);
+	color: var(--mac-secondary);
+	font-family: var(--mac-font);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-user-packet,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-chat-conversation .zea-user-packet {
+	padding: 9px 15px;
+	border: 0;
+	border-radius: 19px 19px 5px 19px;
+	background: linear-gradient(180deg, color-mix(in srgb, var(--zea-accent-fill) 88%, #fff), var(--zea-accent-fill));
+	color: var(--mac-on-accent, #fff);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-user-packet :is(p, div, span, li, a, strong, em, h1, h2, h3, code, button, svg) {
+	color: var(--mac-on-accent, #fff) !important;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-step-group {
+	border: 0;
+	border-radius: 10px;
+	background: var(--mac-fill);
+	box-shadow: none;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-step-summary {
+	color: var(--app-fg);
+}
+
+/* Composer: soft rounded field with the system focus ring. */
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-chat-conversation [data-composer-id] {
+	border-radius: 18px;
+	border: 0;
+	background: var(--zea-panel);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	box-shadow:
+		0 0 0 0.5px var(--zea-line),
+		var(--mac-shadow);
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-chat-conversation [data-composer-id]:focus-within {
+	box-shadow:
+		0 0 0 4px color-mix(in srgb, var(--zea-accent) 30%, transparent),
+		0 0 0 1px var(--zea-accent);
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-chat-conversation [data-composer-id][data-zea-state='working'] {
+	box-shadow:
+		0 0 0 1px var(--zea-amber),
+		var(--mac-shadow);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-command-strip,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-command-strip {
+	border-radius: 18px 18px 0 0;
+	border-bottom: 1px solid var(--zea-line);
+	background: transparent;
+	color: var(--mac-secondary);
+	font: 500 11px var(--mac-font);
+	letter-spacing: 0;
+	text-transform: none;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-command-strip button,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-command-strip button {
+	color: var(--zea-accent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-mode-label,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-mode-label,
+html[data-zea-theme="macos"]:not(.her) .zea-mode-status,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-mode-status {
+	font-family: var(--mac-font);
+	color: var(--mac-secondary);
+	letter-spacing: 0;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-composer-modes button,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-composer-modes button {
+	border: 0;
+	border-radius: 7px;
+	padding: 5px 10px;
+	background: var(--mac-fill);
+	color: var(--app-fg);
+	box-shadow: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-composer-modes button:hover,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-composer-modes button:hover {
+	background: color-mix(in srgb, var(--mac-fill) 70%, var(--zea-accent));
+	color: var(--app-fg);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-composer-modes button[aria-pressed='true'],
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-composer-modes button[aria-pressed='true'] {
+	background: var(--zea-accent-fill);
+	color: var(--mac-on-accent, #fff);
+	box-shadow: none;
+}
+
+/* Windows, menus and the command palette. */
+html[data-zea-theme="macos"]:not(.her) .modal {
+	background: rgba(0, 0, 0, 0.28);
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+}
+html[data-zea-theme="macos"]:not(.her) .modal > div {
+	border: 0;
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--zea-panel) var(--v-modal, 84%), transparent);
+	-webkit-backdrop-filter: blur(var(--mac-blur, 40px)) saturate(190%);
+	backdrop-filter: blur(var(--mac-blur, 40px)) saturate(190%);
+	box-shadow:
+		0 0 0 0.5px rgba(0, 0, 0, 0.35),
+		0 24px 70px rgba(0, 0, 0, 0.35);
+}
+html[data-zea-theme="macos"]:not(.her) .app [role='menu'],
+html[data-zea-theme="macos"]:not(.her) .modal [role='menu'] {
+	padding: 5px;
+	border: 0;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--zea-panel) var(--v-menu, 78%), transparent);
+	-webkit-backdrop-filter: blur(var(--mac-blur, 40px)) saturate(190%);
+	backdrop-filter: blur(var(--mac-blur, 40px)) saturate(190%);
+	box-shadow:
+		0 0 0 0.5px var(--zea-line),
+		0 12px 36px rgba(0, 0, 0, 0.28);
+}
+html[data-zea-theme="macos"]:not(.her) [role='menu'] [role='menuitem'] {
+	border-radius: 6px;
+}
+html[data-zea-theme="macos"]:not(.her) [role='menu'] [role='menuitem']:hover,
+html[data-zea-theme="macos"]:not(.her) [role='menu'] [role='menuitem'][data-highlighted] {
+	background: var(--zea-accent) !important;
+	color: var(--mac-on-accent, #fff) !important;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-palette .palette-input {
+	border: 0;
+	border-radius: 10px;
+	background: var(--mac-fill);
+	box-shadow: none;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-palette .zea-palette-item {
+	border-radius: 8px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-palette .zea-palette-item[data-selected='true'] {
+	background: var(--zea-accent-fill);
+	border-color: transparent;
+	box-shadow: none;
+	color: var(--mac-on-accent, #fff);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-palette .zea-palette-item[data-selected='true'] :is(strong, small, .command-group, .command-arrow) {
+	color: var(--mac-on-accent, #fff);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-palette :is(header small, .palette-context, .command-group, .command-arrow, kbd, header p, .palette-empty) {
+	font-family: var(--mac-font) !important;
+	letter-spacing: 0 !important;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-command-strip :is(span, small, strong, i) {
+	letter-spacing: 0;
+}html[data-zea-theme="macos"]:not(.her) .zea-palette .command-icon {
+	border: 0;
+	border-radius: 8px;
+	background: var(--mac-fill);
+}
+
+/* Code: a Terminal-style window with traffic lights. */
+html[data-zea-theme="macos"]:not(.her) .zea-code {
+	border-radius: 16px;
+	--glass: color-mix(in srgb, var(--zea-panel) var(--v-card, 70%), transparent);
+	background: var(--glass);
+	-webkit-backdrop-filter: blur(calc(var(--mac-blur, 40px) * 0.6)) saturate(180%);
+	backdrop-filter: blur(calc(var(--mac-blur, 40px) * 0.6)) saturate(180%);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-code::before {
+	background: var(--zea-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-code .zea-code-bar {
+	border-radius: 10px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-code .zea-code-body {
+	border-radius: 10px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-code .zea-code-dot {
+	width: 12px;
+	height: 12px;
+	margin-right: 38px;
+	background: #ff5f57;
+	box-shadow:
+		inset 0 0 0 0.5px rgba(0, 0, 0, 0.25),
+		18px 0 0 #febc2e,
+		36px 0 0 #28c840;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-code .zea-btn {
+	border-radius: 7px;
+	box-shadow: 0 0 0 0.5px var(--zea-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-code .zea-btn.primary {
+	background: var(--zea-accent-fill);
+	border-color: transparent;
+	color: var(--mac-on-accent, #fff);
+}
+
+/* Transparency off or the subtle setting: solid, no blur. */
+@media (prefers-reduced-transparency: reduce) {
+	html[data-zea-theme="macos"]:not(.her) :is(#sidebar, .zea-conversation-telemetry, .modal, .modal > div, [role='menu'], .zea-code) {
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		background-color: var(--zea-panel);
+	}
+}
+html[data-zea-theme="macos"]:not(.her)[data-zea-intensity='subtle'] :is(#sidebar, .zea-conversation-telemetry, .modal, .modal > div, [role='menu'], .zea-code) {
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+/* Glass strength: how see-through the chrome is, and how strong the blur. */
+html[data-zea-theme="macos"]:not(.her)[data-zea-glass='solid'] {
+	--v-side: 97%;
+	--v-bar: 97%;
+	--v-modal: 98%;
+	--v-menu: 98%;
+	--v-card: 96%;
+	--mac-blur: 0px;
+}
+html[data-zea-theme="macos"]:not(.her)[data-zea-glass='subtle'] {
+	--v-side: 86%;
+	--v-bar: 88%;
+	--v-modal: 92%;
+	--v-menu: 90%;
+	--v-card: 84%;
+	--mac-blur: 24px;
+}
+html[data-zea-theme="macos"]:not(.her)[data-zea-glass='vivid'] {
+	--v-side: 50%;
+	--v-bar: 58%;
+	--v-modal: 70%;
+	--v-menu: 62%;
+	--v-card: 52%;
+	--mac-blur: 56px;
+}
+
+/* macOS accent colours. */
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='purple']:not(.dark) { --zea-accent: #a550a7; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='purple'].dark { --zea-accent: #bf5af2; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='pink']:not(.dark) { --zea-accent: #f74f9e; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='pink'].dark { --zea-accent: #ff375f; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='red']:not(.dark) { --zea-accent: #e5383b; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='red'].dark { --zea-accent: #ff453a; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='orange']:not(.dark) { --zea-accent: #d96a00; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='orange'].dark { --zea-accent: #ff9f0a; --mac-on-accent: #1d1d1f;  --zea-accent-fill: var(--zea-accent); }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='yellow']:not(.dark) { --zea-accent: #b88700; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='yellow'].dark { --zea-accent: #ffd60a; --mac-on-accent: #1d1d1f;  --zea-accent-fill: var(--zea-accent); }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='green']:not(.dark) { --zea-accent: #2f8f46; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='green'].dark { --zea-accent: #32d74b; --mac-on-accent: #1d1d1f;  --zea-accent-fill: var(--zea-accent); }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='graphite']:not(.dark) { --zea-accent: #6e6e73; }
+html[data-zea-theme="macos"]:not(.her)[data-zea-accent='graphite'].dark { --zea-accent: #98989d; --mac-on-accent: #1d1d1f;  --zea-accent-fill: var(--zea-accent); }
+
+/* Cowork Home and the task board: the system palette instead of the old forest green. */
+html[data-zea-theme="macos"]:not(.her) .cowork {
+	--ink: var(--app-fg);
+	--muted: var(--mac-secondary);
+	--line: var(--zea-line);
+	--surface: var(--zea-panel);
+	--soft: color-mix(in srgb, var(--zea-panel) 55%, var(--app-bg));
+	--accent: var(--zea-accent-fill);
+	--on-accent: var(--mac-on-accent, #fff);
+	font-family: var(--mac-font);
+}
+html[data-zea-theme="macos"]:not(.her) .cowork :is(h1, h2, h3) {
+	letter-spacing: -0.025em;
+}
+html[data-zea-theme="macos"]:not(.her) .cowork .kicker,
+html[data-zea-theme="macos"]:not(.her) .cowork .panel-label {
+	font-family: var(--mac-font);
+	letter-spacing: 0;
+}
+
+/* Contrast: lift the faintest greys to the macOS secondary label colour. */
+html:not(.dark)[data-zea-theme='macos']:not(.her) :is(.text-base-300, .text-base-400, .placeholder\:text-base-400::placeholder) {
+	color: var(--mac-secondary);
+}
+html.dark[data-zea-theme='macos']:not(.her) :is(.dark\:text-base-500, .dark\:text-base-600, .dark\:text-base-700) {
+	color: var(--mac-secondary);
+}
+html[data-zea-theme="macos"]:not(.her) ::placeholder {
+	color: var(--mac-secondary);
+	opacity: 1;
+}
+
+/* Sentence-case labels in the system font, instead of small-caps console text. */
+html[data-zea-theme="macos"]:not(.her) :is(.zea-telemetry-main small, .zea-sidebar-status span, .zea-console-title, .zea-artifact-header span, .zea-mode-label) {
+	font-family: var(--mac-font);
+	letter-spacing: 0;
+	text-transform: lowercase;
+}
+html[data-zea-theme="macos"]:not(.her) :is(.zea-telemetry-main small, .zea-console-title, .zea-artifact-header > span:first-child)::first-letter {
+	text-transform: uppercase;
+}
+html[data-zea-theme="macos"]:not(.her) :is(.zea-telemetry-main small, .zea-artifact-header > span:first-child) {
+	display: block;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-palette header small {
+	text-transform: lowercase;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-palette header small::first-letter {
+	text-transform: uppercase;
+}
+
+/* The chat you are in is clearly selected. */
+html[data-zea-theme="macos"]:not(.her) #sidebar-chat-item:has([aria-current='page']) {
+	background: var(--mac-select);
+	box-shadow: none;
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar-chat-item:has([aria-current='page']) [aria-current='page'] {
+	font-weight: 600;
+}
+
+/* The artifact workbench is a window of its own. */
+html[data-zea-theme="macos"]:not(.her) .zea-artifact-surface {
+	border-radius: 14px;
+	overflow: hidden;
+	background: var(--zea-panel);
+	box-shadow: 0 0 0 0.5px var(--zea-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-artifact-header {
+	padding: 9px 12px;
+	background: color-mix(in srgb, var(--zea-chrome) 75%, transparent);
+	font-family: var(--mac-font);
+	letter-spacing: 0;
+	color: var(--mac-secondary);
+	border-bottom: 1px solid var(--zea-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-artifact-surface button:not(:disabled) {
+	border-radius: 8px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-artifact-surface iframe {
+	background: #fff;
+	color-scheme: light;
+}
+
+/* Keyboard focus: the system blue ring. */
+html[data-zea-theme="macos"]:not(.her) :is(button, a, [role='tab'], [role='menuitem'], input, select, textarea, summary):focus-visible {
+	outline: 2px solid var(--zea-accent);
+	outline-offset: 2px;
+	border-radius: 8px;
+}
+
+/* Motion: windows and menus ease in. Off when motion is off or reduced. */
+@keyframes zea-sheet-in {
+	from {
+		opacity: 0;
+		transform: scale(0.965) translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes zea-menu-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+		transform-origin: top left;
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes zea-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+html[data-zea-theme="macos"]:not(.her) .modal > div {
+	animation: zea-sheet-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+html[data-zea-theme="macos"]:not(.her) .modal {
+	animation: zea-fade-in 0.2s ease both;
+}
+html[data-zea-theme="macos"]:not(.her) [role='menu'] {
+	animation: zea-menu-in 0.14s ease-out both;
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-chat-conversation .zea-user-packet {
+	animation: zea-sheet-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-sidebar-status,
+html[data-zea-theme="macos"]:not(.her) #sidebar [id^='sidebar-'][id$='-button'],
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-activity-toggle,
+html[data-zea-theme="macos"]:not(.her) .zea-composer-modes button,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-composer-modes button {
+	transition:
+		background-color 0.16s ease,
+		box-shadow 0.2s ease,
+		transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-activity-toggle:active,
+html[data-zea-theme="macos"]:not(.her) .zea-composer-modes button:active,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-composer-modes button:active,
+html[data-zea-theme="macos"]:not(.her) #sidebar-new-chat-button:active {
+	transform: scale(0.97);
+}
+html[data-zea-theme="macos"]:not(.her)[data-zea-motion='off'] :is(.modal, .modal > div, [role='menu'], .zea-user-packet) {
+	animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-zea-theme="macos"]:not(.her) :is(.modal, .modal > div, [role='menu'], .zea-user-packet) {
+		animation: none !important;
+	}
+}
+
+/* Small, intentionally dim text (counters) stays readable. */
+html[data-zea-theme="macos"]:not(.her) .opacity-60 {
+	opacity: 0.82;
+}
+
+/* Contrast, round two: the app's standard grey text classes, accent text and dim counters. */
+html[data-zea-theme="macos"]:not(.her) {
+	--zea-accent-text: color-mix(in srgb, var(--zea-accent) 78%, #000);
+}
+html[data-zea-theme="macos"]:not(.her).dark {
+	--zea-accent-text: color-mix(in srgb, var(--zea-accent) 80%, #fff);
+}
+html:not(.dark)[data-zea-theme='macos']:not(.her) :is(.text-base-500, .text-base-600) {
+	color: color-mix(in srgb, var(--app-fg) 74%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .opacity-60 {
+	opacity: 1;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-mode-status,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-mode-status {
+	opacity: 1;
+}
+html[data-zea-theme="macos"]:not(.her) :is(.zea-command-strip button, .cowork .secondary, .zea-step-summary) {
+	color: var(--zea-accent-text);
+}
+html[data-zea-theme="macos"]:not(.her) #sidebar .truncate {
+	color: color-mix(in srgb, var(--app-fg) 88%, transparent);
+}
+
+html[data-zea-theme="macos"]:not(.her) .zea-artifact-surface button:not(:disabled) {
+	color: var(--app-fg);
+}
+
+/* Phones: the chat title bar floats at the top, so the status row sits beneath it; tabs scroll quietly. */
+@media (max-width: 767px) {
+	html[data-zea-theme="macos"]:not(.her) .zea-conversation-telemetry {
+		margin-top: 44px;
+	}
+}
+html[data-zea-theme="macos"]:not(.her) .cowork .workspace-tabs {
+	scrollbar-width: none;
+}
+html[data-zea-theme="macos"]:not(.her) .cowork .workspace-tabs::-webkit-scrollbar {
+	display: none;
+}
+html[data-zea-theme="macos"]:not(.her) .app [role='tab'] {
+	color: color-mix(in srgb, var(--app-fg) 84%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .app [role='tab'][aria-selected='true'] {
+	color: var(--app-fg);
+}
+/* Operator Console: quiet grey controls instead of blue boxes. */
+html[data-zea-theme="macos"]:not(.her) .zea-console-header {
+	color: var(--mac-secondary);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-console-title {
+	font-family: var(--mac-font);
+	letter-spacing: 0;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-console-chevron {
+	border: 0;
+	border-radius: 7px;
+	background: var(--mac-fill);
+	color: var(--app-fg);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-console-controls:not([hidden]) {
+	border-top-color: var(--zea-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-command-mode-toggle {
+	border: 0;
+	border-radius: 7px;
+	padding: 6px 10px;
+	background: var(--mac-fill);
+	color: var(--app-fg);
+	font-family: var(--mac-font);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-command-mode-toggle:hover,
+html[data-zea-theme="macos"]:not(.her) .zea-command-mode-toggle[aria-pressed='true'] {
+	background: var(--mac-select);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-graphics-label {
+	color: var(--mac-secondary);
+	font-family: var(--mac-font);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-graphics-label select {
+	border: 0;
+	border-radius: 6px;
+	background: var(--zea-panel);
+	box-shadow: 0 0 0 0.5px var(--zea-line);
+	color: var(--app-fg);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-motion-icon {
+	border-color: var(--mac-secondary);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-motion-icon span {
+	background: var(--mac-secondary);
+	box-shadow: none;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-status-dot {
+	background: var(--zea-accent);
+	box-shadow: none;
+}
+
+/* Last contrast items: the motion toggle label and the main sidebar rows. */
+html[data-zea-theme="macos"]:not(.her) .zea-motion-toggle {
+	color: var(--mac-secondary);
+}
+html:not(.dark)[data-zea-theme='macos']:not(.her) .text-base-700 {
+	color: color-mix(in srgb, var(--app-fg) 92%, transparent);
+}

@@ -1,4 +1,9 @@
 <script lang="ts">
+	import ZeaCoreHologram from './CallOverlay/ZeaCoreHologram.svelte';
+	import ZeaHandControl from './CallOverlay/ZeaHandControl.svelte';
+	import { createView, type Command } from './CallOverlay/zeaGestures';
+	const handView = createView();
+	import ZeaVoiceTelemetry from './CallOverlay/ZeaVoiceTelemetry.svelte';
 	import { config, settings, voiceCall, TTSWorker } from '$lib/stores';
 	import { onMount, tick, getContext, onDestroy, createEventDispatcher } from 'svelte';
 
@@ -47,6 +52,8 @@
 	let chatStreaming = false;
 	let rmsLevel = 0;
 	let hasStartedSpeaking = false;
+	/** Set by a hand gesture to finish the current recording without waiting for silence. */
+	let endTurn: 'send' | 'discard' | null = null;
 	let mediaRecorder;
 	let audioStream = null;
 	let audioContext: AudioContext | undefined;
@@ -57,6 +64,7 @@
 	let readyAvatar = '';
 	let avatarSpeaking = false;
 	let outputLevel = 0;
+	let userCaption='',assistantCaption='';
 	let callAudioElement: HTMLAudioElement;
 	let playbackContext: AudioContext | undefined;
 	let playbackSource: MediaElementAudioSourceNode | undefined;
@@ -64,6 +72,7 @@
 	let playbackFrame = 0;
 	$: avatar = ($models ?? []).find((m) => m.id === modelId)?.info?.meta?.voice_avatar;
 	$: showAvatar = !!avatar?.file_id && failedAvatar !== avatar.file_id;
+	$: hologram = !camera && !showAvatar && !emoji;
 	$: if (camera) {
 		avatarView?.cancelAnimation();
 		readyAvatar = '';
@@ -97,7 +106,6 @@
 	const analysePlayback = async (audio: HTMLAudioElement) => {
 		resetAvatarPlayback();
 		avatarSpeaking = true;
-		if (!showAvatar) return;
 		try {
 			if (!playbackContext) {
 				playbackContext = new AudioContext();
@@ -270,6 +278,7 @@
 			console.log(res.text);
 
 			if (res.text !== '') {
+				userCaption=String(res.text).slice(-1200);assistantCaption='';
 				const _responses = await submitPrompt(res.text, { _raw: true });
 				console.log(_responses);
 			}
@@ -414,6 +423,7 @@
 
 		let lastSoundTime = Date.now();
 		hasStartedSpeaking = false;
+		endTurn = null;
 
 		console.log('🔊 Sound detection started', lastSoundTime, hasStartedSpeaking);
 
@@ -461,8 +471,8 @@
 
 				// Start silence detection only after initial speech/noise has been detected
 				if (hasStartedSpeaking) {
-					if (Date.now() - lastSoundTime > 2000) {
-						confirmed = true;
+					if (endTurn || Date.now() - lastSoundTime > 2000) {
+						confirmed = endTurn !== 'discard';
 
 						if (mediaRecorder) {
 							console.log('%c%s', 'color: red; font-size: 20px;', '🔇 Silence detected');
@@ -687,6 +697,7 @@
 				const content = messages[id].shift(); // Dequeues the content for playing
 
 				if (audioCache.has(content)) {
+					assistantCaption=String(content).slice(-1200);
 					// If content is available in the cache, play it
 
 					// Set the emoji for the content if available
@@ -794,6 +805,21 @@
 				mediaRecorder.stop();
 			}
 		}
+	};
+
+	// Hand gestures offer only what applies at this moment.
+	let handActions: Partial<Record<Command, string>> = {};
+	$: handActions = {
+		...(assistantSpeaking ? { stop: 'Stop talking' } : {}),
+		mute: muted ? 'Unmute' : 'Mute',
+		...(!bridge && hasStartedSpeaking && !assistantSpeaking && !muted
+			? { send: 'Send now', cancel: 'Discard' }
+			: {})
+	};
+	const handCommand = (command: Command) => {
+		if (command === 'stop') stopAllAudio();
+		else if (command === 'mute') toggleMute();
+		else if (hasStartedSpeaking) endTurn = command === 'send' ? 'send' : 'discard';
 	};
 
 	let wasAssistantSpeaking = false;
@@ -917,8 +943,13 @@
 	<!-- A media element can only have one Web Audio source, even after its context closes. -->
 	<audio bind:this={callAudioElement} class="hidden"></audio>
 	<div
-		class="max-w-lg w-full h-full max-h-[100dvh] flex flex-col justify-between px-3 pb-3 md:px-6 md:pb-6"
+		class="{hologram
+			? 'zea-holo-call relative isolate'
+			: 'max-w-lg'} w-full h-full max-h-[100dvh] flex flex-col justify-between px-3 pb-3 md:px-6 md:pb-6"
 	>
+		{#if hologram}
+			<ZeaHandControl view={handView} actions={handActions} onCommand={handCommand} />
+		{/if}
 		{#if camera}
 			<button
 				type="button"
@@ -999,9 +1030,9 @@
 			{#if !camera}
 				<button
 					type="button"
-					class={showAvatar
-						? 'relative w-full h-full min-h-64 flex items-center justify-center'
-						: ''}
+					class={hologram
+						? 'absolute inset-0 -z-10'
+						: 'relative w-full h-full min-h-64 flex items-center justify-center'}
 					aria-label={assistantSpeaking ? $i18n.t('Stop speaking') : $i18n.t('Voice call')}
 					on:click={() => {
 						if (assistantSpeaking) {
@@ -1052,53 +1083,13 @@
 							>
 								{emoji}
 							</div>
-						{:else if loading || assistantSpeaking}
-							<svg
-								class="size-44 text-base-900 dark:text-base-400"
-								viewBox="0 0 24 24"
-								fill="currentColor"
-								xmlns="http://www.w3.org/2000/svg"
-								><style>
-									.spinner_qM83 {
-										animation: spinner_8HQG 1.05s infinite;
-									}
-									.spinner_oXPr {
-										animation-delay: 0.1s;
-									}
-									.spinner_ZTLf {
-										animation-delay: 0.2s;
-									}
-									@keyframes spinner_8HQG {
-										0%,
-										57.14% {
-											animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1);
-											transform: translate(0);
-										}
-										28.57% {
-											animation-timing-function: cubic-bezier(0.33, 0, 0.66, 0.33);
-											transform: translateY(-6px);
-										}
-										100% {
-											transform: translate(0);
-										}
-									}
-								</style><circle class="spinner_qM83" cx="4" cy="12" r="3" /><circle
-									class="spinner_qM83 spinner_oXPr"
-									cx="12"
-									cy="12"
-									r="3"
-								/><circle class="spinner_qM83 spinner_ZTLf" cx="20" cy="12" r="3" /></svg
-							>
 						{:else}
-							<div
-								class=" {rmsLevel * 100 > 4
-									? ' size-52'
-									: rmsLevel * 100 > 2
-										? 'size-48'
-										: rmsLevel * 100 > 1
-											? 'size-44'
-											: 'size-40'} transition-all rounded-full bg-cover bg-center bg-no-repeat"
-								style={`background-image: url('${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&voice=true&v=${model?.info?.updated_at}');`}
+							<ZeaCoreHologram
+								view={handView}
+								speaking={avatarSpeaking}
+								level={outputLevel}
+								inputLevel={muted ? 0 : rmsLevel}
+								thinking={loading || (assistantSpeaking && !avatarSpeaking)}
 							/>
 						{/if}
 					{/if}
@@ -1141,6 +1132,7 @@
 		</div>
 
 		<div class="flex flex-col items-center gap-4 pb-4 w-full">
+			<ZeaVoiceTelemetry input={rmsLevel} output={outputLevel} {userCaption} {assistantCaption} speaking={assistantSpeaking} {muted}/>
 			<div class="z-10 line-clamp-1 text-sm font-normal" role="status" aria-live="polite">
 				<button
 					type="button"

@@ -26,6 +26,7 @@
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
 	import NoteMenu from './NoteMenu.svelte';
+	import { noteStyles, styleFor, gradientFor } from '../zeaNoteStudio';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -112,6 +113,15 @@
 		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
 	};
 
+	$: noteLook = styleFor($noteStyles, note?.id);
+	// Body text after the title, for themes that show a preview line (macOS) and file sizes (Kali).
+	$: bodyText = String(note?.data?.content?.md ?? '').replace(/[#>*_`~\[\]-]+/g, ' ').replace(/\s+/g, ' ').trim();
+	$: preview = bodyText.startsWith(note?.title ?? '') ? bodyText.slice((note?.title ?? '').length).trim() : bodyText;
+	$: sizeLabel = (() => {
+		const bytes = new Blob([note?.data?.content?.md ?? '']).size;
+		return bytes < 1024 ? `${bytes}B`.padStart(5, ' ') : `${(bytes / 1024).toFixed(1)}K`.padStart(5, ' ');
+	})();
+
 	const clickHandler = (event: MouseEvent) => {
 		if ((event.target as Element).closest('a, button, input, [role="menu"]')) return;
 		if (window.getSelection()?.toString()) return;
@@ -123,12 +133,12 @@
 <li
 	bind:this={element}
 	data-note-item
-	class="group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-[0.375rem] text-left transition hover:bg-base-50 focus-within:bg-base-50 dark:hover:bg-base-900 dark:focus-within:bg-base-900"
+	class="zea-note-row group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-[0.375rem] text-left transition hover:bg-base-50 focus-within:bg-base-50 dark:hover:bg-base-900 dark:focus-within:bg-base-900"
 	draggable={!renaming}
 	on:dragstart={(event) => setNoteDragData(event, note, href)}
 	on:click={clickHandler}
 >
-	<div class="flex min-w-0 flex-1 items-center gap-2">
+	<div class="zea-note-main flex min-w-0 flex-1 items-center gap-2">
 		{#if renaming}
 			<input
 				data-rename-input
@@ -148,12 +158,22 @@
 				}}
 			/>
 		{:else}
+			<span class="zea-note-ls" aria-hidden="true"
+				>-rw-r--r-- 1 {(note?.user?.name ?? 'zea').split(' ')[0].toLowerCase()} zea {sizeLabel}</span
+			>
+			{#if noteLook.emoji || noteLook.mood !== 'none'}
+				<span
+					class="zea-note-badge"
+					style:background={noteLook.mood !== 'none' ? gradientFor(noteLook.mood) : ''}
+					aria-hidden="true">{noteLook.emoji}</span
+				>
+			{/if}
 			<Tooltip content={note.title} className="min-w-0" placement="top-start">
 				<a
 					data-row-link
 					{href}
 					dir="auto"
-					class="focus-ring block h-[1.25rem] truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+					class="zea-note-title focus-ring block h-[1.25rem] truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
 					on:click={(event) => {
 						if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 						event.preventDefault();
@@ -171,6 +191,7 @@
 				>
 			{/if}
 
+			{#if preview}<span class="zea-note-preview" dir="auto">{preview}</span>{/if}
 			{#if snippet}
 				<span
 					dir="auto"
@@ -186,7 +207,7 @@
 			<FolderTags resourceType="notes" chat={note} {editable} {onChange} />
 		</div>
 		<div
-			class="hidden max-w-44 shrink-0 truncate text-right text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
+			class="zea-note-owner hidden max-w-44 shrink-0 truncate text-right text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
 		>
 			<Tooltip
 				content={note?.user?.email ?? $i18n.t('Deleted User')}
@@ -219,7 +240,7 @@
 				content={formatDateDetails(note.updated_at / 1000000000, $i18n.language)}
 			>
 				<time
-					class="w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+					class="zea-note-time w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 					datetime={dayjs(note.updated_at / 1000000).toISOString()}
 					>{formatShortDate(note.updated_at / 1000000000, $i18n.language)}</time
 				>
@@ -303,5 +324,16 @@
 		.date-slot :global(.row-date) {
 			opacity: 0;
 		}
+	}
+	.zea-note-badge {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 20px;
+		height: 20px;
+		border-radius: 6px;
+		font-size: 12px;
+		line-height: 1;
+		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 	}
 </style>

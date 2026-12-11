@@ -1,0 +1,494 @@
+/* Generated from notes.template.css: per-theme looks (macOS and Kali). */
+
+
+.zea-note-ls,
+.zea-note-preview,
+.zea-nano-head,
+.zea-nano-foot,
+.zea-note-stamp {
+	display: none;
+}
+html[data-zea-theme="macos"]:not(.her),
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) {
+	--notes-yellow: #e0a100;
+	--notes-yellow-soft: rgba(255, 204, 0, 0.22);
+	--notes-paper: #fffdf8;
+	--notes-ink: #1d1d1f;
+	--notes-muted: rgba(60, 60, 67, 0.6);
+	--notes-line: rgba(0, 0, 0, 0.08);
+}
+html[data-zea-theme="macos"]:not(.her).dark,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her).dark {
+	--notes-yellow: #ffd60a;
+	--notes-yellow-soft: rgba(255, 214, 10, 0.2);
+	--notes-paper: #1e1e1e;
+	--notes-ink: #f5f5f7;
+	--notes-muted: rgba(235, 235, 245, 0.55);
+	--notes-line: rgba(255, 255, 255, 0.08);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-notes-search,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-notes-search {
+	height: 32px;
+	margin: 2px 4px 6px;
+	padding: 0 10px;
+	border-radius: 9px;
+	background: color-mix(in srgb, var(--notes-ink) 6%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-notes-search input,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-notes-search input {
+	font-size: 13.5px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-notes-list,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-notes-list {
+	max-width: 760px;
+	margin: 4px auto 0;
+	padding: 6px;
+	border-radius: 14px;
+	background: var(--notes-paper);
+	box-shadow: 0 0 0 1px var(--notes-line), 0 18px 40px -28px rgba(0, 0, 0, 0.35);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-notes-head,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-notes-head {
+	display: none;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-notes-group,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-notes-group {
+	padding: 12px 14px 6px;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--notes-ink);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-notes-ul,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-notes-ul {
+	gap: 0;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-row,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-row {
+	position: relative;
+	min-height: 62px;
+	padding: 9px 14px;
+	border-radius: 10px;
+	align-items: flex-start;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-row + .zea-note-row::before,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-row + .zea-note-row::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 14px;
+	right: 14px;
+	height: 1px;
+	background: var(--notes-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-row:hover,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-row:hover,
+html[data-zea-theme="macos"]:not(.her) .zea-note-row:focus-within,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-row:focus-within {
+	background: var(--notes-yellow-soft);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-row:hover::before,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-row:hover::before,
+html[data-zea-theme="macos"]:not(.her) .zea-note-row:hover + .zea-note-row::before,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-row:hover + .zea-note-row::before {
+	opacity: 0;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-main,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-main {
+	flex-wrap: wrap;
+	row-gap: 2px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-title,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-title {
+	height: auto;
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--notes-ink);
+	text-decoration: none !important;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-preview,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-preview {
+	display: block;
+	flex: 1 0 100%;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 12.5px;
+	color: var(--notes-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-owner,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-owner {
+	display: none !important;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-time,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-time {
+	font-size: 12px;
+	color: var(--notes-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-badge,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-badge {
+	width: 22px;
+	height: 22px;
+	border-radius: 6px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor #note-content-container,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor #note-content-container {
+	background: var(--notes-paper);
+	border-radius: 14px 14px 0 0;
+	margin: 4px 10px 0;
+	box-shadow: 0 0 0 1px var(--notes-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-stamp,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-stamp {
+	display: block;
+	padding: 18px 0 6px;
+	text-align: center;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--notes-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror {
+	max-width: 760px;
+	margin-inline: auto;
+	color: var(--notes-ink);
+	font-size: 15px;
+	line-height: 1.6;
+	caret-color: var(--notes-yellow);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror > p:first-child,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror > p:first-child {
+	font-size: 26px;
+	line-height: 1.25;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	margin-bottom: 0.4em;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror :is(h1, h2),
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror :is(h1, h2) {
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror a,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror a {
+	color: var(--notes-yellow);
+	text-decoration-color: color-mix(in srgb, var(--notes-yellow) 50%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror ::selection,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor .ProseMirror ::selection {
+	background: var(--notes-yellow-soft);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox'],
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox'] {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 18px;
+	height: 18px;
+	margin-top: 3px;
+	border-radius: 50%;
+	border: 1.5px solid color-mix(in srgb, var(--notes-ink) 35%, transparent);
+	background: transparent;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']:checked,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']:checked {
+	border-color: var(--notes-yellow);
+	background: var(--notes-yellow);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']:checked::after,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']:checked::after {
+	content: '';
+	width: 5px;
+	height: 9px;
+	margin-top: -2px;
+	border: solid #fff;
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-note-editor li[data-checked='true'] > div,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-note-editor li[data-checked='true'] > div {
+	color: var(--notes-muted);
+	text-decoration: line-through;
+}
+html[data-zea-theme="macos"]:not(.her) .zns-trigger,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zns-trigger {
+	color: #a87900;
+	border-color: rgba(224, 161, 0, 0.45);
+	background: rgba(255, 204, 0, 0.14);
+}
+html[data-zea-theme="macos"]:not(.her).dark .zns-trigger,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her).dark .zns-trigger {
+	color: var(--notes-yellow);
+}
+html[data-zea-theme="kali"]:not(.her),
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) {
+	--term-green: #3dd56d;
+	--term-blue: #3f8cff;
+	--term-cyan: #4fd8ff;
+	--term-dim: rgba(230, 235, 242, 0.45);
+	--term-bg: rgba(9, 16, 24, 0.86);
+	--term-edge: rgba(77, 155, 255, 0.28);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-search,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-search {
+	height: 32px;
+	margin: 2px 4px 8px;
+	padding: 0 10px;
+	border: 1px solid var(--term-edge);
+	border-radius: 4px;
+	background: rgba(9, 16, 24, 0.7);
+	font-family: var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-search svg,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-search svg {
+	display: none;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-search::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-search::before {
+	content: 'grep -i';
+	color: var(--term-green);
+	font: 700 12px var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-search input,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-search input {
+	font: 13px var(--kali-mono);
+	color: #e6ebf2;
+	caret-color: var(--term-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-list,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-list {
+	margin: 4px 4px 0;
+	padding: 12px 14px 16px;
+	border: 1px solid var(--kali-edge, #2f8cff);
+	border-radius: 8px;
+	background: var(--term-bg);
+	box-shadow: 0 0 0 1px rgba(47, 140, 255, 0.15), 0 0 30px -12px rgba(47, 140, 255, 0.6);
+	font-family: var(--kali-mono);
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-head,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-head {
+	padding: 0 4px 8px;
+	font: 700 13px var(--kali-mono);
+	color: #fff;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-head > div:first-child::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-head > div:first-child::before {
+	content: '┌──(kali㉿zea)-[~/notes]\A└─$ ls -la  ';
+	white-space: pre;
+	color: var(--term-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-head button,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-head button {
+	color: var(--term-dim);
+	font-weight: 400;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-group,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-group {
+	padding: 6px 4px 2px;
+	font: 12px var(--kali-mono);
+	color: var(--term-dim);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-group::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-group::before {
+	content: '# ';
+}
+html[data-zea-theme="kali"]:not(.her) .zea-notes-ul,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-notes-ul {
+	gap: 0;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-row,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-row {
+	min-height: 26px;
+	padding: 2px 4px;
+	border-radius: 2px;
+	font-family: var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-row:hover,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-row:hover,
+html[data-zea-theme="kali"]:not(.her) .zea-note-row:focus-within,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-row:focus-within {
+	background: rgba(63, 140, 255, 0.16);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-ls,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-ls {
+	display: inline;
+	flex: none;
+	white-space: pre;
+	font-size: 12.5px;
+	color: var(--term-dim);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-badge,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-badge {
+	width: 18px;
+	height: 18px;
+	border-radius: 3px;
+	font-size: 11px;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-title,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-title {
+	font: 700 13px var(--kali-mono);
+	color: var(--term-blue);
+	text-decoration: none !important;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-title::after,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-title::after {
+	content: '.md';
+	color: var(--term-dim);
+	font-weight: 400;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-row:hover .zea-note-title,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-row:hover .zea-note-title {
+	color: var(--term-cyan);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-owner,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-owner {
+	display: none !important;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-time,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-time {
+	width: auto;
+	font: 12.5px var(--kali-mono);
+	color: var(--term-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor #note-content-container,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor #note-content-container {
+	margin: 0 6px;
+	padding-left: 52px;
+	border: 1px solid var(--kali-edge, #2f8cff);
+	border-top: 0;
+	border-bottom: 0;
+	background: rgba(9, 16, 24, 0.9);
+	font-family: var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-nano-head,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-nano-head {
+	position: sticky;
+	top: 0;
+	z-index: 5;
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0 -12px 14px -52px;
+	padding: 3px 14px;
+	background: #e6ebf2;
+	color: #0b141c;
+	font: 12.5px var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-nano-head b,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-nano-head b {
+	font-weight: 700;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-nano-foot,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-nano-foot {
+	order: 9;
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 2px 14px;
+	margin: 0 6px 6px;
+	padding: 6px 14px 8px;
+	border: 1px solid var(--kali-edge, #2f8cff);
+	border-top: 1px solid rgba(77, 155, 255, 0.25);
+	border-radius: 0 0 8px 8px;
+	background: rgba(9, 16, 24, 0.95);
+	font: 12px var(--kali-mono);
+	color: #c9d1dc;
+	white-space: nowrap;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-nano-foot b,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-nano-foot b {
+	padding: 0 3px;
+	margin-right: 4px;
+	background: #e6ebf2;
+	color: #0b141c;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror {
+	counter-reset: zln;
+	font: 14px/1.75 var(--kali-mono);
+	color: #e6ebf2;
+	caret-color: var(--term-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror > *,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror > * {
+	counter-increment: zln;
+	position: relative;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror > *::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror > *::before {
+	content: counter(zln);
+	position: absolute;
+	left: -52px;
+	width: 36px;
+	text-align: right;
+	font: 400 12.5px/1.75 var(--kali-mono);
+	color: rgba(230, 235, 242, 0.3);
+	pointer-events: none;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror :is(h1, h2, h3),
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror :is(h1, h2, h3) {
+	font-family: var(--kali-mono);
+	color: var(--term-blue);
+	letter-spacing: 0;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror h1::after,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror h1::after,
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror h2::after,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror h2::after {
+	content: '';
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror :is(strong, b),
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror :is(strong, b) {
+	color: #fff;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror a,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror a {
+	color: var(--term-cyan);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror blockquote,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror blockquote {
+	border-left-color: var(--term-green);
+	color: var(--term-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror code,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror code {
+	color: var(--term-green);
+	background: rgba(61, 213, 109, 0.08);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror ::selection,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor .ProseMirror ::selection {
+	background: rgba(63, 140, 255, 0.4);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox'],
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox'] {
+	appearance: none;
+	-webkit-appearance: none;
+	width: auto;
+	height: auto;
+	margin: 0;
+	border: 0;
+	background: none;
+	font: 700 14px/1.75 var(--kali-mono);
+	color: var(--term-dim);
+	cursor: pointer;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']::before {
+	content: '[ ]';
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']:checked::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor ul[data-type='taskList'] input[type='checkbox']:checked::before {
+	content: '[x]';
+	color: var(--term-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-editor li[data-checked='true'] > div,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-editor li[data-checked='true'] > div {
+	color: var(--term-dim);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-note-meta,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-note-meta {
+	font-family: var(--kali-mono);
+}

@@ -1,5 +1,11 @@
 <script lang="ts">
+import {artifactRepairContexts,isArtifactRepairIntent} from '../../stores/artifactRepair';
 	import { extractSourceArtifacts, type SourceArtifact } from '$lib/utils/sourceArtifacts';
+	import ZeaCore from '../home/ZeaCore.svelte';
+	import {buildActivity} from './zeaActivity';
+	import {zeaTelemetry,emptyCommandTelemetry,zeaCommandMode,zeaMapEvents} from '$lib/stores/zeaCommand';
+	import ZeaActivityPanel from './ZeaActivityPanel.svelte';
+	import {conversationCoreState,coreStateLabel} from '../home/zeaCoreState';
 	import { getMachines } from '$lib/apis/machines';
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
@@ -514,6 +520,7 @@
 	let selectedVideoModelId = '';
 	let webSearchEnabled = false;
 	let codeInterpreterEnabled = false;
+	let sourceDeliveryEnabled = false;
 	let webSearchActive = false;
 	let showWebSearchConfirm = false;
 	let pendingWebSearchPrompt: string | null = null;
@@ -666,6 +673,23 @@
 
 	let taskIds = null;
 	let liveStatus = '';
+	let commandRegistered=false;
+	function openCommandActivity(){if(!history.currentId)return;if(fullWidthTabs&&!mainChatActive)tabs?.focusMainChat();activityPanelOpen=true;activityPanelExplicit=true;}
+	function openCommandVoice(){if(fullWidthTabs&&!mainChatActive)tabs?.focusMainChat();openCallOverlay();}
+	function openCommandArtifacts(){if(fullWidthTabs&&!mainChatActive)tabs?.focusMainChat();openArtifacts();}
+	$: if(commandRegistered&&!embedded){zeaTelemetry.set({state:currentCoreState,audioLevel:bridge?.connected?(bridge.speaking?bridge.outputLevel:bridge.muted?0:bridge.inputLevel):0,model:(atSelectedModel?[atSelectedModel.id]:selectedModels).filter(Boolean).join(' · '),chatId:history.currentId?String($chatId??''):'',taskCount:taskIds?.length??0,contextTokens:contextUsage?Number(contextUsage.estimated_tokens??contextUsage.tokens??0):null,artifactCount:$artifacts?.length??0,visible:!fullWidthTabs||mainChatActive,hasConversation:!!history.currentId});}
+	let activityPaneWidth=0,activityPanelOpen=true,activityPanelExplicit=false,activityFocus=false;
+	$: showActivityPanel=activityPanelOpen&&(($zeaCommandMode&&activityPaneWidth>=1060)||activityPanelExplicit)&&!!history.currentId&&!embeddedCollapsed;
+	function toggleActivityPanel(){if(showActivityPanel){activityPanelOpen=false;activityPanelExplicit=false;}else{activityPanelOpen=true;activityPanelExplicit=true;}}
+	function closeActivityPanel(){activityPanelOpen=false;activityPanelExplicit=false;}
+	function jumpToActivityMessage(){activityFocus=false;if(activityPaneWidth<1060)closeActivityPanel();const id=history.currentId;if(!id)return;tick().then(()=>{const target=messagesContainerElement?.querySelector('#'+CSS.escape('message-'+id));target?.scrollIntoView({block:'start',behavior:'auto'});});}
+	function openActivityArtifacts(){activityFocus=false;if(activityPaneWidth<1060)closeActivityPanel();openArtifacts();}
+	function startActivityVoice(){activityFocus=false;openCallOverlay();}
+	$: activeTelemetryMessage=history.messages?.[history.currentId??''];
+	$: if(commandRegistered&&!embedded)zeaMapEvents.set(buildActivity(activeTelemetryMessage,!!history.currentId,!!(generating||taskIds?.length||streaming)));
+	$: currentCoreState=conversationCoreState(activeTelemetryMessage,!!(generating||taskIds?.length||streaming),bridge);
+	$: lastUsage=activeTelemetryMessage?.usage;
+	$: responseSeconds=activeTelemetryMessage?.meta?.response_ended_at && activeTelemetryMessage?.timestamp ? Math.max(0,Number(activeTelemetryMessage.meta.response_ended_at)-Number(activeTelemetryMessage.timestamp)) : null;
 	export let streaming = false;
 
 	$: streaming =
@@ -2336,7 +2360,7 @@
 	onMount(() => {
 		loading = true;
 		console.log('mounted');
-		if (!embedded && appLayout) appLayout.initNewChat = initNewChat;
+		if (!embedded && appLayout) {appLayout.initNewChat=initNewChat;appLayout.zeaOpenVoice=openCommandVoice;appLayout.zeaOpenActivity=openCommandActivity;appLayout.zeaOpenArtifacts=openCommandArtifacts;commandRegistered=true;}
 		window.addEventListener('message', onMessageHandler);
 		$socket?.on('events', chatEventHandler);
 		$socket?.on('connect', handleSocketConnect);
@@ -2420,7 +2444,7 @@
 				if (chatIdProp && !$temporaryChat) {
 					updateLastReadAt(chatIdProp);
 				}
-				if (appLayout?.initNewChat === initNewChat) delete appLayout.initNewChat;
+				if (appLayout?.initNewChat === initNewChat) {delete appLayout.initNewChat;if(appLayout.zeaOpenVoice===openCommandVoice)delete appLayout.zeaOpenVoice;if(appLayout.zeaOpenActivity===openCommandActivity)delete appLayout.zeaOpenActivity;if(appLayout.zeaOpenArtifacts===openCommandArtifacts)delete appLayout.zeaOpenArtifacts;commandRegistered=false;zeaTelemetry.set(emptyCommandTelemetry);zeaMapEvents.set([]);}
 				selectedFolderSubscribe();
 				if (!embedded) selectedFolder.set(null);
 
@@ -3040,7 +3064,7 @@
 					return;
 				}
 
-				contents.push(...extractSourceArtifacts(messageContent));
+				contents.push(...extractSourceArtifacts(messageContent).map(item=>({...item,messageId:message.id,complete:message.done!==false})));
 				const { codeBlocks: codeBlocks, htmlGroups: htmlGroups } =
 					getCodeBlockContents(messageContent);
 
@@ -3069,13 +3093,13 @@
                         </body>
                         </html>
                     `;
-						contents = [...contents, { type: 'iframe', content: renderedContent }];
+						contents = [...contents, { type: 'iframe', content: renderedContent,messageId:message.id,complete:message.done!==false }];
 					});
 				} else {
 					// Check for SVG content
 					for (const block of codeBlocks) {
 						if (block.lang === 'svg' || (block.lang === 'xml' && block.code.includes('<svg'))) {
-							contents = [...contents, { type: 'svg', content: block.code }];
+							contents = [...contents, { type: 'svg', content: block.code,messageId:message.id,complete:message.done!==false }];
 						}
 					}
 				}
@@ -4608,6 +4632,13 @@
 	$: if (embedded && tabbed) tabActions = chatMenu;
 
 	export const getOverview = () => ({ history, chatUser: chatOwner, showMessage });
+    export const draftArtifactRepair = async (text:string) => {
+        if(isShared&&!chat?.write_access)return false;
+        sourceDeliveryEnabled=true;
+        codeInterpreterEnabled=false;
+        await draftPrompt(text);
+        return true;
+    };
 
 	export const startRename = async () => {
 		if (
@@ -4792,7 +4823,17 @@
 				return { status: 'rejected' };
 			}
 		}
-		if (processing === 'uploading') return { status: 'deferred' };
+		        // A plain "fix this error" in the source conversation carries the
+        // currently displayed artifact diagnostics, without a separate tool call.
+        const repair = $artifactRepairContexts[$chatId ?? ''];
+        if (!bridgeRequest && repair?.summary && isArtifactRepairIntent(userPrompt) &&
+            !userPrompt.includes('Fix the existing artifact, not a new website.')) {
+            userPrompt += '\n\nCurrent artifact diagnostics:\n' + repair.summary +
+                '\nReturn complete corrected named files only; keep other project files unchanged.';
+            sourceDeliveryEnabled=true;
+            codeInterpreterEnabled=false;
+        }
+        if (processing === 'uploading') return { status: 'deferred' };
 		if ($models === null) return { status: 'deferred' };
 		emitTyping(false);
 		if (bridgeRequest && (selectedModelIds.length !== 1 || !bridgeRequest.modelId))
@@ -5160,10 +5201,11 @@
 	};
 
 	const getFeatures = () => {
-		let features = {};
+		let features: Record<string, any> = {source_delivery: sourceDeliveryEnabled};
 
 		if ($config?.features)
 			features = {
+				source_delivery: sourceDeliveryEnabled,
 				voice: ($voiceCall && callMode === 'current') || !!bridge?.connected,
 				// A picked image model rides on the flag; plain true leaves the choice to the server.
 				image_generation:
@@ -6497,12 +6539,26 @@
 					{/if}
 					<div
 						id="chat-pane"
+						bind:clientWidth={activityPaneWidth}
 						class="flex min-h-0 flex-col flex-auto z-10 w-full @container {embeddedCollapsed
 							? 'overflow-visible'
 							: 'overflow-auto'}"
 					>
 						<div class="sr-only" aria-live="polite" aria-atomic="true">{liveStatus}</div>
 						{#if (!embedded && $settings?.landingPageMode === 'chat' && !$selectedFolder) || (!contextOnly && createMessagesList(history, history.currentId).length > 0)}
+							{#if history.currentId && !embeddedCollapsed}
+								<div class="zea-conversation-telemetry" data-zea-active={!!(generating || taskIds?.length || (history.messages?.[history.currentId]?.role === "assistant" && history.messages?.[history.currentId]?.done === false) || bridge?.connected || bridge?.connecting)}>
+									<div class="zea-live-core"><ZeaCore mini cinematic state={currentCoreState} active={!embeddedCollapsed} /></div>
+									<div class="zea-telemetry-main"><small>INTELLIGENCE CHANNEL</small><strong>{coreStateLabel[currentCoreState]}</strong></div>
+									<span class="zea-telemetry-model" title={(atSelectedModel ? [atSelectedModel.id] : selectedModels).filter(Boolean).join(", ")}>{(atSelectedModel ? [atSelectedModel.id] : selectedModels).filter(Boolean).join(" · ") || "No model selected"}</span>
+									{#if taskIds?.length}<span class="zea-telemetry-context">{taskIds.length} active task{taskIds.length===1?"":"s"}</span>{/if}
+									{#if lastUsage?.total_tokens!=null}<span class="zea-telemetry-context" title="Provider-reported tokens for last response">{Number(lastUsage.total_tokens).toLocaleString()} used</span>{/if}
+									{#if responseSeconds!==null&&Number.isFinite(responseSeconds)}<span class="zea-telemetry-context" title="Elapsed time from message creation to response end">{responseSeconds.toFixed(1)}s</span>{/if}
+									<span class="zea-telemetry-context">{contextUsage ? `${Number(contextUsage.estimated_tokens || contextUsage.tokens || 0).toLocaleString()} tokens` : "Context pending"}</span>
+									<button class="zea-activity-toggle" type="button" aria-label={showActivityPanel?"Hide AI activity":"Show AI activity"} aria-expanded={showActivityPanel} on:click={toggleActivityPanel}><span aria-hidden="true">▤</span><span>Activity</span></button>
+								</div>
+							{/if}
+							<div class="zea-chat-body"><div class="zea-chat-conversation">
 							<div
 								class=" pb-2.5 flex flex-col justify-between w-full flex-auto overflow-auto h-0 max-w-full z-10 scrollbar-hidden"
 								class:hidden={embeddedCollapsed}
@@ -6536,7 +6592,7 @@
 										}}
 										bind:selectedModels
 										{atSelectedModel}
-										className={embedded || fullWidthTabs ? 'h-full flex pt-4' : 'h-full flex pt-18'}
+										className={embedded || fullWidthTabs ? 'h-full flex pt-4' : 'h-full flex pt-5'}
 										{sendMessage}
 										{showMessage}
 										{submitMessage}
@@ -6611,6 +6667,7 @@
 										bind:videoGenerationEnabled
 										bind:selectedVideoModelId
 										bind:codeInterpreterEnabled
+										bind:sourceDeliveryEnabled
 										{pendingOAuthTools}
 										{oauthRedirectHandler}
 										bind:webSearchEnabled
@@ -6665,6 +6722,14 @@
 										<!-- {$i18n.t('LLMs can make mistakes. Verify important information.')} -->
 									</div>
 								</div>
+							{/if}
+							</div>
+							{#if showActivityPanel}
+								<aside class="zea-activity-dock" aria-label="Conversation activity"><ZeaActivityPanel message={activeTelemetryMessage} hasRequest={!!history.currentId} busy={!!(generating||taskIds?.length||streaming)} state={currentCoreState} taskCount={taskIds?.length??0} {contextUsage} modelName={(atSelectedModel?[atSelectedModel.id]:selectedModels).filter(Boolean).join(" · ")} artifactCount={$artifacts?.length??0} onArtifacts={canOpenArtifacts?openActivityArtifacts:null} onClose={closeActivityPanel} onFocus={()=>activityFocus=true} onJump={jumpToActivityMessage}/></aside>
+							{/if}
+							</div>
+							{#if activityFocus}
+								<Modal bind:show={activityFocus} ariaLabel="Intelligence focus mode" size="full" className="h-[calc(100dvh-1.5rem)] flex overflow-hidden"><ZeaActivityPanel focus message={activeTelemetryMessage} hasRequest={!!history.currentId} busy={!!(generating||taskIds?.length||streaming)} state={currentCoreState} taskCount={taskIds?.length??0} {contextUsage} modelName={(atSelectedModel?[atSelectedModel.id]:selectedModels).filter(Boolean).join(" · ")} artifactCount={$artifacts?.length??0} onArtifacts={canOpenArtifacts?openActivityArtifacts:null} onClose={()=>activityFocus=false} onJump={jumpToActivityMessage} onVoice={!isShared&&($user?.role==='admin'||($user?.permissions?.chat?.call??true))?startActivityVoice:null}/></Modal>
 							{/if}
 						{:else if embedded}
 							<div class="flex h-full min-h-0 flex-col justify-end">
@@ -6749,6 +6814,7 @@
 										bind:videoGenerationEnabled
 										bind:selectedVideoModelId
 										bind:codeInterpreterEnabled
+										bind:sourceDeliveryEnabled
 										{pendingOAuthTools}
 										{oauthRedirectHandler}
 										bind:webSearchEnabled
@@ -6837,6 +6903,7 @@
 									bind:videoGenerationEnabled
 									bind:selectedVideoModelId
 									bind:codeInterpreterEnabled
+									bind:sourceDeliveryEnabled
 									bind:webSearchEnabled
 									bind:atSelectedModel
 									bind:showCommands
@@ -6924,6 +6991,7 @@
 					submitPrompt={submitHandler}
 					onAskFile={askFile}
 					onDraftPrompt={draftPrompt}
+                    onArtifactRepair={draftArtifactRepair}
 					{stopResponse}
 					{bridge}
 					bind:callMode

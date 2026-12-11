@@ -23,6 +23,9 @@ export type MachineContext = {
 
 export type AppLayoutContext = {
 	openPageTab?: (tab: { href: string; label: string; inSplit?: boolean }) => void;
+	zeaOpenVoice?:()=>void;
+	zeaOpenActivity?:()=>void;
+	zeaOpenArtifacts?:()=>void;
 	initNewChat?: (options?: {
 		preserveTabs?: boolean;
 		preserveInput?: boolean;

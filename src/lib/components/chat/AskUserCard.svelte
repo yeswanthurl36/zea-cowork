@@ -174,7 +174,7 @@
 {#if show}
 	<section
 		dir={$settings?.chatDirection ?? 'auto'}
-		class="my-1 rounded-2xl bg-base-50/70 px-3.5 py-3 dark:bg-base-0/[0.035]"
+		class="zea-ask my-1 rounded-2xl bg-base-50/70 px-3.5 py-3 dark:bg-base-0/[0.035]"
 	>
 		<div class="space-y-2">
 			{#if question}
@@ -199,11 +199,13 @@
 						</div>
 
 						<div class="space-y-1">
-							<div class="space-y-0.5">
+							<div class="space-y-0.5" role="radiogroup" aria-label={question.header}>
 								{#each question.options || [] as option, optionIndex}
 									<button
 										type="button"
-										class="group flex w-full min-w-0 items-baseline gap-2 rounded-lg py-1.5 text-start transition-colors {isSelectedOption(
+	role="radio"
+	aria-checked={isSelectedOption(question, optionIndex)}
+										class="zea-ask-option group flex w-full min-w-0 items-baseline gap-2 rounded-lg py-1.5 text-start transition-colors {isSelectedOption(
 											question,
 											optionIndex
 										)
@@ -236,7 +238,7 @@
 							</div>
 
 							{#if questionAllowsOther(question)}
-								<div class="flex min-w-0 items-baseline gap-2 rounded-lg py-1.5">
+								<div class="zea-ask-option zea-ask-other flex min-w-0 items-baseline gap-2 rounded-lg py-1.5" class:selected={isSelectedOther(question)}>
 									<div
 										class="shrink-0 text-xs {isSelectedOther(question)
 											? 'text-base-950 dark:text-base-0'
@@ -288,7 +290,7 @@
 				{#if questionIndex < questions.length - 1}
 					<button
 						type="button"
-						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
+						class="zea-ask-primary flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 						on:click={() => (questionIndex += 1)}
 					>
 						{$i18n.t('Next')}
@@ -296,7 +298,7 @@
 				{:else}
 					<button
 						type="button"
-						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
+						class="zea-ask-primary flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
 						disabled={!complete}
 						on:click={() => submit()}
 					>
@@ -307,3 +309,55 @@
 		</div>
 	</section>
 {/if}
+
+<style>
+	.zea-ask {
+		background: color-mix(in srgb, var(--zea-panel, #fff) 80%, transparent);
+		box-shadow: 0 0 0 0.5px var(--zea-line, rgba(0, 0, 0, 0.12));
+	}
+	/* Each choice reads as a radio row, so what is selected is obvious. */
+	.zea-ask-option {
+		position: relative;
+		padding-inline-start: 28px;
+		padding-inline-end: 8px;
+		border-radius: 10px;
+	}
+	.zea-ask-option::before {
+		content: '';
+		position: absolute;
+		inset-inline-start: 6px;
+		top: 50%;
+		width: 14px;
+		height: 14px;
+		margin-top: -7px;
+		border-radius: 50%;
+		box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 40%, transparent);
+		transition:
+			box-shadow 0.15s,
+			background 0.15s;
+	}
+	button.zea-ask-option:hover,
+	.zea-ask-other:hover {
+		background: color-mix(in srgb, var(--zea-accent, #007aff) 8%, transparent);
+	}
+	button.zea-ask-option[aria-checked='true'],
+	.zea-ask-other.selected {
+		background: color-mix(in srgb, var(--zea-accent, #007aff) 13%, transparent);
+	}
+	button.zea-ask-option[aria-checked='true']::before,
+	.zea-ask-other.selected::before {
+		background: radial-gradient(circle, #fff 0 3px, var(--zea-accent, #007aff) 3.5px);
+		box-shadow: none;
+	}
+	.zea-ask-primary:not(:disabled) {
+		background: var(--zea-accent, #007aff);
+		color: var(--mac-on-accent, #fff);
+	}
+	.zea-ask-primary:not(:disabled):hover {
+		background: color-mix(in srgb, var(--zea-accent, #007aff) 88%, #000);
+	}
+	.zea-ask-primary:disabled {
+		background: color-mix(in srgb, currentColor 14%, transparent);
+		color: color-mix(in srgb, currentColor 45%, transparent);
+	}
+</style>

@@ -66,6 +66,8 @@
 	import { flyAndScale } from '$lib/utils/transitions';
 	import RegenerateMenu from './ResponseMessage/RegenerateMenu.svelte';
 	import StatusHistory from './ResponseMessage/StatusHistory.svelte';
+	import ZeaCore from '../../home/ZeaCore.svelte';
+	import {conversationCoreState,coreStateLabel} from '../../home/zeaCoreState';
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import OutputEditView from './OutputEditView.svelte';
 	import { getOutputText, replaceOutputMessageText, type OutputItem } from './structuredOutput';
@@ -754,16 +756,16 @@
 
 {#key message.id}
 	<div
-		class=" flex w-full message-{message.id}"
+		class="zea-response flex w-full message-{message.id}" data-zea-streaming={message.done === false} data-response-state={conversationCoreState(message,message.done===false,null)}
 		id="message-{message.id}"
 		dir={$settings.chatDirection}
 		style="scroll-margin-top: 3rem;"
 	>
 		<div class={`shrink-0 ltr:mr-2 rtl:ml-2 hidden @lg:flex mt-0.5 `}>
-			<ProfileImage
+			{#if message.done===false&&!compactPreview}<div class="zea-response-orb"><ZeaCore mini cinematic state={conversationCoreState(message,true,null)} /></div>{:else}<ProfileImage
 				src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
 				className={'size-7 assistant-message-profile-image'}
-			/>
+			/>{/if}
 		</div>
 
 		<div class="flex-auto w-0 pl-1 relative">
@@ -780,6 +782,7 @@
 					{#if showSelectedModel}
 						<span class="truncate text-base-500">{selectedModelName}</span>
 					{/if}
+					<span class="zea-response-chip">{coreStateLabel[conversationCoreState(message,message.done===false,null)]}</span>
 				</Name>
 			{/if}
 

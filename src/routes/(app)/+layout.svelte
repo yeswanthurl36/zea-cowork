@@ -50,6 +50,8 @@
 	} from '$lib/stores';
 
 	import Sidebar from '$lib/components/layout/Sidebar.svelte';
+	import ZeaCommandCenter from '$lib/components/layout/ZeaCommandCenter.svelte';
+	import {zeaCommandMode,zeaPaletteOpen} from '$lib/stores/zeaCommand';
 	import Chat from '$lib/components/chat/Chat.svelte';
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 	import ChangelogModal from '$lib/components/ChangelogModal.svelte';
@@ -300,7 +302,7 @@
 				if (shortcut === Shortcut.SEARCH) {
 					console.log('Shortcut triggered: SEARCH');
 					event.preventDefault();
-					showSearch.set(!$showSearch);
+					if($zeaCommandMode&&!document.querySelector('dialog[open].zea-hologram')){showSearch.set(false);zeaPaletteOpen.update(value=>!value);}else if(!$zeaCommandMode)showSearch.set(!$showSearch);
 				} else if (shortcut === Shortcut.NEW_CHAT) {
 					console.log('Shortcut triggered: NEW_CHAT');
 					event.preventDefault();
@@ -533,6 +535,7 @@
 						{/if}
 						{#if !usePageTabs}<slot />{/if}
 					</main>
+					<ZeaCommandCenter />
 				{:else}
 					<div
 						class="w-full flex-1 h-full flex items-center justify-center {$showSidebar

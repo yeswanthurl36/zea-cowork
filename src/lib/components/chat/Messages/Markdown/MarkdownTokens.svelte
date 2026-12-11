@@ -226,7 +226,7 @@
 					? false
 					: ($settings?.collapseCodeBlocks ?? false)}
 				{token}
-				lang={token?.lang ?? ''}
+				lang={(token?.lang ?? '').trim().split(/\s+/)[0] ?? ''}
 				code={token?.text ?? ''}
 				{attributes}
 				save={save && !markdown?.document}

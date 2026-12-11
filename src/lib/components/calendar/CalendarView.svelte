@@ -180,16 +180,16 @@
 	<!-- Month View -->
 	{#if view === 'month'}
 		<div class="flex-1 flex flex-col min-h-0 px-3 pb-3">
-			<div class="grid grid-cols-7">
+			<div class="zea-cal-weekdays grid grid-cols-7">
 				{#each DAY_NAMES as day}
-					<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500 text-left truncate">
+					<div class="zea-cal-weekday px-2 py-1.5 text-xs text-base-400 dark:text-base-500 text-left truncate">
 						{day}
 					</div>
 				{/each}
 			</div>
 
 			<div
-				class="flex-1 grid grid-cols-7 auto-rows-fr min-h-0 rounded-2xl overflow-hidden border border-base-100/30 dark:border-base-850/30"
+				class="zea-cal-board zea-cal-month flex-1 grid grid-cols-7 auto-rows-fr min-h-0 rounded-2xl overflow-hidden border border-base-100/30 dark:border-base-850/30"
 			>
 				{#each monthDays as day, i}
 					{@const dayKey = new Date(day.getFullYear(), day.getMonth(), day.getDate())
@@ -199,7 +199,8 @@
 					{@const col = i % 7}
 					{@const row = Math.floor(i / 7)}
 					<div
-						class="relative p-1 min-h-0 text-left overflow-hidden transition cursor-pointer flex flex-col
+						data-zea-day={isToday(day) ? 'today' : !isCurrentMonth(day) ? 'other' : col === 0 || col === 6 ? 'weekend' : 'day'}
+						class="zea-cal-cell relative p-1 min-h-0 text-left overflow-hidden transition cursor-pointer flex flex-col
 							{isCurrentMonth(day) ? '' : ($settings?.highContrastMode ?? false) ? 'opacity-80' : 'opacity-40'}
 							hover:bg-base-50/80 dark:hover:bg-base-850/30
 							{col > 0 ? 'border-l border-base-100/20 dark:border-base-850/20' : ''}
@@ -214,14 +215,16 @@
 						></button>
 						<div class="relative pointer-events-none flex justify-start px-0.5 mb-0.5">
 							<span
-								class="text-xs w-6 h-6 flex items-center justify-center rounded-full
+								class="zea-cal-num text-xs w-6 h-6 flex items-center justify-center rounded-full
 								{isToday(day)
 									? ($settings?.highContrastMode ?? false)
 										? 'bg-blue-600 text-white'
 										: 'bg-blue-500 text-white'
 									: 'text-base-500 dark:text-base-400'}"
 							>
-								{day.getDate()}
+								{#if day.getDate() === 1}<span class="zea-cal-monthtag"
+										>{day.toLocaleDateString($i18n.language, { month: 'short' })}&nbsp;</span
+									>{/if}{day.getDate()}
 							</span>
 						</div>
 						<div class="relative pointer-events-none flex flex-col gap-0 flex-1 overflow-hidden">
@@ -251,7 +254,7 @@
 	{:else if view === 'week'}
 		<div class="flex-1 flex flex-col min-h-0 px-3 pb-3">
 			<div
-				class="flex-1 rounded-2xl border border-base-100/30 dark:border-base-850/30 overflow-hidden relative"
+				class="zea-cal-board flex-1 rounded-2xl border border-base-100/30 dark:border-base-850/30 overflow-hidden relative"
 			>
 				<div class="absolute inset-0 overflow-x-auto flex flex-col">
 					<div class="min-w-[43.75rem] flex flex-col flex-1">
@@ -261,7 +264,7 @@
 							<div></div>
 							{#each weekDays as day}
 								<div
-									class="text-center py-2.5 {day.getDay() > 0
+									class="zea-cal-weekhead text-center py-2.5 {day.getDay() > 0
 										? 'border-l border-base-100/20 dark:border-base-850/20'
 										: ''}"
 								>
@@ -269,7 +272,7 @@
 										{DAY_NAMES[day.getDay()]}
 									</div>
 									<div
-										class="text-sm mt-0.5 w-7 h-7 flex items-center justify-center mx-auto rounded-full {isToday(
+										class="zea-cal-num text-sm mt-0.5 w-7 h-7 flex items-center justify-center mx-auto rounded-full {isToday(
 											day
 										)
 											? ($settings?.highContrastMode ?? false)
@@ -291,7 +294,7 @@
 										: ''}"
 								>
 									<div
-										class="text-[0.625rem] text-base-400 dark:text-base-500 text-right pr-2 select-none -mt-1.5 z-10"
+										class="zea-cal-hour text-[0.625rem] text-base-400 dark:text-base-500 text-right pr-2 select-none -mt-1.5 z-10"
 									>
 										{hour > 0 ? formatHour(hour) : ''}
 									</div>
@@ -343,7 +346,7 @@
 	{:else}
 		<div class="flex-1 flex flex-col min-h-0 px-3 pb-3">
 			<div
-				class="flex-1 rounded-2xl overflow-hidden border border-base-100/30 dark:border-base-850/30 overflow-y-auto"
+				class="zea-cal-board flex-1 rounded-2xl overflow-hidden border border-base-100/30 dark:border-base-850/30 overflow-y-auto"
 			>
 				{#each hours as hour}
 					{@const hourEvents = getEventsForHour(currentDate, hour, filteredEvents)}
@@ -353,7 +356,7 @@
 							: ''}"
 					>
 						<div
-							class="w-14 shrink-0 text-[0.625rem] text-base-400 dark:text-base-500 text-right pr-3 mt-1 select-none"
+							class="zea-cal-hour w-14 shrink-0 text-[0.625rem] text-base-400 dark:text-base-500 text-right pr-3 mt-1 select-none"
 						>
 							{formatHour(hour)}
 						</div>

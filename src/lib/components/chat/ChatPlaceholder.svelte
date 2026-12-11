@@ -9,6 +9,7 @@
 	import { blur, fade } from 'svelte/transition';
 
 	import Suggestions from './Suggestions.svelte';
+	import ZeaCommandHUD from './ZeaCommandHUD.svelte';
 	import RecentChats from './RecentChats.svelte';
 	import { sanitizeResponseContent } from '$lib/utils';
 	import {
@@ -76,7 +77,8 @@
 </script>
 
 {#key mounted}
-	<div class="m-auto w-full max-w-[58rem] px-8 lg:px-20">
+	<div class="zea-chat-welcome m-auto w-full max-w-[82rem] px-3 lg:px-6">
+		<ZeaCommandHUD modelName={selectedModelName} modelCount={($_models ?? []).length} temporary={$temporary} {onSelect} />
 		<div class="flex justify-start" class:hidden={showGreeting}>
 			<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 200 }}>
 				{#each models as model, modelIdx}

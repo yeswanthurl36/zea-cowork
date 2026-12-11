@@ -112,7 +112,7 @@
 	<!-- Mini Month Calendar -->
 	<div>
 		<div class="flex items-center justify-between px-1 mb-1.5 mt-1.5">
-			<div class="text-[0.6875rem] font-normal">{miniMonthNames[miniMonth]} {miniYear}</div>
+			<div class="zea-cal-mini-title text-[0.6875rem] font-normal">{miniMonthNames[miniMonth]} {miniYear}</div>
 			<div class="flex items-center gap-0.5">
 				<button
 					class="{($settings?.highContrastMode ?? false)
@@ -160,17 +160,17 @@
 		</div>
 
 		<div
-			class="grid grid-cols-7 text-center text-[0.5625rem] text-base-400 dark:text-base-500 mb-0.5"
+			class="zea-cal-mini-days grid grid-cols-7 text-center text-[0.5625rem] text-base-400 dark:text-base-500 mb-0.5"
 		>
 			{#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as d}
 				<div class="py-0.5">{d}</div>
 			{/each}
 		</div>
 
-		<div class="grid grid-cols-7 text-center text-[0.625rem]">
+		<div class="zea-cal-mini grid grid-cols-7 text-center text-[0.625rem]">
 			{#each miniDays as day}
 				<button
-					class="w-6 h-6 flex items-center justify-center rounded-full transition
+					class="zea-cal-mini-day w-6 h-6 flex items-center justify-center rounded-full transition
 						{day.getMonth() !== miniMonth ? 'text-base-300 dark:text-base-600' : ''}
 						{isToday(day)
 						? ($settings?.highContrastMode ?? false)
@@ -194,7 +194,7 @@
 	<!-- Calendar List -->
 	<div>
 		<div class="flex items-center justify-between mb-1 px-1">
-			<div class="text-[0.6875rem] text-base-400 dark:text-base-500 uppercase tracking-wider">
+			<div class="zea-cal-label text-[0.6875rem] text-base-400 dark:text-base-500 uppercase tracking-wider">
 				{$i18n.t('Calendars')}
 			</div>
 			<button

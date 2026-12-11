@@ -1,0 +1,24 @@
+/*
+ * Performance mode (Appearance → Performance mode, or Auto on low-end devices):
+ * no blur, no animation, solid panels. Applies to every theme.
+ */
+html[data-zea-perf='on'] *,
+html[data-zea-perf='on'] *::before,
+html[data-zea-perf='on'] *::after {
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+	animation-duration: 0.001ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0.001ms !important;
+	scroll-behavior: auto !important;
+}
+html[data-zea-perf='on'] .app {
+	background-image: none !important;
+}
+html[data-zea-perf='on'] :is(#sidebar, .zea-conversation-telemetry, .modal > div, [role='menu'], .zea-code, .zea-response, [data-composer-id]) {
+	background-image: none !important;
+	background-color: var(--zea-panel, var(--app-bg)) !important;
+}
+html[data-zea-perf='on'] .zea-code::after {
+	display: none;
+}

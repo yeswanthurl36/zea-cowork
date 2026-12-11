@@ -57,8 +57,17 @@
 				const metaThemeColorTag = document.querySelector('meta[name="theme-color"]');
 				const prefersDarkTheme = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-				if (!localStorage?.theme) {
-					localStorage.theme = 'system';
+				if (!localStorage.zeaConsoleThemeV1) {
+					// One-time visual release: open the cinematic console in dark mode. Users can switch back in Settings.
+					localStorage.theme = 'dark';
+					localStorage.zeaConsoleThemeV1 = '1';
+				} else if (!localStorage?.theme) {
+					localStorage.theme = 'dark';
+				}
+
+				// The Kali theme is dark only, like the Kali desktop.
+				if (localStorage.getItem('zeaTheme') === 'kali' && localStorage.theme !== 'her') {
+					localStorage.theme = 'dark';
 				}
 
 				// OLED Dark is now the dark theme with a black background colour.
@@ -152,6 +161,7 @@
 			})();
 		</script>
 
+		<script nonce="">try { document.documentElement.dataset.zeaMotion=localStorage.getItem('zeaMotion')==='off'?'off':'on'; document.documentElement.dataset.zeaIntensity=localStorage.getItem('zeaIntensity')==='subtle'?'subtle':'full';const theme=localStorage.getItem('zeaTheme');document.documentElement.dataset.zeaTheme=['macos','kali'].includes(theme)?theme:'macos';const graphics=localStorage.getItem('zeaGraphics');document.documentElement.dataset.zeaGraphics=graphics==='cpu'||graphics==='quality'?graphics:'auto';const pick=(key,values,fallback)=>{const value=localStorage.getItem(key);return values.includes(value)?value:fallback};document.documentElement.dataset.zeaGlass=pick('zeaGlass',['solid','subtle','standard','vivid'],'standard');document.documentElement.dataset.zeaAccent=pick('zeaAccent',['blue','purple','pink','red','orange','yellow','green','graphite'],'blue');const perf=pick('zeaPerformance',['off','auto','on'],'off');const lowEnd=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;if(perf==='on'||(perf==='auto'&&lowEnd)){document.documentElement.dataset.zeaPerf='on';document.documentElement.dataset.zeaMotion='off';document.documentElement.dataset.zeaIntensity='subtle';}else{document.documentElement.dataset.zeaPerf='off';} } catch {}</script>
 		<title>Zea Cowork</title>
 
 		%sveltekit.head%
@@ -162,7 +172,7 @@
 
 		<div id="splash-screen" role="status" aria-live="polite" aria-label="Loading Zea Cowork">
 			<div class="zea-loader-content">
-				<div class="zea-loader-orbit" aria-hidden="true"><div class="zea-loader-mark">Z</div></div>
+				<div class="zea-loader-orbit" aria-hidden="true"><span class="zea-loader-ring"></span><div class="zea-loader-mark">Z</div></div>
 				<div class="zea-loader-name">Zea <span>Cowork</span></div>
 				<div class="zea-loader-message">Getting your workspace ready&hellip;</div>
 				<div class="zea-loader-track" aria-hidden="true">
@@ -183,7 +193,8 @@
 		}
 		.zea-loader-content { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; }
 		.zea-loader-orbit { display: grid; place-items: center; width: 108px; height: 108px; position: relative; margin-bottom: 28px; }
-		.zea-loader-orbit::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #a5c3ae4d; border-top-color: #558669; border-right-color: #558669; animation: zea-spin 1.6s linear infinite; }
+		.zea-loader-orbit::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #a5c3ae4d; border-top-color: #ffbd74; border-right-color: #7cd8eb; animation: zea-spin 1.6s linear infinite; }
+		.zea-loader-ring { position:absolute;inset:-10px;border-radius:50%;border:1px dashed #d3a36b99;animation:zea-spin 8s linear infinite reverse; }
 		.zea-loader-mark { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; background: #173e33; color: #d5e8bb; font-size: 43px; font-weight: 800; box-shadow: 0 10px 28px #173e332e; }
 		.zea-loader-name { font-weight: 750; font-size: clamp(28px, 5vw, 37px); letter-spacing: -1.7px; }
 		.zea-loader-name span { font-weight: 450; }
@@ -194,17 +205,18 @@
 		.zea-loader-caption { margin-top: 25px; font-size: 9px; font-weight: 700; letter-spacing: .18em; color: #6a8374; }
 		#zea-loader-attribution { position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #53665e; font-size: 11px; }
 		.zea-loader-attribution-logo { width: auto; height: 16px; object-fit: contain; }
-		html.dark #splash-screen { background: radial-gradient(ellipse at 50% 36%, #234a3a 0%, #112e27 65%); color: #e9f2e6; }
-		html.dark .zea-loader-mark { background: #d5e8bb; color: #173e33; }
+		html.dark #splash-screen { background: radial-gradient(ellipse at 50% 36%, #102e3f 0%, #070f17 65%); color: #e9f2e6; }
+		html.dark .zea-loader-mark { background:#302315;color:#ffdda1;box-shadow:0 0 36px #e2a55355; }
 		html.dark .zea-loader-message, html.dark #zea-loader-attribution { color: #b4cbb8; }
 		html.dark .zea-loader-caption { color: #a3c6a7; }
-		html.dark .zea-loader-track { background: #3c5b4d; }
-		html.dark #progress-bar { background: #d5e8bb; }
+		html.dark .zea-loader-track { background: #173346; }
+		html.dark #progress-bar { background: #ffbd74; }
 		html.her #splash-screen { background: #983724; color: #fff; }
 		html.her .zea-loader-message, html.her .zea-loader-caption, html.her #zea-loader-attribution { color: #ffe8df; }
 		html.her #progress-bar { width: 0; animation: none; background: #fff; transition: width .2s ease; }
+		html[data-zea-motion="off"] :is(.zea-loader-orbit::before,.zea-loader-ring,#progress-bar) {animation:none;}
 		@keyframes zea-spin { to { transform: rotate(360deg); } }
 		@keyframes zea-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(275%); } }
-		@media (prefers-reduced-motion: reduce) { .zea-loader-orbit::before, #progress-bar { animation: none; } }
+		@media (prefers-reduced-motion: reduce) { .zea-loader-orbit::before, .zea-loader-ring, #progress-bar { animation: none; } }
 	</style>
 </html>

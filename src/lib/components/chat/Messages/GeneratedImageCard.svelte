@@ -38,12 +38,12 @@
 		position: relative; display: grid; place-items: center; overflow: hidden;
 		width: min(30rem, 75vw); max-width: 100%; height: min(24rem, 48vh);
 		min-height: 10rem; isolation: isolate; border-radius: 1rem;
-		background: #10251f; color: #d7f3e5;
+		background: #0b1c2c; color: #d8eaf6;
 		border: 1px solid rgba(112, 183, 150, .18);
 	}
 	.glow { position: absolute; width: 65%; height: 85%; border-radius: 50%; filter: blur(44px); opacity: .55; z-index: -1; animation: drift 8s ease-in-out infinite alternate; }
-	.glow-one { background: #367e63; top: -25%; left: -15%; }
-	.glow-two { background: #5d6c9b; bottom: -20%; right: -20%; animation-delay: -4s; }
+	 .glow-one { background: #2676a5; top: -25%; left: -15%; }
+	 .glow-two { background: #c27a2e; bottom: -20%; right: -20%; animation-delay: -4s; }
 	.scan { position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(231,255,239,.12) 50%, transparent 70%); transform: translateX(-100%); animation: sweep 3.5s ease-in-out infinite; }
 	.generation-caption { display:flex; align-items:center; flex-direction:column; gap:.5rem; padding:1rem; text-align:center; }
 	.generation-symbol { display:grid; place-items:center; width:3rem; height:3rem; border-radius:1rem; background:rgba(220,255,241,.09); border:1px solid rgba(220,255,241,.18); animation: breathe 2.4s ease-in-out infinite; }
@@ -57,6 +57,7 @@
 	@keyframes sweep { to { transform:translateX(100%); } }
 	@keyframes breathe { 0%,100% { opacity:.5; } 50% { opacity:1; } }
 	@keyframes reveal { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+	:global(html[data-zea-motion='off']) .glow,:global(html[data-zea-motion='off']) .scan,:global(html[data-zea-motion='off']) .generation-symbol,:global(html[data-zea-motion='off']) .generation-dots span,:global(html[data-zea-motion='off']) .image-result{animation:none;}
 	@media (prefers-reduced-motion: reduce) {
 		.glow,.scan,.generation-symbol,.generation-dots span,.image-result { animation:none; }
 	}

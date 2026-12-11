@@ -24,6 +24,7 @@
 	import { firstNameOf, getGreeting } from '$lib/utils/greeting';
 
 	import Suggestions from './Suggestions.svelte';
+	import ZeaCommandHUD from './ZeaCommandHUD.svelte';
 	import ContinueFolders from './ContinueFolders.svelte';
 	import RecentChats from './RecentChats.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -77,6 +78,7 @@
 	export let videoGenerationEnabled = false;
 	export let selectedVideoModelId = '';
 	export let codeInterpreterEnabled = false;
+export let sourceDeliveryEnabled = false;
 	export let webSearchEnabled = false;
 	export let toolApprovalMode = 'full';
 	export let onToolApprovalModeChange: Function = () => {};
@@ -183,6 +185,7 @@
 		bind:videoGenerationEnabled
 		bind:selectedVideoModelId
 		bind:codeInterpreterEnabled
+bind:sourceDeliveryEnabled
 		bind:webSearchEnabled
 		bind:atSelectedModel
 		bind:showCommands
@@ -213,7 +216,7 @@
 <div
 	class="w-full {$selectedFolder
 		? 'flex h-full min-h-0 flex-col overflow-hidden'
-		: 'm-auto max-w-[58rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
+		: 'zea-chat-welcome m-auto max-w-[82rem] overflow-x-clip px-3 md:@3xl:px-6 py-4'} text-center"
 >
 	<!-- In a folder, temporary mode shows on the composer alone. -->
 	{#if $temporary && !$selectedFolder}
@@ -259,8 +262,9 @@
 			{/if}
 		</div>
 	{:else}
+		<ZeaCommandHUD modelName={selectedModelName} modelCount={($_models ?? []).length} fileCount={files.length} voice={callActive} temporary={$temporary} {onSelect} />
 		<div
-			class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
+			class="zea-welcome-heading w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
 		>
 			<div class="w-full flex flex-col justify-center items-center">
 				{#if showGreeting}
@@ -389,9 +393,9 @@
 			</div>
 		</div>
 
-		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
+		<div class="zea-suggestions mx-auto max-w-3xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
 			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
-			<div class="mx-5 min-h-[10.5rem]">
+			<div class="mx-2">
 				{#if !$temporary}
 					<ContinueFolders />
 				{/if}

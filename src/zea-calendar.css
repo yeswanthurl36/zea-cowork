@@ -1,0 +1,546 @@
+/* Generated from calendar.template.css: per-theme looks (macOS and Kali). */
+
+
+.zea-cal-seg,
+.zea-cal-monthtag {
+	display: none;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal {
+	--cal-red: #ff3b30;
+	--cal-line: rgba(0, 0, 0, 0.09);
+	--cal-weekend: rgba(0, 0, 0, 0.035);
+	--cal-muted: rgba(60, 60, 67, 0.45);
+	--cal-ink: #1d1d1f;
+	--cal-side: rgba(236, 236, 240, 0.72);
+	--cal-ctl: rgba(0, 0, 0, 0.06);
+	--cal-ctl-on: #fff;
+	font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+}
+html[data-zea-theme="macos"]:not(.her).dark .zea-cal,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her).dark .zea-cal {
+	--cal-red: #ff453a;
+	--cal-line: rgba(255, 255, 255, 0.09);
+	--cal-weekend: rgba(255, 255, 255, 0.03);
+	--cal-muted: rgba(235, 235, 245, 0.4);
+	--cal-ink: #f5f5f7;
+	--cal-side: rgba(40, 40, 44, 0.6);
+	--cal-ctl: rgba(255, 255, 255, 0.08);
+	--cal-ctl-on: rgba(255, 255, 255, 0.2);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-toolbar,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-toolbar {
+	padding: 10px 18px 8px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-row,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-row,
+html[data-zea-theme="macos"]:not(.her) .zea-cal-titlegroup,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-titlegroup,
+html[data-zea-theme="macos"]:not(.her) .zea-cal-actions,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-actions {
+	display: contents;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-toolbar > div,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-toolbar > div {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-title,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-title {
+	order: 1;
+	padding: 0;
+	font-size: 30px;
+	line-height: 1.1;
+	font-weight: 800;
+	letter-spacing: -0.025em;
+	color: var(--cal-ink);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-year,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-year {
+	font-weight: 400;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-seg,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-seg {
+	order: 2;
+	display: inline-flex;
+	margin: 0 auto;
+	padding: 2px;
+	gap: 2px;
+	border-radius: 8px;
+	background: var(--cal-ctl);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-seg button,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-seg button {
+	min-width: 58px;
+	height: 26px;
+	padding: 0 12px;
+	border-radius: 6px;
+	color: var(--cal-ink);
+	font-size: 12.5px;
+	font-weight: 500;
+	transition: background 0.15s;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-seg button.on,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-seg button.on {
+	background: var(--cal-ctl-on);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+	font-weight: 600;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-view,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-view {
+	display: none;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-prev,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-prev {
+	order: 4;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-today,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-today {
+	order: 5;
+	display: inline-flex;
+	align-items: center;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-next,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-next {
+	order: 6;
+}
+html[data-zea-theme="macos"]:not(.her) :is(.zea-cal-prev, .zea-cal-next, .zea-cal-today),
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) :is(.zea-cal-prev, .zea-cal-next, .zea-cal-today) {
+	height: 26px;
+	min-width: 26px;
+	padding: 0 8px;
+	border-radius: 999px;
+	background: var(--cal-ctl);
+	color: var(--cal-ink);
+	font-size: 12.5px;
+	font-weight: 500;
+	justify-content: center;
+}
+html[data-zea-theme="macos"]:not(.her) :is(.zea-cal-prev, .zea-cal-next) svg,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) :is(.zea-cal-prev, .zea-cal-next) svg {
+	color: var(--cal-ink);
+	stroke-width: 2.2;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-today,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-today {
+	padding: 0 14px;
+}
+html[data-zea-theme="macos"]:not(.her) :is(.zea-cal-prev, .zea-cal-next, .zea-cal-today):hover,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) :is(.zea-cal-prev, .zea-cal-next, .zea-cal-today):hover {
+	background: color-mix(in srgb, var(--cal-ink) 12%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-create,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-create {
+	order: 7;
+	width: 30px;
+	height: 30px;
+	margin-left: 8px;
+	padding: 0;
+	border-radius: 999px;
+	background: var(--cal-ctl);
+	color: transparent;
+	font-size: 0;
+	--tw-ring-shadow: 0 0 #0000;
+	box-shadow: none;
+	position: relative;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-create::before,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-create::before {
+	content: '+';
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--cal-ink);
+	font-size: 20px;
+	font-weight: 300;
+	line-height: 1;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-create:hover,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-create:hover {
+	background: color-mix(in srgb, var(--cal-ink) 12%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-board,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-board,
+html[data-zea-theme="macos"]:not(.her) .zea-cal-month,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-month {
+	border: 0;
+	border-top: 1px solid var(--cal-line);
+	border-radius: 0;
+	background: transparent;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-weekday,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-weekday {
+	padding: 4px 10px 6px;
+	text-align: right;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--cal-ink);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-weekdays > .zea-cal-weekday:is(:first-child, :last-child),
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-weekdays > .zea-cal-weekday:is(:first-child, :last-child) {
+	color: var(--cal-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-month .zea-cal-cell,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-month .zea-cal-cell {
+	padding: 6px 6px 4px;
+	border-color: var(--cal-line);
+	opacity: 1;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-cell[data-zea-day='weekend'],
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-cell[data-zea-day='weekend'],
+html[data-zea-theme="macos"]:not(.her) .zea-cal-cell[data-zea-day='other'],
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-cell[data-zea-day='other'] {
+	background: var(--cal-weekend);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-cell:hover,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-cell:hover {
+	background: color-mix(in srgb, var(--cal-ink) 4%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-month .zea-cal-cell > div:first-of-type,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-month .zea-cal-cell > div:first-of-type {
+	justify-content: flex-end;
+	margin-bottom: 4px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-month .zea-cal-num,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-month .zea-cal-num {
+	width: auto;
+	min-width: 28px;
+	height: 28px;
+	padding: 0 7px;
+	border-radius: 999px;
+	font-size: 17px;
+	font-weight: 500;
+	color: var(--cal-ink);
+	font-variant-numeric: tabular-nums;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-cell:is([data-zea-day='weekend'], [data-zea-day='other']) .zea-cal-num,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-cell:is([data-zea-day='weekend'], [data-zea-day='other']) .zea-cal-num {
+	color: var(--cal-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-monthtag,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-monthtag {
+	display: inline;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-num:is(.bg-blue-500, .bg-blue-600),
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-num:is(.bg-blue-500, .bg-blue-600) {
+	background: var(--cal-red);
+	color: #fff;
+	font-weight: 600;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-weekhead,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-weekhead {
+	color: var(--cal-ink);
+	font-weight: 500;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-hour,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-hour {
+	color: var(--cal-muted);
+	font-variant-numeric: tabular-nums;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-chip,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-chip {
+	margin: 0 0 2px;
+	padding: 1px 6px 1px 3px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--zea-chip) 22%, transparent);
+	color: color-mix(in srgb, var(--zea-chip) 50%, var(--cal-ink));
+	font-size: 11px;
+	font-weight: 500;
+	align-items: center;
+	opacity: 1;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-chip > span:first-child,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-chip > span:first-child {
+	width: 11px;
+	height: 11px;
+	margin-top: 0;
+	box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-chip:hover,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-chip:hover {
+	background: color-mix(in srgb, var(--zea-chip) 32%, transparent);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-side,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-side {
+	margin: 0 6px 12px 10px;
+	padding: 12px;
+	background: var(--cal-side);
+	-webkit-backdrop-filter: blur(30px) saturate(180%);
+	backdrop-filter: blur(30px) saturate(180%);
+	border-right: 1px solid var(--cal-line);
+	border-radius: 10px;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-side > div,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-side > div {
+	flex: 1;
+	flex-direction: column;
+	justify-content: flex-start;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-side > div > div:last-child,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-side > div > div:last-child {
+	order: 1;
+	margin-top: 0;
+	padding-top: 0;
+	border-top: 0;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-side > div > div:first-child,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-side > div > div:first-child {
+	order: 2;
+	margin-top: auto;
+	padding-top: 12px;
+	border-top: 1px solid var(--cal-line);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-label,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-label {
+	text-transform: none;
+	letter-spacing: 0;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--cal-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-side [data-focus-row],
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-side [data-focus-row] {
+	padding-top: 5px;
+	padding-bottom: 5px;
+	font-size: 13px;
+	color: var(--cal-ink);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-side [data-focus-row] > span:first-child,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-side [data-focus-row] > span:first-child {
+	width: 14px;
+	height: 14px;
+	border-radius: 4px;
+	display: grid;
+	place-items: center;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-side [data-focus-row] > span:first-child::after,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-side [data-focus-row] > span:first-child::after {
+	content: '✓';
+	color: #fff;
+	font-size: 10px;
+	font-weight: 800;
+	line-height: 1;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-mini-title,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-mini-title {
+	flex: 1;
+	text-align: center;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--cal-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-mini-days,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-mini-days {
+	font-size: 10px;
+	font-weight: 600;
+	color: var(--cal-muted);
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-mini-day,
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-mini-day {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--cal-ink);
+	font-variant-numeric: tabular-nums;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-mini-day:is(.text-base-300, .dark\:text-base-600),
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-mini-day:is(.text-base-300, .dark\:text-base-600) {
+	color: var(--cal-muted);
+	font-weight: 400;
+}
+html[data-zea-theme="macos"]:not(.her) .zea-cal-mini-day:is(.bg-blue-500, .bg-blue-600),
+html[data-zea-command="on"][data-zea-theme="macos"]:not(.her) .zea-cal-mini-day:is(.bg-blue-500, .bg-blue-600) {
+	background: var(--cal-red);
+	color: #fff;
+	font-weight: 700;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal {
+	--cal-line: rgba(77, 155, 255, 0.13);
+	--cal-green: #3dd56d;
+	--cal-blue: #4d9bff;
+	--cal-muted: rgba(230, 235, 242, 0.5);
+	font-family: var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-title,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-title {
+	font: 700 15px var(--kali-mono);
+	color: #fff;
+	white-space: pre;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-title::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-title::before {
+	content: '└─$ cal  ';
+	color: var(--cal-blue);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-toolbar,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-toolbar {
+	padding-top: 6px;
+	padding-bottom: 10px;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-today,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-today,
+html[data-zea-theme="kali"]:not(.her) .zea-cal-view,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-view {
+	height: 28px;
+	padding: 0 12px;
+	border: 1px solid var(--cal-line);
+	border-radius: 4px;
+	background: rgba(11, 20, 28, 0.7);
+	color: #e6ebf2;
+	font: 500 12px var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-today:hover,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-today:hover,
+html[data-zea-theme="kali"]:not(.her) .zea-cal-view:hover,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-view:hover {
+	border-color: var(--cal-blue);
+	color: #fff;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-today::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-today::before {
+	content: '> ';
+	color: var(--cal-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-create,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-create {
+	height: 28px;
+	padding: 0 14px;
+	border-radius: 4px;
+	background: var(--kali-fill-accent, #2a64d6);
+	color: #fff;
+	font: 700 12px var(--kali-mono);
+	--tw-ring-shadow: 0 0 #0000;
+	box-shadow: 0 0 18px -6px rgba(47, 140, 255, 0.9);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-create:hover,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-create:hover {
+	background: #367bf0;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-create::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-create::before {
+	content: '+ ';
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-weekdays,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-weekdays {
+	margin: 0 1px;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-weekday,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-weekday,
+html[data-zea-theme="kali"]:not(.her) .zea-cal-weekhead > div:first-child,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-weekhead > div:first-child {
+	font: 700 11px var(--kali-mono);
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: var(--cal-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-board,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-board {
+	border: 1px solid var(--kali-edge, #2f8cff);
+	border-radius: 8px;
+	background: rgba(9, 16, 24, 0.82);
+	box-shadow: 0 0 0 1px rgba(47, 140, 255, 0.15), 0 0 30px -10px rgba(47, 140, 255, 0.6);
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-month .zea-cal-cell,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-month .zea-cal-cell,
+html[data-zea-theme="kali"]:not(.her) .zea-cal-board [class*='border-'],
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-board [class*='border-'] {
+	border-color: var(--cal-line);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-cell:hover,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-cell:hover {
+	background: rgba(77, 155, 255, 0.08);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-cell[data-zea-day='today'],
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-cell[data-zea-day='today'] {
+	background: rgba(61, 213, 109, 0.06);
+	box-shadow: inset 0 0 0 1px rgba(61, 213, 109, 0.55);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-num,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-num {
+	border-radius: 3px;
+	font: 500 12px var(--kali-mono);
+	color: #e6ebf2;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-cell[data-zea-day='weekend'] .zea-cal-num,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-cell[data-zea-day='weekend'] .zea-cal-num {
+	color: var(--cal-blue);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-cell[data-zea-day='other'] .zea-cal-num,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-cell[data-zea-day='other'] .zea-cal-num {
+	color: rgba(230, 235, 242, 0.28);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-num:is(.bg-blue-500, .bg-blue-600),
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-num:is(.bg-blue-500, .bg-blue-600),
+html[data-zea-theme="kali"]:not(.her) .zea-cal-mini-day:is(.bg-blue-500, .bg-blue-600),
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-mini-day:is(.bg-blue-500, .bg-blue-600) {
+	border-radius: 3px;
+	background: var(--cal-green);
+	color: #06110a;
+	font-weight: 800;
+	box-shadow: 0 0 14px -2px rgba(61, 213, 109, 0.75);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-hour,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-hour {
+	font-family: var(--kali-mono);
+	color: var(--cal-muted);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-chip,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-chip {
+	margin-bottom: 2px;
+	padding: 1px 6px;
+	border-left: 2px solid var(--zea-chip);
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--zea-chip) 14%, transparent);
+	color: #e6ebf2;
+	font-family: var(--kali-mono);
+	font-size: 11px;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-chip > span:first-child,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-chip > span:first-child {
+	display: none;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-side,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-side {
+	margin: 0 6px 12px 10px;
+	padding: 10px;
+	border: 1px solid var(--cal-line);
+	border-radius: 8px;
+	background: rgba(9, 16, 24, 0.72);
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-mini-title,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-mini-title {
+	font: 700 12px var(--kali-mono);
+	color: #fff;
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-mini-title::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-mini-title::before {
+	content: '$ cal ';
+	color: var(--cal-blue);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-mini-days,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-mini-days {
+	font: 700 10px var(--kali-mono);
+	color: var(--cal-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-mini-day,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-mini-day {
+	border-radius: 3px;
+	font: 500 11px var(--kali-mono);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-label,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-label {
+	font: 700 11px var(--kali-mono);
+	letter-spacing: 0.08em;
+	color: var(--cal-green);
+}
+html[data-zea-theme="kali"]:not(.her) .zea-cal-label::before,
+html[data-zea-command="on"][data-zea-theme="kali"]:not(.her) .zea-cal-label::before {
+	content: '# ';
+	color: var(--cal-muted);
+}

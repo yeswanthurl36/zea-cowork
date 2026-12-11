@@ -889,6 +889,10 @@ class UsersTable:
             await session.execute(delete(AccessGrant).filter_by(principal_type='user', principal_id=id))
             from open_webui.models.cowork import CoworkArtifact, CoworkReport, CoworkTask
 
+            from open_webui.models.companion import CompanionEvent, CompanionPreference, CompanionReminder
+
+            for model in (CompanionPreference, CompanionReminder, CompanionEvent):
+                await session.execute(delete(model).where(model.user_id == id))
             await session.execute(delete(CoworkArtifact).where(CoworkArtifact.owner_id == id))
             await session.execute(delete(CoworkReport).where(CoworkReport.owner_id == id))
             await session.execute(delete(CoworkTask).where(CoworkTask.owner_id == id))

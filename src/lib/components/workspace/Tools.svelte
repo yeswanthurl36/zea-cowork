@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ZeaEmptyState from '$lib/components/common/ZeaEmptyState.svelte';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import type { WorkspaceContext } from '$lib/types';
 	import { getPageContext } from '$lib/utils/page';
@@ -727,18 +728,9 @@
 				</div>
 			</div>
 		{:else}
-			<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
-				<div class="max-w-sm text-center text-base-900 dark:text-base-100">
-					<div class="mb-1.5 text-sm">
-						{hasFilters ? $i18n.t('No tools found') : $i18n.t('No tools yet')}
-					</div>
-					<div class="text-center text-xs leading-5 text-base-500">
-						{hasFilters
+			<ZeaEmptyState icon="tools" title={hasFilters ? $i18n.t('No tools found') : $i18n.t('No tools yet')} hint={hasFilters
 							? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
-							: $i18n.t('Items you create or that are shared with you will appear here.')}
-					</div>
-				</div>
-			</div>
+							: $i18n.t('Items you create or that are shared with you will appear here.')} />
 		{/if}
 	</div>
 

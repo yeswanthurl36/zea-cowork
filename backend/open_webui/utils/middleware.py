@@ -90,6 +90,7 @@ from open_webui.utils.auth import get_verified_user_by_id
 from open_webui.utils.chat import generate_chat_completion
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.code_interpreter import execute_code_jupyter
+from open_webui.utils.source_delivery import is_source_request, has_source_block, SOURCE_PROMPT, NO_SOURCE_NOTICE, is_artifact_repair_request, REPAIR_PROMPT
 from open_webui.utils.context_compaction import apply_summary_checkpoint, compact_messages, split_messages
 from open_webui.utils.files import (
     convert_markdown_base64_images,
@@ -2434,7 +2435,24 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         except Exception as e:
             raise Exception(f'{e}')
 
-    features = form_data.pop('features', None) or {}
+    features = dict(form_data.pop('features', None) or {})
+    # Decide before adding interpreter instructions or exposing native execute_code.
+    request_text = get_last_user_message(form_data.get('messages', []))
+    explicit_source = features.pop('source_delivery', False) is True
+    previous_source = [
+        get_content_from_message(message)
+        for message in form_data.get('messages', [])
+        if message.get('role') == 'assistant'
+    ]
+    artifact_repair = is_artifact_repair_request(request_text, previous_source, explicit_source)
+    source_delivery = artifact_repair or is_source_request(request_text, explicit_source)
+    if source_delivery:
+        features['code_interpreter'] = False
+        form_data['messages'] = add_or_update_system_message(
+            REPAIR_PROMPT if artifact_repair else SOURCE_PROMPT, form_data['messages'], append=True
+        )
+        metadata['features'] = features
+    metadata['source_delivery'] = source_delivery
     direct_image_generation = False
     extra_params['__features__'] = features
     if features:
@@ -4260,6 +4278,11 @@ async def non_streaming_chat_response_handler(response, ctx):
                         content = get_output_text(response_output)
 
                     response_output = [*(metadata.get('initial_output') or []), *response_output]
+                    if metadata.get('source_delivery') and not has_source_block(get_output_text(response_output)):
+                        response_output.append({
+                            'type': 'message', 'id': output_id('msg'), 'status': 'completed',
+                            'role': 'assistant', 'content': [{'type': 'output_text', 'text': NO_SOURCE_NOTICE}],
+                        })
                     from open_webui.utils.subagents import has_upcoming_reply
 
                     await event_emitter(
@@ -6587,6 +6610,12 @@ async def streaming_chat_response_handler(response, ctx):
                         item['status'] = 'completed'
 
                 current_output = full_output()
+                if metadata.get('source_delivery') and not has_source_block(get_output_text(current_output)):
+                    output.append({
+                        'type': 'message', 'id': output_id('msg'), 'status': 'completed',
+                        'role': 'assistant', 'content': [{'type': 'output_text', 'text': NO_SOURCE_NOTICE}],
+                    })
+                    current_output = full_output()
                 title = await Chats.get_chat_title_by_id(metadata['chat_id']) if save_to_chat else ''
                 data = {
                     'done': True,

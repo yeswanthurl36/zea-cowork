@@ -1,6 +1,6 @@
 # Running Zea Cowork
 
-Current source version: **0.13.5**. Last updated: **4 December 2026**. Run commands from the repository root unless a step says otherwise.
+Current source version: **0.13.5**. Last updated: **5 December 2026**. Run commands from the repository root unless a step says otherwise.
 
 ## Quick start — current Docker deployment
 
@@ -26,6 +26,31 @@ docker compose start
 ```
 
 **Do not delete the volume or change `ZEA_DATA_VOLUME`.** The older native Windows development instance at `http://localhost:5173` uses a separate database and does not automatically synchronize with Docker.
+
+## CPU and GPU compatibility
+
+The Zea Intelligence visualization renders on each user's browser, not the Docker server. In the sidebar under Graphics:
+- **Auto** (default): accelerated WebGL2 when available, with adaptive frame rate and automatic Canvas2D fallback if unavailable or lost.
+- **High quality**: requests a higher-performance GPU and higher visual density, still falling back safely.
+- **CPU / low power**: uses the lightweight Canvas2D renderer without requesting WebGL.
+- **Motion off**: disables continuous core animation; reduced-motion and hidden tabs also suspend animation.
+
+This setting is stored only in that browser. It does not choose the model inference device. The default Compose deployment works without a dedicated GPU; external API-backed models run at the provider. For an approved NVIDIA GPU with working Docker GPU support, use the existing optional Ollama GPU override (do not change the data volume):
+
+```powershell
+docker compose -f docker-compose.yaml -f docker-compose.gpu.yaml up -d --no-build --pull never
+docker compose -f docker-compose.yaml -f docker-compose.gpu.yaml ps
+```
+
+For supported AMD ROCm hosts, the repository also has `docker-compose.amdgpu.yaml` (requires compatible Linux device access and ROCm image). Do not use either GPU override on a CPU-only host. The application and persistent database do not require GPU access. Model speed and memory needs depend on the selected local model; the browser graphics setting does not affect these.
+
+## Zea Command Mode
+
+Command Mode is enabled by default in the browser. The expanded sidebar contains a Command/Standard mode switch.
+- Use the floating AI companion anywhere in the authenticated workspace. Tap its core to open the intelligence hologram; drag the top handle to reposition it, or minimize/restore it.
+- Press the configured Search shortcut (default Ctrl+K / Cmd+K) or click Commands to open the command palette. Search and select a command with Enter or click. Search conversations remains available inside the palette. In Standard mode the original search shortcut is restored.
+- The palette links to existing voice, task, report, file, model, knowledge, and split-workspace features. It honors existing access permissions; selecting a navigation command does not send a prompt.
+- Completion sounds are opt-in and silent during voice calls. The companion's position, display mode, and sound preference are stored in the browser, not the company database.
 
 ## 1. Existing Windows development environment
 
@@ -183,6 +208,29 @@ Switching the connection string does not migrate existing SQLite data. Back up a
 
 For company deployment, configure HTTPS, internal network access, company SSO if available, permission groups, secrets management, backups, monitoring, approved LLM endpoints and isolated execution environments. Validate database migrations and multi-user access in staging before production. Configure a production secret instead of relying on a generated development key.
 
+## Companion personal assistant
+
+Open it with the ⏰ button under the floating robot, or search **Personal assistant** in the command palette. Every reminder type and every data source is off until the employee turns it on.
+
+- Tasks come from Cowork tasks assigned to the employee, action items from unchecked checklist lines (`- [ ]`) in their own notes, and meetings from the calendars they can see. Notes and calendar also require the administrator's feature permission.
+- Preferences, custom reminders and 30 days of history are stored in the application database (`companion_*` tables) and are private to each employee. The tables are created by a migration at backend startup, so take a backup before updating an existing deployment.
+- Reminders appear only while Zea Cowork is open in a browser with command mode on. The app checks once a minute.
+
+## Voice hologram and hand control
+
+Voice mode shows a golden hologram core. **Hand control** (top left) uses the camera to move it: pinch and drag to rotate, pinch with both hands to resize, swipe an open palm to spin, hold a fist to reset. It is off until switched on, and the button is hidden when there is no camera or access is blocked. Tracking runs entirely in the browser using the files in `static/mediapipe/`; no camera frames are sent to the server. Browsers allow camera use only on `localhost` or HTTPS. Gesture logic check: `node test/voice-gestures.mjs`.
+
+Pinch with both hands and pull them apart to open the sphere up: the outer shells spread past the screen and reveal the core inside. Push them together to close it, or hold a fist to reset.
+
+With hand control on, hold one hand in a shape until its ring fills: open palm held still stops the assistant talking, two fingers (V) mutes or unmutes, thumbs up sends what you have said without waiting for silence, and thumbs down discards it. Only the shapes that apply at that moment are listed on screen. Send and discard are not available in realtime calls, which detect the end of a turn themselves.
+
+## Appearance and performance
+
+Command Mode → **Appearance** (or the Operator Console's "Appearance…" button) opens one panel for the theme (Zea macOS is the default; Zea Kali Linux is the other choice), Light/Dark/System mode, a macOS accent colour, glass strength (Solid, Subtle, Standard, Vivid), motion, and **Performance mode** (Off, Auto or On). Performance mode turns off blur and animation, and Auto does that on devices with 4 or fewer processor cores or 4 GB of memory or less. Choices are stored in the browser, per device. Reset to defaults returns to macOS, blue, Standard, Off.
+
+The glass, macOS and Kali styles live in `src/zea-glass.css`, `src/zea-macos.css` and `src/zea-kali.css`, and performance mode in `src/zea-perf.css`. They apply in Command Mode only. Standard Mode and the Minimal theme stay flat, and a system "reduce transparency" setting gives solid panels.
+
+Run the checks with `node test/zea-help.mjs` and `node test/voice-gestures.mjs`.
 ## 6. Verification and troubleshooting
 
 For the active Docker deployment:
@@ -222,3 +270,45 @@ $env:PYTHONPATH = "$PWD\backend"
 | Browser Python package download error | Use the direct Vite dev command for the existing workspace; complete Pyodide setup before relying on browser code execution |
 
 `CHANGELOG.md` is consumed by the backend and packaging/release pipeline. Retain it and the license/security notices even though there are only two maintained user-facing documents: `README.md` and this running guide.
+
+## Intelligence OS — neural map, workbench and cinematic themes
+
+- Open the floating companion's network button, or Ctrl+K → Neural intelligence map. Inspect the selected model, active conversation tasks and artifacts, and up to 12 recorded tool/status events. Select nodes to inspect status or open the related workspace; zoom/rotation controls work without WebGL. The map is a visualization of recorded activity, not model internals.
+- In Artifacts, use Files to select a code block, Source editor for an in-memory draft (download it before leaving the workbench), Preview draft for supported client React, Compare versions for matching filenames, and Table preview for CSV/TSV text. Float panel makes the workbench movable and resizable where the host layout supports it; Expand / dock uses browser full screen. Existing source exports and isolated previews remain available. Server-side Next.js APIs and arbitrary language execution are not implemented. Draft editing never changes the saved chat.
+- Select Zea macOS or Zea Kali Linux in the sidebar, the command palette or Appearance. Choose Full/Subtle effects, Motion off, and Auto/High quality/CPU graphics independently. Minimal suppresses core motion. Preferences are browser-local; graphics settings do not affect inference.
+
+## Source delivery and importing generated projects
+
+Website implementation requests now receive explicit source-delivery instructions: complete named fenced code blocks, not just a claimed interpreter directory. The model may still truncate or omit content; a preview is not proof of a real build.
+
+If an assistant reports a folder such as /mnt/uploads/bakery-nextjs, open Artifacts → Import project → enter that folder → Import interpreter folder. This reads supported text source files from the current permitted interpreter session, with a size and file-count limit. If the folder was never created or the session is gone, the UI reports that instead of inventing files. Alternatively choose a local project directory. Imports are temporary workbench views; export the source ZIP before closing. No server npm install or arbitrary project execution occurs.
+
+Select Files to inspect code; select Run website for an isolated client-side preview, or Run HTML preview for a standalone HTML file. Missing local imports and likely placeholders are flagged. Full Next.js server/API routes, package installation and production build validation remain pending.
+
+## Source mode versus Python interpreter
+
+For software generation, select **Source** in the composer (the previous ambiguous Code button is now **Run Python**). Explicit coding requests such as "generate a code for building a POS" automatically use source delivery: the backend disables the built-in interpreter for that request and instructs the model to return named fenced files. Python calculations and ordinary execution requests continue to use the interpreter when enabled. If the model returns only prose, unfenced text, or shell commands without a complete code fence, Zea marks source delivery incomplete instead of claiming a project was produced. This is a source-format check, not a successful compilation or production validation. Prefer a new chat and a small complete first version if a model reaches its context/output quota.
+
+## Artifact preview compatibility
+
+The browser-only project preview now initializes static imports before module bodies (including imports written after declarations), reports the failing module/import chain, and includes local pinned Lucide React, Framer Motion and Canvas Confetti dependencies. It supports basic React App entry files and Next.js App/Pages Router client previews. Third-party licenses are served under /licenses/artifact-runtime/. Unsupported packages, Next.js API/server routes and arbitrary native executables are not run in the company server; export the source to a suitable development environment.
+
+Source artifacts and folder import support a wider range of textual source files, including Python, Java, C/C++, C#, Go, Rust, Kotlin, Swift, PHP, Ruby, SQL, shell, Vue, Svelte and others. Language source editing/export is independent of browser preview support. Binary or secret/configuration paths excluded by the import safety filters are not imported. No npm scripts from generated projects are executed.
+
+## Preview dependency registry and project validation
+
+Zea builds a local, pinned browser-package registry during npm run build/dev (and Docker builds). The current allowlist includes clsx, tailwind-merge, class-variance-authority, Radix UI primitives, react-hook-form, Zod, Zustand including common subpaths, date-fns, Recharts, React JSX runtime, and the existing Lucide/Framer Motion/Confetti libraries. Bundles are only loaded when referenced by generated source. Add approved browser dependencies to package.json/package-lock.json and scripts/prepare-artifact-packages.mjs, rebuild, and test before expanding the registry. No model-generated npm install or package lifecycle execution occurs. License notices accompany the bundles.
+
+The workbench now accepts named web source files from arbitrary safe project subdirectories (including stores), recognizes simple dynamic App Router routes, supports basic client-compatible async page rendering, and uses ephemeral preview storage without exposing the platform's storage. Literal Tailwind theme settings and CSS are compiled within the isolated browser preview. Before rendering, the local syntax validator reports file/line errors; choose a diagnostic to open the source editor or copy repair instructions. Run website and Download website ZIP use local drafts without altering the saved chat. Routes with errors do not remove the route selector.
+
+This is a compatibility preview, not a general-purpose Next.js server or native-language compiler. Unknown packages are reported explicitly; server APIs, real payments, external networking, arbitrary package installation, and native language execution remain outside this runner. All language source artifacts can still be viewed, edited and exported.
+
+## Live artifact repair from chat
+
+Run a website once with Auto-update from chat enabled. If the assistant returns completed named source files in the same conversation, Zea merges the new revisions into the existing project, retains unrelated files, revalidates the project and refreshes the open preview at the current route where possible. Incomplete streaming responses do not trigger rebuilds. Imported projects retain their imported baseline and include new named source revisions from the conversation, rather than being replaced by old chat artifacts.
+
+Use **Ask AI to fix** beside a syntax or dependency diagnostic to insert a repair request into the originating chat composer for review and sending. Short repair requests such as "fix this error" also include the current diagnostics when available. The repair prompt requests complete corrected files using their existing filename, rather than a new project. The original chat records and previous source revisions remain available. No model request is sent until the user sends the composer message, and no arbitrary project dependencies are installed automatically.
+
+## Zea animated robot companion
+
+The floating Command Mode companion now uses an original lightweight SVG robot instead of the small particle sphere. Its face and signal lights reflect actual chat state; realtime voice levels drive its speaking mouth and listening ring when available. Click the robot to unfold the existing holographic intelligence display. Drag by its handle, minimize to a small robot icon, and restore with a tap. Motion off, Subtle effects and reduced-motion preferences are respected. The robot requires no GPU; the expanded hologram retains its existing graphics settings.

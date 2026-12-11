@@ -602,6 +602,7 @@
 					<SettingsSelect id={`${labelId}-control`} bind:value={STT_OPENAI_API_REQUEST_FORMAT}>
 						<option value="multipart">{$i18n.t('Multipart Upload')}</option>
 						<option value="json">{$i18n.t('JSON Base64')}</option>
+						<option value="cloudflare">{$i18n.t('Cloudflare Workers AI')}</option>
 					</SettingsSelect>
 				</AdminSettingRow>
 
@@ -618,6 +619,7 @@
 					/>
 					<datalist id="stt-openai-model-list">
 						<option value="whisper-1"></option>
+						<option value="@cf/openai/whisper-large-v3-turbo"></option>
 					</datalist>
 				</AdminSettingField>
 			{:else if STT_ENGINE === 'deepgram'}

@@ -1,14 +1,14 @@
-export type SourceArtifact = { type: string; content: string; language?: string; filename?: string };
+export type SourceArtifact = { type: string; content: string; language?: string; filename?: string; messageId?: string; complete?: boolean };
 
 const extensions: Record<string, string> = {
 	python: 'py', javascript: 'js', typescript: 'ts', jsx: 'jsx', tsx: 'tsx',
 	'c++': 'cpp', cpp: 'cpp', 'c#': 'cs', csharp: 'cs', ruby: 'rb',
 	rust: 'rs', kotlin: 'kt', swift: 'swift', bash: 'sh', shell: 'sh',
-	powershell: 'ps1', markdown: 'md', yaml: 'yaml', html: 'html',
+	powershell: 'ps1', markdown: 'md', yaml: 'yaml', html: 'html', csv:'csv', tsv:'tsv', json:'json', css:'css',
 	javascriptreact: 'jsx', typescriptreact: 'tsx', plaintext: 'txt',
 	text: 'txt', go: 'go', java: 'java', sql: 'sql', php: 'php',
 	dart: 'dart', perl: 'pl', lua: 'lua', scala: 'scala', r: 'r',
-	dockerfile: 'dockerfile', makefile: 'makefile', haskell: 'hs'
+	dockerfile: 'dockerfile', makefile: 'makefile', haskell: 'hs', c:'c', objectivec:'m', objc:'m', elixir:'ex', erlang:'erl', clojure:'clj', fsharp:'fs', visualbasic:'vb', assembly:'asm', zig:'zig', vue:'vue', svelte:'svelte', astro:'astro', julia:'jl', nim:'nim', crystal:'cr', solidity:'sol', fortran:'f90', cobol:'cob', ocaml:'ml', toml:'toml', xml:'xml', graphql:'graphql'
 };
 
 // Accept relative project filenames only; never export traversal or absolute paths.
@@ -41,9 +41,9 @@ export function extractSourceArtifacts(text: string): SourceArtifact[] {
 		const preceding = text.slice(0, opening.index).trimEnd().split(/\r?\n/).slice(-4).reverse();
 		const headerPath = preceding
 			.filter(line => /^\s*(?:#{1,6}\s|(?:\*\*)?(?:file|path|filename)\s*:|`)/i.test(line))
-			.map(line => line.match(/(?:`|\b)((?:src\/)?(?:app|pages|components|lib|hooks|styles)\/[a-zA-Z0-9_.@()+\[\]/-]+\.[a-zA-Z0-9]+|(?:package\.json|tsconfig\.json|next\.config\.[a-z]+))/)?.[1])
+			.map(line => line.match(/(?:`|\b)((?:src\/)?(?:app|pages|components|lib|hooks|styles|utils|data|types|context|contexts|providers|services|assets|stores|store|features|modules|config|constants|routes)\/[a-zA-Z0-9_.@()+\[\]/-]+\.[a-zA-Z0-9]+|(?:package\.json|tsconfig\.json|next\.config\.[a-z]+|tailwind\.config\.[a-z]+|postcss\.config\.[a-z]+|index\.html))/)?.[1])
 			.find(path => path?.toLowerCase().endsWith('.' + ext));
-		const commentPath = content.match(/^\s*\/\/\s*((?:src\/)?(?:app|pages|components|lib|hooks|styles)\/[a-zA-Z0-9_.@()+\[\]/-]+\.[a-zA-Z0-9]+)/)?.[1];
+		const commentPath = content.match(/^\s*\/\/\s*((?:src\/)?(?:app|pages|components|lib|hooks|styles|utils|data|types|context|contexts|providers|services|assets|stores|store|features|modules|config|constants|routes)\/[a-zA-Z0-9_.@()+\[\]/-]+\.[a-zA-Z0-9]+)/)?.[1];
 		const inferredPath = [headerPath, commentPath].find(path => path?.toLowerCase().endsWith('.' + ext));
 		result.push({
 			type: 'source', content, language,
@@ -66,4 +66,12 @@ export function detectRawReactComponent(text: string): SourceArtifact | undefine
 		!/(?:\}|;)\s*$/.test(code) ||
 		/^`{3,}|^~{3,}/m.test(code)) return;
 	return { type: 'source', language: 'tsx', filename: 'component.tsx', content: code };
+}
+
+/** Terminal instructions still appear in chat, but are not delivered project source. */
+export function isSourceFileArtifact(item:SourceArtifact):boolean {
+ if(item.type!=='source'||!item.content.trim())return false;
+ const shell=/^(?:bash|sh|shell|powershell|ps1|cmd|console|terminal|zsh|fish)$/i.test(item.language??'');
+ if(shell&&(!item.filename||/^source-\d+\./i.test(item.filename)))return false;
+ return !/^\s*\.\.\.\s*$/.test(item.content);
 }

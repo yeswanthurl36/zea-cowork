@@ -329,3 +329,6 @@ cypress/screenshots
 **/*.sqlite
 **/*.sqlite3
 **/*.secret
+
+# Generated trusted browser preview dependency bundles
+/static/artifact-runtime/packages/
