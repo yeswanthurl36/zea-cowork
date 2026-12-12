@@ -28,6 +28,12 @@ docker compose version >/dev/null 2>&1 || {
 	exit 1
 }
 
+# Models and speech-to-text: if .env.zea exists (copy zea.env.example), apply it on this first start.
+if [ -f .env.zea ] && [ -z "${COMPOSE_FILE:-}" ]; then
+	export COMPOSE_FILE="docker-compose.yaml:docker-compose.config.yaml"
+	say "Applying your model and speech settings from .env.zea (used the first time the app starts)."
+fi
+
 # Existing installations built before the image was renamed keep working: if the old local image is really
 # Zea Cowork (not a plain upstream image) and the new name is missing, reuse it. Only adds a tag; nothing is removed.
 OLD_IMAGE="ghcr.io/open-webui/open-webui:${WEBUI_DOCKER_TAG:-main}"

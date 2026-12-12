@@ -1,0 +1,12 @@
+# Optional override: pass your model and speech-to-text settings to Zea Cowork on first start.
+#
+# The installers (install.ps1 / install.sh) add this file automatically when a .env.zea file exists next to them.
+# To use it by hand:
+#   docker compose -f docker-compose.yaml -f docker-compose.config.yaml up -d
+#
+# Create .env.zea from zea.env.example first. The file must exist when this override is used. Nothing changes for
+# installations that do not use it.
+services:
+  open-webui:
+    env_file:
+      - .env.zea

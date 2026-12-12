@@ -85,6 +85,16 @@ docker run --rm -v zea-cowork-data:/data -v "${PWD}:/backup" alpine tar xzf /bac
 
 On Linux/macOS use `$(pwd)` in place of `${PWD}` and `sh install.sh` at the end. Treat the archive as sensitive company data: it contains the database and secret key. Do not copy it over a volume that already holds data you want to keep.
 
+### Keep your models and speech-to-text settings (no re-adding on each deployment)
+
+You should never have to re-enter model connections or speech-to-text by hand. Choose the method that fits:
+
+1. **Export once, import anywhere (recommended).** On the installation that already works, open **Admin Settings → Database → Export Config** and save the JSON file. On the new installation, sign in as the administrator and use **Admin Settings → Database → Import Config**. This carries all admin settings, including your model connections (Ollama and API providers with their keys, and per-connection options) and every speech-to-text setting (engine, model, endpoint and key). Models then appear automatically because they are read from the connections. Custom model presets made under **Workspace → Models** are separate: use that page's Export and Import buttons too.
+2. **Automatic on a new, empty installation.** Copy `zea.env.example` to `.env.zea`, uncomment and fill in your providers and speech-to-text lines, then run the installer. It detects `.env.zea` and applies it the first time the app starts, so the administrator finds everything already configured. These values are read **once**, while the database is empty; after that, changes made in Admin Settings are kept. To use it without the installer: `docker compose -f docker-compose.yaml -f docker-compose.config.yaml up -d`.
+3. **Restore the whole data volume** (see "Move your data to another machine"). This brings accounts, chats, files and all settings.
+
+The exported config file and `.env.zea` contain API keys. Keep them private and never commit them. `.env.zea` is already ignored by git and excluded from Docker builds.
+
 ## CPU and GPU compatibility
 
 The Zea Intelligence visualization renders on each user's browser, not the Docker server. In the sidebar under Graphics:

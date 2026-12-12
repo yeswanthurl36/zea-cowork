@@ -37,6 +37,12 @@ if (-not (Test-Quiet { docker compose version })) {
 	exit 1
 }
 
+# Models and speech-to-text: if .env.zea exists (copy zea.env.example), apply it on this first start.
+if ((Test-Path -LiteralPath '.env.zea') -and -not $env:COMPOSE_FILE) {
+	$env:COMPOSE_FILE = 'docker-compose.yaml;docker-compose.config.yaml'
+	Write-Host 'Applying your model and speech settings from .env.zea (used the first time the app starts).'
+}
+
 # Existing installations built before the image was renamed keep working: if the old local image is really
 # Zea Cowork (not a plain upstream image) and the new name is missing, reuse it. Only adds a tag; nothing is removed.
 $tag = if ($env:WEBUI_DOCKER_TAG) { $env:WEBUI_DOCKER_TAG } else { 'main' }
