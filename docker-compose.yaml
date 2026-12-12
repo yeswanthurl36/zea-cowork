@@ -12,7 +12,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ghcr.io/open-webui/open-webui:${WEBUI_DOCKER_TAG-main}
+    # Zea Cowork's own image, published by .github/workflows/docker.yaml. (This used to name the upstream
+    # project's image, so `docker compose pull` on a new machine fetched plain Open WebUI, not Zea Cowork.)
+    # Set ZEA_IMAGE to use a different registry or fork; WEBUI_DOCKER_TAG selects a version tag (default: main).
+    image: ${ZEA_IMAGE-ghcr.io/yeswanthurl36/zea-cowork}:${WEBUI_DOCKER_TAG-main}
     container_name: open-webui
     volumes:
       - open-webui:/app/backend/data

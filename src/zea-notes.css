@@ -314,11 +314,23 @@ html[data-zea-command='on'][data-zea-theme='kali']:not(.her) .zea-notes-head {
 	font: 700 13px var(--kali-mono);
 	color: #fff;
 }
+html[data-zea-theme='kali']:not(.her) .zea-notes-head > div:first-child,
+html[data-zea-command='on'][data-zea-theme='kali']:not(.her) .zea-notes-head > div:first-child {
+	display: block;
+}
+html[data-zea-theme='kali']:not(.her) .zea-notes-head > div:first-child > button,
+html[data-zea-command='on'][data-zea-theme='kali']:not(.her)
+	.zea-notes-head
+	> div:first-child
+	> button {
+	display: none;
+}
 html[data-zea-theme='kali']:not(.her) .zea-notes-head > div:first-child::before,
 html[data-zea-command='on'][data-zea-theme='kali']:not(.her)
 	.zea-notes-head
 	> div:first-child::before {
-	content: '┌──(kali㉿zea)-[~/notes]\A└─$ ls -la  ';
+	content: '┌──(kali㉿zea)-[~/notes]\A└─$ ls -la';
+	display: block;
 	white-space: pre;
 	color: var(--term-green);
 }
@@ -399,6 +411,9 @@ html[data-zea-theme='kali']:not(.her) .zea-note-editor #note-content-container,
 html[data-zea-command='on'][data-zea-theme='kali']:not(.her)
 	.zea-note-editor
 	#note-content-container {
+	height: auto;
+	flex: 1 1 0;
+	min-height: 0;
 	margin: 0 6px;
 	padding-left: 52px;
 	border: 1px solid var(--kali-edge, #2f8cff);
@@ -427,19 +442,25 @@ html[data-zea-command='on'][data-zea-theme='kali']:not(.her) .zea-nano-head b {
 }
 html[data-zea-theme='kali']:not(.her) .zea-nano-foot,
 html[data-zea-command='on'][data-zea-theme='kali']:not(.her) .zea-nano-foot {
+	position: relative;
+	z-index: 40;
 	order: 9;
+	pointer-events: none;
 	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
-	gap: 2px 14px;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 0 12px;
 	margin: 0 6px 6px;
-	padding: 6px 14px 8px;
+	padding: 3px 14px 4px;
 	border: 1px solid var(--kali-edge, #2f8cff);
 	border-top: 1px solid rgba(77, 155, 255, 0.25);
 	border-radius: 0 0 8px 8px;
-	background: rgba(9, 16, 24, 0.95);
-	font: 12px var(--kali-mono);
+	background: rgba(9, 16, 24, 0.92);
+	font: 11.5px var(--kali-mono);
 	color: #c9d1dc;
 	white-space: nowrap;
+	overflow: hidden;
+	max-height: 26px;
 }
 html[data-zea-theme='kali']:not(.her) .zea-nano-foot b,
 html[data-zea-command='on'][data-zea-theme='kali']:not(.her) .zea-nano-foot b {

@@ -298,9 +298,15 @@ jobs:
               client_payload: payload,
             });
 
+  # Disabled for Zea Cowork. This job mirrored the images to the upstream project's Docker Hub repository
+  # (openwebui/open-webui), which needs that project's DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets and made
+  # every push fail. Images are still published to GitHub Container Registry by the "build" and "merge" jobs
+  # above. To mirror to your own Docker Hub account instead, add the two secrets, change DOCKERHUB_IMAGE below,
+  # and replace `false` in the condition with the original expression:
+  #   !cancelled() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
   copy-to-dockerhub:
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ false }}
     needs: [merge]
     strategy:
       fail-fast: false

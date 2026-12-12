@@ -27,6 +27,64 @@ docker compose start
 
 **Do not delete the volume or change `ZEA_DATA_VOLUME`.** The older native Windows development instance at `http://localhost:5173` uses a separate database and does not automatically synchronize with Docker.
 
+## Install on a new machine
+
+You need only **Docker** (Docker Desktop on Windows/macOS, Docker Engine + the Compose plugin on Linux), about 10 GB of free disk space and this repository. No Node.js or Python is needed.
+
+```powershell
+git clone https://github.com/yeswanthurl36/zea-cowork.git
+cd zea-cowork
+.\install.ps1            # Windows (PowerShell)
+```
+
+```sh
+git clone https://github.com/yeswanthurl36/zea-cowork.git
+cd zea-cowork
+sh install.sh            # Linux / macOS
+```
+
+The installer checks Docker, downloads the ready-made Zea Cowork image from `ghcr.io/yeswanthurl36/zea-cowork` (a few minutes), starts it, waits until it is healthy and prints the address, **http://localhost:3000**. If the image cannot be downloaded (offline, or the package is private) it builds from this source instead, which takes 15–30 minutes. Force either way with `-Mode pull` / `-Mode build` (PowerShell) or `sh install.sh pull` / `sh install.sh build`. It is safe to run again and never deletes data.
+
+The first account created on a new installation becomes the administrator. Then add a model under **Admin Settings → Connections** (see section 4).
+
+**Images are published by GitHub Actions** (`.github/workflows/docker.yaml`) on every push to `main` and every `v*` tag, to GitHub Container Registry. The package must be **public**, or the new machine must run `docker login ghcr.io` first (user name plus a personal access token with `read:packages`). To pin a release instead of following `main`, set `WEBUI_DOCKER_TAG` (for example `WEBUI_DOCKER_TAG=0.13.5`); to use a different registry or fork, set `ZEA_IMAGE`. Updating later: `git pull`, then run the installer again.
+
+**Production settings.** The app listens on `127.0.0.1` only by default. To serve other computers, set `OPEN_WEBUI_BIND_ADDRESS=0.0.0.0` (and `OPEN_WEBUI_PORT` if needed) and put HTTPS in front of it, such as a company reverse proxy; do not expose plain HTTP to the internet. For several users or heavy use, move to PostgreSQL as described in section 5.
+
+### Upgrading an existing installation (after `git pull`)
+
+Earlier versions of `docker-compose.yaml` named the image `ghcr.io/open-webui/open-webui`; it is now `ghcr.io/yeswanthurl36/zea-cowork`. Your **data volume name is unchanged**, so nothing is lost. Because the image name changed, the daily command `docker compose up -d --no-build --pull never` reports "image not found" on a machine that has not yet used the new name. Fix it once, either way:
+
+```powershell
+.\install.ps1          # Windows: reuses your existing local image if it is Zea Cowork, otherwise downloads or builds
+sh install.sh          # Linux / macOS
+```
+
+or keep your current image by adding the new name to it, then start as usual:
+
+```powershell
+docker tag ghcr.io/open-webui/open-webui:main ghcr.io/yeswanthurl36/zea-cowork:main
+docker compose up -d --no-build --pull never
+```
+
+### Move your data to another machine
+
+Your chats, accounts, settings, uploads and the encryption secret live in the Docker volume `zea-cowork-data`. To copy them, take a backup on the old machine, then restore it on the new machine **before the first start** so nothing is overwritten:
+
+```powershell
+# Old machine: stop the app, archive the volume, start the app again
+docker compose stop
+docker run --rm -v zea-cowork-data:/data -v "${PWD}:/backup" alpine tar czf /backup/zea-cowork-data.tar.gz -C /data .
+docker compose start
+
+# New machine: copy zea-cowork-data.tar.gz into the repository folder, then
+docker volume create zea-cowork-data
+docker run --rm -v zea-cowork-data:/data -v "${PWD}:/backup" alpine tar xzf /backup/zea-cowork-data.tar.gz -C /data
+.\install.ps1
+```
+
+On Linux/macOS use `$(pwd)` in place of `${PWD}` and `sh install.sh` at the end. Treat the archive as sensitive company data: it contains the database and secret key. Do not copy it over a volume that already holds data you want to keep.
+
 ## CPU and GPU compatibility
 
 The Zea Intelligence visualization renders on each user's browser, not the Docker server. In the sidebar under Graphics:
