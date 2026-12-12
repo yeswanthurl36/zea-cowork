@@ -9,6 +9,8 @@
 		stepVoice
 	} from './zeaCoreSphere';
 	import { createView, openness, type View } from './zeaGestures';
+	import { currentTheme, themed } from './zeaHologramTheme';
+	import { paintBackdrop } from './zeaHologramBackdrop';
 
 	/** True only while speech audio is actually playing. */
 	export let speaking = false;
@@ -55,6 +57,7 @@
 	 * steps to the right and a polished floor. Units are sphere radii from its centre.
 	 */
 	function paintRoom(ctx: Context, w: number, h: number, cx: number, cy: number, r: number) {
+		if (paintBackdrop(ctx, currentTheme(), w, h, cx, cy, r)) return;
 		const wall = ctx.createLinearGradient(0, 0, 0, h);
 		wall.addColorStop(0, '#0a0c17');
 		wall.addColorStop(0.7, '#0d1120');
@@ -170,7 +173,7 @@
 	function sprite() {
 		const dot = document.createElement('canvas');
 		dot.width = dot.height = 32;
-		const ctx = dot.getContext('2d')!;
+		const ctx = themed(dot.getContext('2d')!);
 		const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
 		gradient.addColorStop(0, '#fff0c4');
 		gradient.addColorStop(0.22, '#ff9a14');
@@ -181,8 +184,9 @@
 	}
 
 	onMount(() => {
-		const ctx = canvas.getContext('2d');
-		if (!ctx) return;
+		const base = canvas.getContext('2d');
+		if (!base) return;
+		const ctx = themed(base);
 
 		const strokes = coreStrokes();
 		const inside = openStrokes();
@@ -210,7 +214,7 @@
 			speed: 0.08 + random() * 0.3,
 			size: 1 + random() ** 3 * 5
 		}));
-		const dot = sprite();
+		let dot = sprite();
 		const layer = () => document.createElement('canvas');
 		const room = layer();
 		const light = layer();
@@ -243,7 +247,14 @@
 			size = Math.min(canvas.width * 0.4, canvas.height * 0.31);
 			centreX = canvas.width / 2;
 			centreY = canvas.height * 0.42;
-			paintRoom(room.getContext('2d')!, canvas.width, canvas.height, centreX, centreY, size);
+			paintRoom(
+				themed(room.getContext('2d')!),
+				canvas.width,
+				canvas.height,
+				centreX,
+				centreY,
+				size
+			);
 		};
 
 		const draw = (time: number) => {
@@ -320,7 +331,7 @@
 				}
 			}
 
-			const paint = light.getContext('2d')!;
+			const paint = themed(light.getContext('2d')!);
 			// Fade rather than clear, which leaves short streaks behind moving light.
 			paint.globalCompositeOperation = 'destination-out';
 			paint.fillStyle = `rgba(0, 0, 0, ${motionless ? 1 : 0.8})`;
@@ -446,10 +457,10 @@
 			paint.fillRect(centreX - reach, centreY - reach, reach * 2, reach * 2);
 			paint.globalAlpha = 1;
 
-			const near = soft.getContext('2d')!;
+			const near = themed(soft.getContext('2d')!);
 			near.clearRect(0, 0, soft.width, soft.height);
 			near.drawImage(light, 0, 0, soft.width, soft.height);
-			const far = wide.getContext('2d')!;
+			const far = themed(wide.getContext('2d')!);
 			far.clearRect(0, 0, wide.width, wide.height);
 			far.drawImage(soft, 0, 0, wide.width, wide.height);
 
@@ -479,6 +490,15 @@
 			ctx.drawImage(wide, 0, 0, canvas.width, canvas.height);
 		};
 
+		// Repaint the cached sprite and room when the theme changes.
+		const themeWatch = new MutationObserver(() => {
+			dot = sprite();
+			resize();
+		});
+		themeWatch.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['data-zea-theme']
+		});
 		const observer = new ResizeObserver(resize);
 		observer.observe(canvas);
 		resize();
@@ -486,6 +506,7 @@
 		return () => {
 			cancelAnimationFrame(frame);
 			observer.disconnect();
+			themeWatch.disconnect();
 		};
 	});
 </script>

@@ -1,0 +1,91 @@
+/* Voice-call hologram: the page chrome follows the active Zea theme (the orb itself is recoloured in zeaHologramTheme.ts). */
+.zea-holo-call {
+	--holo-edge: #ffb23e;
+	--holo-bright: #ffc968;
+	--holo-text: #fff3dd;
+	--holo-soft: #ffdca0;
+	--holo-glow: #ff9a14;
+	--holo-panel: #0b0e1a;
+}
+
+html[data-zea-theme='macos'] .zea-holo-call {
+	--app-fg: #eaf2ff;
+	--zea-accent: #7fb8ff;
+	--zea-line: #4da3ff38;
+	--zea-panel: #0b1220a0;
+	--zea-amber: #7fb8ff;
+	--holo-edge: #4da3ff;
+	--holo-bright: #7fb8ff;
+	--holo-text: #eaf2ff;
+	--holo-soft: #bcd8ff;
+	--holo-glow: #0a84ff;
+	--holo-panel: #0b1220;
+}
+html[data-zea-theme='kali'] .zea-holo-call {
+	--app-fg: #e6ebf2;
+	--zea-accent: #4d9bff;
+	--zea-line: #4d9bff38;
+	--zea-panel: #0b141ca0;
+	--zea-amber: #3dd56d;
+	--holo-edge: #4d9bff;
+	--holo-bright: #4d9bff;
+	--holo-text: #e6ebf2;
+	--holo-soft: #9fd8b4;
+	--holo-glow: #3dd56d;
+	--holo-panel: #0b141c;
+}
+html[data-zea-theme='nothing'] .zea-holo-call {
+	--app-fg: #ffffff;
+	--zea-accent: #ff2a1f;
+	--zea-line: #ffffff30;
+	--zea-panel: #000000b0;
+	--zea-amber: #ff2a1f;
+	--holo-edge: #ffffff;
+	--holo-bright: #ffffff;
+	--holo-text: #ffffff;
+	--holo-soft: #d8d8d8;
+	--holo-glow: #ff2a1f;
+	--holo-panel: #000000;
+}
+
+html[data-zea-theme='macos'] .zea-hologram-avatar,
+html[data-zea-theme='kali'] .zea-hologram-avatar {
+	background: #070d18;
+}
+html[data-zea-theme='nothing'] .zea-hologram-avatar {
+	background: #000;
+}
+
+html[data-zea-theme='macos'] .bridge-call.zea-holo-call .status-hint {
+	color: #b9d3f5;
+}
+html[data-zea-theme='kali'] .bridge-call.zea-holo-call .status-hint {
+	color: #a9c7e8;
+}
+html[data-zea-theme='nothing'] .bridge-call.zea-holo-call .status-hint {
+	color: #bdbdbd;
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+html[data-zea-theme] .zea-holo-call .gap-4.justify-center > button,
+html[data-zea-theme] .zea-holo-call .gap-4.justify-center > div button,
+html[data-zea-theme] .zea-holo-call .call-control {
+	background: color-mix(in srgb, var(--holo-panel) 70%, transparent);
+	color: var(--holo-text);
+	border-color: color-mix(in srgb, var(--holo-edge) 30%, transparent);
+}
+html[data-zea-theme='nothing'] .zea-holo-call .zea-voice-telemetry .voice-meter,
+html[data-zea-theme='nothing'] .zea-holo-call .zea-voice-telemetry .voice-captions {
+	border-radius: 999px;
+}
+html[data-zea-theme='nothing'] .zea-holo-call .zea-voice-telemetry .voice-captions {
+	border-radius: 22px;
+}
+html[data-zea-theme='nothing'] .zea-holo-call .voice-bars i {
+	width: 4px;
+	height: 4px !important;
+	min-height: 4px;
+	border-radius: 50%;
+}

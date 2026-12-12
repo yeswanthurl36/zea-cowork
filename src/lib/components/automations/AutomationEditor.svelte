@@ -544,7 +544,7 @@
 	on:save={(e) => e.detail?.id && goto(`/automations/${e.detail.id}`)}
 />
 
-<div class="h-full overflow-y-auto scrollbar-hidden">
+<div class="zea-auto-editor h-full overflow-y-auto scrollbar-hidden">
 	<div class="w-full px-2.5 pb-12 md:px-3.5">
 		<!-- One centered column, like an issue: name, prompt, properties, then activity. -->
 		<div>

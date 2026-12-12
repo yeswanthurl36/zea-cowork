@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { user, config, baseModels, voiceCall } from '$lib/stores';
 	import ZeaCore from './ZeaCore.svelte';
+	import ZeaWidgets from './ZeaWidgets.svelte';
 	import type { HologramModule } from './zeaCoreState';
 	import { createAutomation } from '$lib/apis/automations';
 	import { getPageContext } from '$lib/utils/page';
@@ -447,6 +448,7 @@
 								: 'READY'}</span
 				>
 			</div>
+			<ZeaWidgets />
 			<div class="command-grid">
 				<section class="metrics" aria-label="Workspace summary">
 					<div class="panel-label">WORKSPACE METRICS</div>

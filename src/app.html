@@ -168,7 +168,7 @@
 				document.documentElement.dataset.zeaIntensity =
 					localStorage.getItem('zeaIntensity') === 'subtle' ? 'subtle' : 'full';
 				const theme = localStorage.getItem('zeaTheme');
-				document.documentElement.dataset.zeaTheme = ['macos', 'kali'].includes(theme)
+				document.documentElement.dataset.zeaTheme = ['macos', 'kali', 'nothing'].includes(theme)
 					? theme
 					: 'macos';
 				const graphics = localStorage.getItem('zeaGraphics');

@@ -1,4 +1,9 @@
 <script lang="ts">
+	import {
+		AUTOMATION_OS_LABELS,
+		AUTOMATION_TEMPLATES,
+		type AutomationTemplate
+	} from '$lib/utils/automationTemplates';
 	import { createEventDispatcher, getContext, tick, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -35,6 +40,8 @@
 	export let cloneFrom: AutomationResponse | null = null;
 	/** Folder a new automation starts in. */
 	export let folderId: string | null = null;
+	/** Pre-fills a new automation from a template. */
+	export let template: AutomationTemplate | null = null;
 
 	let name = '';
 	let prompt = '';
@@ -219,8 +226,8 @@
 			webhookAllowGet = !!cloneFrom.data.webhook?.allow_get;
 			scheduleDropdown?.parseRrule(cloneFrom.data.rrule);
 		} else {
-			name = '';
-			prompt = '';
+			name = template?.name ?? '';
+			prompt = template?.prompt ?? '';
 			model_id = '';
 			folder_id = folderId ?? '';
 			target_type = 'chat';
@@ -230,6 +237,7 @@
 			is_active = true;
 			webhookEnabled = false;
 			webhookAllowGet = false;
+			if (template) scheduleDropdown?.parseRrule(template.rrule);
 		}
 		savedRrule = scheduleDropdown?.buildRrule?.() ?? '';
 		initialized = true;
@@ -259,6 +267,30 @@
 				<XMark className="size-4" />
 			</button>
 		</div>
+
+		{#if !automation && !cloneFrom}
+			<div class="px-4 pb-2">
+				<div class="mb-1 text-xs text-base-500">{$i18n.t('Start from a template')}</div>
+				<div class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hidden">
+					{#each AUTOMATION_TEMPLATES as t (t.id)}
+						<button
+							type="button"
+							class="zea-template-chip zea-os-{t.os}"
+							title={t.description}
+							on:click={() => {
+								name = t.name;
+								prompt = t.prompt;
+								scheduleDropdown?.parseRrule(t.rrule);
+							}}
+						>
+							<span class="zea-os-dot"></span>
+							{t.name}
+							<span class="zea-os-tag">{AUTOMATION_OS_LABELS[t.os]}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
 
 		<!-- Prompt -->
 		<div class="px-4 pb-2">

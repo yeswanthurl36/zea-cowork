@@ -27,7 +27,8 @@
 	// A tiny preview of each theme: [window, sidebar, accent].
 	const PREVIEW: Record<ZeaTheme, [string, string, string]> = {
 		macos: ['#f5f5f7', '#e4e4ea', '#007aff'],
-		kali: ['#1d1f26', '#14161b', '#367bf0']
+		kali: ['#1d1f26', '#14161b', '#367bf0'],
+		nothing: ['#000000', '#0d0d0d', '#ff2a1f']
 	};
 	const ACCENT_COLOUR: Record<ZeaAccent, string> = {
 		blue: '#007aff',

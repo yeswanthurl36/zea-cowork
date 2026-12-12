@@ -108,5 +108,6 @@ export function coreTint(state: CoreState): [number, number, number] {
 	if (state === 'error' || state === 'completed') return rgb;
 	if (theme === 'kali') return [0.21, 0.48, 0.94];
 	if (theme === 'macos') return [0.04, 0.52, 1];
+	if (theme === 'nothing') return [1, 0.16, 0.12];
 	return rgb;
 }

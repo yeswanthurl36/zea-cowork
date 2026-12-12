@@ -1,0 +1,626 @@
+/* Zea Nothing: monochrome, dot-matrix, one red accent, pill shapes, like Nothing OS. */
+@font-face {
+	font-family: 'Doto';
+	src: url('/assets/fonts/Doto-Variable.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+}
+html:not(.dark):not(.her)[data-zea-theme='nothing'] {
+	--app-bg: #f1f1f1;
+	--app-fg: #0b0b0b;
+	--zea-accent: #d71920;
+	--zea-amber: #d71920;
+	--zea-line: rgba(0, 0, 0, 0.14);
+	--zea-glow: rgba(215, 25, 32, 0.08);
+	--zea-panel: #ffffff;
+	--zea-chrome: #e9e9e9;
+	--nt-dot: rgba(0, 0, 0, 0.14);
+	--nt-secondary: rgba(0, 0, 0, 0.6);
+	--nt-fill: rgba(0, 0, 0, 0.05);
+	--nt-select: rgba(0, 0, 0, 0.09);
+}
+html.dark:not(.her)[data-zea-theme='nothing'] {
+	--app-bg: #000000;
+	--app-fg: #f5f5f5;
+	--zea-accent: #ff2a1f;
+	--zea-amber: #ff2a1f;
+	--zea-line: rgba(255, 255, 255, 0.16);
+	--zea-glow: rgba(255, 42, 31, 0.14);
+	--zea-panel: #0d0d0d;
+	--zea-chrome: #080808;
+	--nt-dot: rgba(255, 255, 255, 0.16);
+	--nt-secondary: rgba(255, 255, 255, 0.6);
+	--nt-fill: rgba(255, 255, 255, 0.06);
+	--nt-select: rgba(255, 255, 255, 0.11);
+}
+html[data-zea-theme='nothing']:not(.her),
+html[data-zea-command='on'][data-zea-theme='nothing']:not(.her) {
+	--nt-red: var(--zea-accent);
+	--nt-display: 'Doto', 'JetBrains Mono', ui-monospace, monospace;
+	--nt-mono: 'JetBrains Mono', 'SF Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+	--mac-secondary: var(--nt-secondary);
+	--mac-fill: var(--nt-fill);
+	--mac-on-accent: #fff;
+	--zea-accent-fill: var(--nt-red);
+}
+html[data-zea-theme='nothing']:not(.her) ::selection {
+	background: color-mix(in srgb, var(--nt-red) 40%, transparent);
+}
+
+/* Dot-matrix backdrop */
+html[data-zea-theme='nothing']:not(.her) .app,
+html[data-zea-command='on'][data-zea-theme='nothing']:not(.her) .app {
+	background:
+		radial-gradient(circle at center, var(--nt-dot) 1px, transparent 1.4px) 0 0 / 16px 16px,
+		var(--app-bg);
+}
+html[data-zea-theme='nothing']:not(.her) .app > div:first-child,
+html[data-zea-theme='nothing']:not(.her) #chat-pane {
+	background-color: transparent;
+}
+
+/* Sidebar */
+html[data-zea-theme='nothing']:not(.her) #sidebar {
+	background: var(--zea-chrome);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	border-inline-end: 1px solid var(--zea-line);
+	box-shadow: none;
+}
+html[data-zea-theme='nothing']:not(.her) #sidebar-webui-name {
+	color: var(--app-fg);
+	font-family: var(--nt-mono);
+	font-weight: 700;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-brand-icon {
+	border-radius: 999px;
+	outline: 1px solid var(--nt-red);
+	outline-offset: 2px;
+	box-shadow: none;
+	filter: grayscale(1) contrast(1.2);
+}
+html[data-zea-theme='nothing']:not(.her) #sidebar [id^='sidebar-'][id$='-button'],
+html[data-zea-theme='nothing']:not(.her) #sidebar-chat-item {
+	border-radius: 999px;
+}
+html[data-zea-theme='nothing']:not(.her) #sidebar [id^='sidebar-'][id$='-button']:hover,
+html[data-zea-theme='nothing']:not(.her) #sidebar-chat-item:hover {
+	background-color: var(--nt-select);
+	box-shadow: none;
+}
+html[data-zea-theme='nothing']:not(.her) #sidebar-chat-item:has([aria-current='page']) {
+	background: var(--app-fg);
+	box-shadow: none;
+}
+html[data-zea-theme='nothing']:not(.her)
+	#sidebar-chat-item:has([aria-current='page'])
+	:is(a, span, div, button, svg) {
+	color: var(--app-bg) !important;
+}
+html[data-zea-theme='nothing']:not(.her) #sidebar-new-chat-button {
+	border: 1px solid var(--app-fg);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--app-fg);
+	font-family: var(--nt-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	box-shadow: none;
+}
+html[data-zea-theme='nothing']:not(.her) #sidebar-new-chat-button:hover {
+	background: var(--nt-red);
+	border-color: var(--nt-red);
+	color: #fff;
+}
+
+/* Status / console chrome */
+html[data-zea-theme='nothing']:not(.her) .zea-sidebar-status {
+	border: 1px solid var(--zea-line);
+	border-radius: 22px;
+	background: var(--zea-panel);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	box-shadow: none;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-console-header {
+	color: var(--nt-red);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-console-title {
+	font-family: var(--nt-mono);
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-console-chevron,
+html[data-zea-theme='nothing']:not(.her) .zea-command-mode-toggle {
+	border: 1px solid var(--zea-line);
+	border-radius: 999px;
+	background: var(--nt-fill);
+	color: var(--app-fg);
+	font-family: var(--nt-mono);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-command-mode-toggle:hover,
+html[data-zea-theme='nothing']:not(.her) .zea-command-mode-toggle[aria-pressed='true'] {
+	border-color: var(--nt-red);
+	background: color-mix(in srgb, var(--nt-red) 14%, transparent);
+}
+
+/* Chat input: a pill with a dotted red focus ring, plus a round red send button */
+html[data-zea-theme='nothing']:not(.her) #message-input-container {
+	border: 1px solid var(--zea-line);
+	border-radius: 32px;
+	background: var(--zea-panel);
+	box-shadow: none;
+	transition: border-color 0.2s;
+}
+html[data-zea-theme='nothing']:not(.her) #message-input-container:focus-within {
+	border: 1px dashed var(--nt-red);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--nt-red) 12%, transparent);
+	transform: none;
+}
+html[data-zea-theme='nothing']:not(.her) #send-message-button:not(:disabled) {
+	background: var(--nt-red);
+	background-image: none;
+	color: #fff;
+	border-radius: 999px;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-red) 25%, transparent);
+}
+
+/* Messages: flat cards, monospace code */
+html[data-zea-theme='nothing']:not(.her) .marked pre,
+html[data-zea-theme='nothing']:not(.her) .hljs {
+	border: 1px solid var(--zea-line);
+	border-radius: 18px;
+	box-shadow: none;
+	font-family: var(--nt-mono);
+}
+html[data-zea-theme='nothing']:not(.her) .marked a {
+	color: var(--nt-red);
+}
+html[data-zea-theme='nothing']:not(.her) :focus-visible {
+	outline: 2px dashed var(--nt-red);
+	outline-offset: 2px;
+}
+
+/* Automation template cards follow the theme */
+html[data-zea-theme='nothing']:not(.her) .zea-template-card,
+html[data-zea-theme='nothing']:not(.her) .zea-template-chip {
+	border-radius: 24px;
+	border-left-width: 1px;
+	background: var(--zea-panel);
+	backdrop-filter: none;
+	color: var(--app-fg);
+	font-family: var(--nt-mono);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-template-chip {
+	border-radius: 999px;
+}
+
+/* Keep every accessory monochrome so nothing blue clashes with the red/black look */
+html[data-zea-theme='nothing']:not(.her) .zea-robot {
+	filter: grayscale(1) contrast(1.15) brightness(1.05);
+}
+html[data-zea-theme='nothing']:not(.her) [class*='bg-[#F1F8FE]'],
+html[data-zea-theme='nothing']:not(.her) [class*='bg-[#020C1D]'] {
+	background: var(--zea-panel) !important;
+	border-color: var(--zea-line) !important;
+	color: var(--app-fg) !important;
+	border-radius: 22px;
+}
+
+/* App-wide: chat, notes, playground, automations, workspace and modals all read these tokens. */
+html[data-zea-theme='nothing']:not(.her) {
+	/* blue accents become Nothing red */
+	--color-blue-50: color-mix(in srgb, var(--nt-red) 8%, var(--app-bg));
+	--color-blue-100: color-mix(in srgb, var(--nt-red) 14%, var(--app-bg));
+	--color-blue-200: color-mix(in srgb, var(--nt-red) 26%, var(--app-bg));
+	--color-blue-300: color-mix(in srgb, var(--nt-red) 45%, var(--app-bg));
+	--color-blue-400: var(--nt-red);
+	--color-blue-500: var(--nt-red);
+	--color-blue-600: var(--nt-red);
+	--color-blue-700: color-mix(in srgb, var(--nt-red) 80%, #000);
+	--color-blue-800: color-mix(in srgb, var(--nt-red) 65%, #000);
+	--color-blue-900: color-mix(in srgb, var(--nt-red) 50%, #000);
+	--color-sky-500: var(--nt-red);
+	--color-indigo-500: var(--nt-red);
+	--color-violet-500: var(--nt-red);
+	--color-purple-500: var(--nt-red);
+	/* rounder, pill-like shapes everywhere */
+	--radius-md: 0.75rem;
+	--radius-lg: 1rem;
+	--radius-xl: 1.5rem;
+	--radius-2xl: 1.75rem;
+	--radius-3xl: 2rem;
+	--radius-4xl: 2.25rem;
+}
+html[data-zea-theme='nothing']:not(.her) :is(h1, h2, h3) {
+	font-family: var(--nt-mono);
+	letter-spacing: 0.06em;
+}
+html[data-zea-theme='nothing']:not(.her) :is(button, [role='button']):not(:disabled) {
+	transition:
+		border-color 0.15s,
+		background-color 0.15s,
+		color 0.15s;
+}
+html[data-zea-theme='nothing']:not(.her) :is(input, textarea, select):focus {
+	border-color: var(--nt-red);
+}
+/* Cards and dialogs get a hairline border instead of shadows */
+html[data-zea-theme='nothing']:not(.her)
+	:is([role='dialog'], [role='menu'], .shadow-lg, .shadow-xl) {
+	box-shadow: none !important;
+	border: 1px solid var(--zea-line);
+}
+
+/* ===== Zea Nothing: Notes, Calendar and Automations ===== */
+
+/* --- shared pieces --- */
+html[data-zea-theme='nothing']:not(.her) .zea-notes-group,
+html[data-zea-theme='nothing']:not(.her) .zea-notes-head,
+html[data-zea-theme='nothing']:not(.her) .zea-cal-label,
+html[data-zea-theme='nothing']:not(.her) .zea-cal-hour,
+html[data-zea-theme='nothing']:not(.her) .zea-cal-weekday,
+html[data-zea-theme='nothing']:not(.her) .zea-cal-mini-title,
+html[data-zea-theme='nothing']:not(.her) .zea-cal-year {
+	font-family: var(--nt-mono);
+	font-size: 10px;
+	font-weight: 400;
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
+	color: var(--nt-secondary);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-notes-group::before {
+	content: '';
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-right: 8px;
+	border-radius: 50%;
+	background: var(--nt-red);
+}
+
+/* --- Notes --- */
+html[data-zea-theme='nothing']:not(.her) .zea-notes-search {
+	border: 1px solid var(--zea-line);
+	border-radius: 999px;
+	background: var(--nt-fill);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-notes-list,
+html[data-zea-theme='nothing']:not(.her) .zea-notes-ul {
+	background: transparent;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-row {
+	margin: 0 0 8px;
+	padding: 12px 16px;
+	border: 1px solid var(--zea-line);
+	border-radius: 26px;
+	background: var(--zea-panel);
+	transition:
+		border-color 0.15s,
+		transform 0.2s;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-row:hover,
+html[data-zea-theme='nothing']:not(.her) .zea-note-row:focus-within {
+	border-color: var(--nt-red);
+	background: var(--zea-panel);
+	transform: translateY(-1px);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-row::before,
+html[data-zea-theme='nothing']:not(.her) .zea-note-row + .zea-note-row::before {
+	display: none;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-title {
+	font-family: var(--nt-mono);
+	font-size: 13px;
+	letter-spacing: 0.04em;
+	color: var(--app-fg);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-preview,
+html[data-zea-theme='nothing']:not(.her) .zea-note-owner {
+	color: var(--nt-secondary);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-time,
+html[data-zea-theme='nothing']:not(.her) .zea-note-stamp,
+html[data-zea-theme='nothing']:not(.her) .zea-note-meta {
+	font-family: var(--nt-mono);
+	font-size: 10px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--nt-secondary);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-badge {
+	border: 1px solid var(--nt-red);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--nt-red);
+	font-family: var(--nt-mono);
+	font-size: 9px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor #note-content-container {
+	border: 1px solid var(--zea-line);
+	border-radius: 32px;
+	background:
+		repeating-linear-gradient(transparent 0 31px, var(--nt-dot) 31px 32px), var(--zea-panel);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor .ProseMirror {
+	line-height: 32px;
+	color: var(--app-fg);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor .ProseMirror > p:first-child,
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor .ProseMirror :is(h1, h2) {
+	font-family: var(--nt-mono);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor .ProseMirror a {
+	color: var(--nt-red);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor li[data-checked='true'] > div {
+	opacity: 0.5;
+	text-decoration: line-through;
+}
+html[data-zea-theme='nothing']:not(.her) .zns-trigger {
+	border: 1px solid var(--zea-line);
+	border-radius: 999px;
+	background: var(--zea-panel);
+	color: var(--app-fg);
+	font-family: var(--nt-mono);
+}
+
+/* --- Calendar --- */
+html[data-zea-theme='nothing']:not(.her) .zea-cal {
+	--cal-red: var(--nt-red);
+	--cal-line: var(--zea-line);
+	--cal-weekend: var(--nt-fill);
+	--cal-muted: var(--nt-secondary);
+	--cal-ink: var(--app-fg);
+	--cal-side: var(--zea-panel);
+	--cal-ctl: var(--nt-fill);
+	--cal-ctl-on: var(--nt-select);
+	font-family: inherit;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-seg {
+	display: inline-flex;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-monthtag {
+	display: inline;
+	color: var(--nt-red);
+	font-family: var(--nt-mono);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-title {
+	font-family: var(--nt-mono);
+	font-size: 28px;
+	font-weight: 400;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+html[data-zea-theme='nothing']:not(.her) :is(.zea-cal-prev, .zea-cal-next, .zea-cal-today),
+html[data-zea-theme='nothing']:not(.her) .zea-cal-seg {
+	border: 1px solid var(--zea-line);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--app-fg);
+	font-family: var(--nt-mono);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-seg button {
+	border-radius: 999px;
+	font-family: var(--nt-mono);
+	font-size: 11px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-seg button.on {
+	background: var(--app-fg);
+	color: var(--app-bg);
+}
+html[data-zea-theme='nothing']:not(.her) :is(.zea-cal-prev, .zea-cal-next, .zea-cal-today):hover {
+	border-color: var(--nt-red);
+	color: var(--nt-red);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-create {
+	border: 0;
+	border-radius: 999px;
+	background: var(--nt-red);
+	color: #fff;
+	font-family: var(--nt-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-board,
+html[data-zea-theme='nothing']:not(.her) .zea-cal-month {
+	border: 1px solid var(--zea-line);
+	border-radius: 32px;
+	background:
+		radial-gradient(circle at center, var(--nt-dot) 1px, transparent 1.4px) 0 0 / 14px 14px,
+		var(--zea-panel);
+	overflow: hidden;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-month .zea-cal-cell {
+	border: 0;
+	border-right: 1px dashed var(--zea-line);
+	border-bottom: 1px dashed var(--zea-line);
+	background: transparent;
+	padding: 8px 8px 4px;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-cell[data-zea-day='weekend'],
+html[data-zea-theme='nothing']:not(.her) .zea-cal-cell[data-zea-day='other'] {
+	background: color-mix(in srgb, var(--app-bg) 70%, transparent);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-cell:hover {
+	background: color-mix(in srgb, var(--nt-red) 7%, transparent);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-month .zea-cal-num {
+	min-width: 30px;
+	height: 30px;
+	padding: 0 8px;
+	border-radius: 999px;
+	font-family: var(--nt-mono);
+	font-size: 15px;
+	font-weight: 400;
+	color: var(--app-fg);
+}
+html[data-zea-theme='nothing']:not(.her)
+	.zea-cal-cell:is([data-zea-day='weekend'], [data-zea-day='other'])
+	.zea-cal-num {
+	color: var(--nt-secondary);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-num:is(.bg-blue-500, .bg-blue-600) {
+	background: var(--nt-red);
+	color: #fff;
+	font-weight: 400;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-red) 25%, transparent);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-chip {
+	margin: 0 0 3px;
+	padding: 2px 8px 2px 4px;
+	border: 1px solid color-mix(in srgb, var(--app-fg) 35%, transparent);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--app-fg);
+	font-family: var(--nt-mono);
+	font-size: 10px;
+	letter-spacing: 0.04em;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-chip:hover {
+	border-color: var(--nt-red);
+	background: color-mix(in srgb, var(--nt-red) 10%, transparent);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-side {
+	margin: 0 8px 12px 12px;
+	padding: 14px;
+	border: 1px solid var(--zea-line);
+	border-radius: 30px;
+	background: var(--zea-panel);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-side [data-focus-row] > span:first-child {
+	border-radius: 50%;
+}
+
+/* --- Automations --- */
+html[data-zea-theme='nothing']:not(.her) .zea-auto-list {
+	gap: 8px;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-auto-row {
+	padding: 10px 16px;
+	border: 1px solid var(--zea-line);
+	border-radius: 26px;
+	background: var(--zea-panel);
+	transition:
+		border-color 0.15s,
+		transform 0.2s;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-auto-row:hover {
+	border-color: var(--nt-red);
+	transform: translateY(-1px);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-auto-row a {
+	font-family: var(--nt-mono);
+	font-size: 13px;
+	letter-spacing: 0.04em;
+	text-decoration: none;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-auto-row .truncate {
+	font-family: var(--nt-mono);
+	letter-spacing: 0.04em;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-auto-editor input[placeholder],
+html[data-zea-theme='nothing']:not(.her) .zea-auto-editor textarea {
+	font-family: var(--nt-mono);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-auto-editor {
+	background: radial-gradient(circle at center, var(--nt-dot) 1px, transparent 1.4px) 0 0 / 18px
+		18px;
+}
+
+/* ===== Dot-matrix type (Doto) for display text ===== */
+html[data-zea-theme='nothing']:not(.her) :is(h1, h2, h3),
+html[data-zea-theme='nothing']:not(.her) #sidebar-webui-name,
+html[data-zea-theme='nothing']:not(.her) .zea-cal-title,
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor .ProseMirror > p:first-child,
+html[data-zea-theme='nothing']:not(.her) .zea-note-editor .ProseMirror :is(h1, h2),
+html[data-zea-theme='nothing']:not(.her) .zw-big,
+html[data-zea-theme='nothing']:not(.her) .zw-count,
+html[data-zea-theme='nothing']:not(.her) .zw-world b {
+	font-family: var(--nt-display);
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-cal-title {
+	font-size: 34px;
+}
+html[data-zea-theme='nothing']:not(.her) .zw-big,
+html[data-zea-theme='nothing']:not(.her) .zw-count {
+	font-size: 34px;
+}
+
+/* ===== Glyph feedback: dot-matrix spinner and a working composer ===== */
+.zea-glyph-spin {
+	display: none;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-spinner > svg {
+	display: none;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-glyph-spin {
+	display: inline-grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12%;
+	padding: 2px;
+	aspect-ratio: 1;
+}
+html[data-zea-theme='nothing']:not(.her) .zea-glyph-spin i {
+	border-radius: 50%;
+	background: currentColor;
+	opacity: 0.25;
+	animation: zea-glyph 1.2s infinite both;
+	animation-delay: calc(var(--n) * 0.1s);
+}
+html[data-zea-theme='nothing']:not(.her) .zea-glyph-spin i:nth-child(5) {
+	background: var(--nt-red);
+}
+@keyframes zea-glyph {
+	0%,
+	100% {
+		opacity: 0.2;
+		transform: scale(0.7);
+	}
+	40% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+html[data-zea-theme='nothing']:not(.her) [data-composer-id][data-zea-state='working'] {
+	border: 1px dashed var(--nt-red);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--nt-red) 12%, transparent);
+	animation: zea-glyph-border 1.4s steps(6) infinite;
+}
+@keyframes zea-glyph-border {
+	50% {
+		box-shadow: 0 0 0 7px color-mix(in srgb, var(--nt-red) 4%, transparent);
+	}
+}
+html[data-zea-theme='nothing']:not(.her) [data-composer-id][data-zea-state='voice'] {
+	border: 1px solid var(--nt-red);
+}
+
+/* ===== Monochrome icons and avatars ===== */
+html[data-zea-theme='nothing']:not(.her) #sidebar img:not([src*='user']),
+html[data-zea-theme='nothing']:not(.her) .zea-brand-icon {
+	filter: grayscale(1) contrast(1.15);
+}
+html[data-zea-theme='nothing']:not(.her) #sidebar svg {
+	stroke-width: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-zea-theme='nothing'] .zea-glyph-spin i,
+	html[data-zea-theme='nothing'] [data-composer-id][data-zea-state='working'] {
+		animation: none;
+	}
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { themed } from './zeaHologramTheme';
 	import { onMount } from 'svelte';
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import {
@@ -95,7 +96,7 @@
 	}
 
 	function drawHands(hands: Point[][]) {
-		const ctx = canvas.getContext('2d')!;
+		const ctx = themed(canvas.getContext('2d')!);
 		if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
 			canvas.width = canvas.clientWidth;
 			canvas.height = canvas.clientHeight;
@@ -144,7 +145,7 @@
 
 	/** A ring that fills around the palm while a command shape is held. */
 	function drawProgress(palm: Point, amount: number) {
-		const ctx = canvas.getContext('2d')!;
+		const ctx = themed(canvas.getContext('2d')!);
 		const x = palm.x * canvas.width;
 		const y = palm.y * canvas.height;
 		for (const [color, share] of [
@@ -338,7 +339,7 @@
 		left: 12px;
 		width: 128px;
 		border-radius: 10px;
-		border: 1px solid #ffb23e66;
+		border: 1px solid color-mix(in srgb, var(--holo-edge, #ffb23e) 40%, transparent);
 		transform: scaleX(-1);
 		visibility: hidden;
 		opacity: 0.8;
@@ -363,18 +364,18 @@
 		align-items: center;
 		padding: 6px 12px;
 		border-radius: 999px;
-		border: 1px solid #ffb23e66;
-		background: #0b0e1ab3;
-		color: #fff3dd;
+		border: 1px solid color-mix(in srgb, var(--holo-edge, #ffb23e) 40%, transparent);
+		background: color-mix(in srgb, var(--holo-panel, #0b0e1a) 70%, transparent);
+		color: var(--holo-text, #fff3dd);
 		font-size: 12px;
 		backdrop-filter: blur(6px);
 	}
 	button[aria-pressed='true'] {
-		border-color: #ffc968;
-		box-shadow: 0 0 12px #ff9a1466;
+		border-color: var(--holo-bright, #ffc968);
+		box-shadow: 0 0 12px color-mix(in srgb, var(--holo-glow, #ff9a14) 40%, transparent);
 	}
 	button:focus-visible {
-		outline: 2px solid #ffc968;
+		outline: 2px solid var(--holo-bright, #ffc968);
 		outline-offset: 2px;
 	}
 	ul {
@@ -387,13 +388,13 @@
 		list-style: none;
 		font-size: 11px;
 		line-height: 1.7;
-		color: #ffdca0;
+		color: var(--holo-soft, #ffdca0);
 		text-shadow: 0 1px 4px #000;
 	}
 	p {
 		margin: 0;
 		font-size: 11px;
-		color: #ffdca0;
+		color: var(--holo-soft, #ffdca0);
 		text-shadow: 0 1px 4px #000;
 	}
 </style>

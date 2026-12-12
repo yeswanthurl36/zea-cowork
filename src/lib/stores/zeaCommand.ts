@@ -32,10 +32,10 @@ export const zeaRemindersChanged = writable(0);
 export const zeaMapEvents = writable<import('$lib/components/chat/zeaActivity').ActivityEvent[]>(
 	[]
 );
-export type ZeaTheme = 'macos' | 'kali';
-export const zeaThemes: ZeaTheme[] = ['macos', 'kali'];
+export type ZeaTheme = 'macos' | 'kali' | 'nothing';
+export const zeaThemes: ZeaTheme[] = ['macos', 'kali', 'nothing'];
 export const zeaThemeName = (theme: ZeaTheme) =>
-	theme === 'kali' ? 'Zea Kali Linux' : 'Zea macOS';
+	theme === 'kali' ? 'Zea Kali Linux' : theme === 'nothing' ? 'Zea Nothing' : 'Zea macOS';
 function readTheme(): ZeaTheme {
 	try {
 		const value = localStorage.getItem('zeaTheme') as ZeaTheme;

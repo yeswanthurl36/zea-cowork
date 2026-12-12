@@ -59,6 +59,8 @@
 	import '../zea-glass.css';
 	import '../zea-macos.css';
 	import '../zea-kali.css';
+	import '../zea-nothing.css';
+	import '../zea-holo.css';
 	import '../zea-calendar.css';
 	import '../zea-notes.css';
 	import '../zea-perf.css';

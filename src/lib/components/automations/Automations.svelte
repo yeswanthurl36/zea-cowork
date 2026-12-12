@@ -31,6 +31,11 @@
 	import fileSaver from 'file-saver';
 
 	import AutomationModal from '$lib/components/AutomationModal.svelte';
+	import {
+		AUTOMATION_OS_LABELS,
+		AUTOMATION_TEMPLATES,
+		type AutomationTemplate
+	} from '$lib/utils/automationTemplates';
 	import InputVariablesModal from '$lib/components/chat/MessageInput/InputVariablesModal.svelte';
 	import AutomationMenu from '$lib/components/automations/AutomationMenu.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -65,6 +70,7 @@
 
 	let showCreateModal = false;
 	let cloneFrom: AutomationResponse | null = null;
+	let selectedTemplate: AutomationTemplate | null = null;
 
 	let showDeleteConfirm = false;
 	let shiftKey = false;
@@ -87,6 +93,7 @@
 
 	const newAutomationHandler = () => {
 		cloneFrom = null;
+		selectedTemplate = null;
 		showCreateModal = true;
 	};
 
@@ -115,6 +122,7 @@
 
 	$: if (!showCreateModal) {
 		cloneFrom = null;
+		selectedTemplate = null;
 	}
 
 	const getAutomationList = async () => {
@@ -440,6 +448,7 @@
 	bind:show={showCreateModal}
 	automation={null}
 	{cloneFrom}
+	template={selectedTemplate}
 	on:save={async (e) => {
 		await getAutomationList();
 		if (e.detail?.id) {
@@ -448,7 +457,7 @@
 	}}
 />
 
-<div bind:this={listElement} class="h-full overflow-y-auto px-2.5 pb-1">
+<div bind:this={listElement} class="zea-auto h-full overflow-y-auto px-2.5 pb-1">
 	{#if loaded}
 		<div class="space-y-1">
 			<div class="flex h-8 items-center gap-1">
@@ -623,14 +632,39 @@
 								: $i18n.t('Create scheduled prompts that run automatically on a recurring basis.')}
 						</div>
 					</div>
+
+					{#if !query}
+						<div class="mt-6 w-full max-w-2xl px-2">
+							<div class="mb-2 text-center text-xs text-base-500">
+								{$i18n.t('Or start from a template')}
+							</div>
+							<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+								{#each AUTOMATION_TEMPLATES.slice(0, 8) as t (t.id)}
+									<button
+										type="button"
+										class="zea-template-card zea-os-{t.os}"
+										on:click={() => {
+											cloneFrom = null;
+											selectedTemplate = t;
+											showCreateModal = true;
+										}}
+									>
+										<span class="zea-os-tag">{AUTOMATION_OS_LABELS[t.os]}</span>
+										<span class="zea-template-title">{t.name}</span>
+										<span class="zea-template-desc">{t.description}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
 				</div>
 			{:else}
-				<div class="gap-y-0.5 grid my-1">
+				<div class="zea-auto-list gap-y-0.5 grid my-1">
 					<!-- Preserve the former row label for i18n extraction: $i18n.t('Open automation') -->
 					{#each automations as automation (automation.id)}
 						<div
 							role="presentation"
-							class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-left"
+							class="zea-auto-row group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-left"
 							on:click={(e) => {
 								if (e.target instanceof Element && e.target.closest('a')) return;
 								goto(`/automations/${automation.id}`);
