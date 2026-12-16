@@ -1,7 +1,7 @@
 """Add an Email (SMTP/IMAP) tool. Credentials are set afterwards in the tool's Valves in the UI.
 
-    docker cp scripts/seed_email_tool.py open-webui:/tmp/seed_email_tool.py
-    docker exec -e OWUI_API_KEY=sk-... open-webui python /tmp/seed_email_tool.py
+docker cp scripts/seed_email_tool.py open-webui:/tmp/seed_email_tool.py
+docker exec -e OWUI_API_KEY=sk-... open-webui python /tmp/seed_email_tool.py
 """
 
 import json
@@ -105,10 +105,19 @@ class Tools:
 '''
 
 req = urllib.request.Request(
-    'http://127.0.0.1:8080/api/v1/tools/create', method='POST',
-    data=json.dumps({'id': 'email_tool', 'name': 'Email (SMTP / IMAP)', 'content': CONTENT,
-                     'meta': {'description': 'Send emails and read the inbox.'}, 'access_grants': []}).encode(),
-    headers={'Authorization': 'Bearer ' + os.environ['OWUI_API_KEY'], 'Content-Type': 'application/json'})
+    'http://127.0.0.1:8080/api/v1/tools/create',
+    method='POST',
+    data=json.dumps(
+        {
+            'id': 'email_tool',
+            'name': 'Email (SMTP / IMAP)',
+            'content': CONTENT,
+            'meta': {'description': 'Send emails and read the inbox.'},
+            'access_grants': [],
+        }
+    ).encode(),
+    headers={'Authorization': 'Bearer ' + os.environ['OWUI_API_KEY'], 'Content-Type': 'application/json'},
+)
 try:
     print(urllib.request.urlopen(req, timeout=60).status)
 except urllib.error.HTTPError as e:

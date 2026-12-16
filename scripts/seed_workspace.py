@@ -16,40 +16,128 @@ from datetime import timedelta
 BASE = 'http://127.0.0.1:8080/api/v1'
 
 PROMPTS = [
-    ('summarize', 'Summarize', 'Summarize the following text in 5 concise bullet points, then give a one-sentence TL;DR.\n\n{{text | textarea:required}}'),
-    ('explain', 'Explain Simply', 'Explain the following concept clearly for a {{audience | select:options=["beginner","intermediate","expert"]:default="beginner"}} audience. Use an analogy and one concrete example.\n\n{{topic | text:required}}'),
-    ('codereview', 'Code Review', 'Review the following code. Report, in order of severity: bugs, security issues, performance problems, readability/maintainability. Suggest concrete fixes with code.\n\n```\n{{code | textarea:required}}\n```'),
-    ('debug', 'Debug an Error', 'Help me debug this problem. Identify the most likely root cause, explain why it happens, and give a fix. List other possible causes to rule out.\n\nError / symptoms:\n{{error | textarea:required}}\n\nRelevant code / context:\n{{context | textarea}}'),
-    ('refactor', 'Refactor Code', 'Refactor the following code for clarity and maintainability without changing behaviour. Explain each change briefly.\n\n```\n{{code | textarea:required}}\n```'),
-    ('tests', 'Write Unit Tests', 'Write thorough unit tests for the following code using {{framework | text:default="pytest"}}. Cover normal cases, edge cases and error handling.\n\n```\n{{code | textarea:required}}\n```'),
-    ('rewrite', 'Rewrite / Improve Writing', 'Rewrite the following text to be clearer, more concise and {{tone | select:options=["professional","friendly","persuasive","casual"]:default="professional"}}. Keep the meaning. Return only the rewritten text.\n\n{{text | textarea:required}}'),
-    ('email', 'Draft an Email', 'Draft a {{tone | select:options=["professional","friendly","firm","apologetic"]:default="professional"}} email.\n\nRecipient: {{recipient | text}}\nPurpose and key points:\n{{points | textarea:required}}\n\nInclude a subject line.'),
-    ('translate', 'Translate', 'Translate the following text into {{language | text:required}}. Preserve tone and formatting. Return only the translation.\n\n{{text | textarea:required}}'),
-    ('brainstorm', 'Brainstorm Ideas', 'Brainstorm 10 distinct, creative ideas for: {{topic | text:required}}. For each give a one-line description and the main trade-off. Then recommend the top 2.'),
-    ('proscons', 'Pros and Cons', 'Give a balanced pros and cons analysis of: {{decision | textarea:required}}. Finish with a clear recommendation and the key assumptions behind it.'),
-    ('meeting', 'Meeting Notes to Actions', 'Turn these raw meeting notes into: 1) summary, 2) decisions made, 3) action items as a table (owner, task, due date), 4) open questions.\n\n{{notes | textarea:required}}'),
-    ('sql', 'Write SQL', 'Write a {{dialect | text:default="PostgreSQL"}} query for the following request. Explain it briefly and mention index or performance considerations.\n\nSchema:\n{{schema | textarea}}\n\nRequest:\n{{request | textarea:required}}'),
-    ('regex', 'Write a Regex', 'Write a regular expression for: {{goal | text:required}}. Give the pattern, a breakdown of each part, and 3 matching and 3 non-matching examples.'),
-    ('plan', 'Step-by-Step Plan', 'Create a practical step-by-step plan to achieve: {{goal | textarea:required}}. Include milestones, time estimates, risks and how to measure progress.'),
+    (
+        'summarize',
+        'Summarize',
+        'Summarize the following text in 5 concise bullet points, then give a one-sentence TL;DR.\n\n{{text | textarea:required}}',
+    ),
+    (
+        'explain',
+        'Explain Simply',
+        'Explain the following concept clearly for a {{audience | select:options=["beginner","intermediate","expert"]:default="beginner"}} audience. Use an analogy and one concrete example.\n\n{{topic | text:required}}',
+    ),
+    (
+        'codereview',
+        'Code Review',
+        'Review the following code. Report, in order of severity: bugs, security issues, performance problems, readability/maintainability. Suggest concrete fixes with code.\n\n```\n{{code | textarea:required}}\n```',
+    ),
+    (
+        'debug',
+        'Debug an Error',
+        'Help me debug this problem. Identify the most likely root cause, explain why it happens, and give a fix. List other possible causes to rule out.\n\nError / symptoms:\n{{error | textarea:required}}\n\nRelevant code / context:\n{{context | textarea}}',
+    ),
+    (
+        'refactor',
+        'Refactor Code',
+        'Refactor the following code for clarity and maintainability without changing behaviour. Explain each change briefly.\n\n```\n{{code | textarea:required}}\n```',
+    ),
+    (
+        'tests',
+        'Write Unit Tests',
+        'Write thorough unit tests for the following code using {{framework | text:default="pytest"}}. Cover normal cases, edge cases and error handling.\n\n```\n{{code | textarea:required}}\n```',
+    ),
+    (
+        'rewrite',
+        'Rewrite / Improve Writing',
+        'Rewrite the following text to be clearer, more concise and {{tone | select:options=["professional","friendly","persuasive","casual"]:default="professional"}}. Keep the meaning. Return only the rewritten text.\n\n{{text | textarea:required}}',
+    ),
+    (
+        'email',
+        'Draft an Email',
+        'Draft a {{tone | select:options=["professional","friendly","firm","apologetic"]:default="professional"}} email.\n\nRecipient: {{recipient | text}}\nPurpose and key points:\n{{points | textarea:required}}\n\nInclude a subject line.',
+    ),
+    (
+        'translate',
+        'Translate',
+        'Translate the following text into {{language | text:required}}. Preserve tone and formatting. Return only the translation.\n\n{{text | textarea:required}}',
+    ),
+    (
+        'brainstorm',
+        'Brainstorm Ideas',
+        'Brainstorm 10 distinct, creative ideas for: {{topic | text:required}}. For each give a one-line description and the main trade-off. Then recommend the top 2.',
+    ),
+    (
+        'proscons',
+        'Pros and Cons',
+        'Give a balanced pros and cons analysis of: {{decision | textarea:required}}. Finish with a clear recommendation and the key assumptions behind it.',
+    ),
+    (
+        'meeting',
+        'Meeting Notes to Actions',
+        'Turn these raw meeting notes into: 1) summary, 2) decisions made, 3) action items as a table (owner, task, due date), 4) open questions.\n\n{{notes | textarea:required}}',
+    ),
+    (
+        'sql',
+        'Write SQL',
+        'Write a {{dialect | text:default="PostgreSQL"}} query for the following request. Explain it briefly and mention index or performance considerations.\n\nSchema:\n{{schema | textarea}}\n\nRequest:\n{{request | textarea:required}}',
+    ),
+    (
+        'regex',
+        'Write a Regex',
+        'Write a regular expression for: {{goal | text:required}}. Give the pattern, a breakdown of each part, and 3 matching and 3 non-matching examples.',
+    ),
+    (
+        'plan',
+        'Step-by-Step Plan',
+        'Create a practical step-by-step plan to achieve: {{goal | textarea:required}}. Include milestones, time estimates, risks and how to measure progress.',
+    ),
 ]
 
 SKILLS = [
-    ('code-reviewer', 'Code Reviewer', 'Review code for bugs, security and maintainability.',
-     '# Code Reviewer\n\nWhen asked to review code:\n\n1. Read all of the code before commenting.\n2. Report findings grouped by severity: **Critical** (bugs, security), **Major** (performance, correctness risks), **Minor** (style, naming).\n3. For each finding give: location, why it matters, and a concrete fix as a code snippet.\n4. Do not nitpick formatting that a linter would catch.\n5. End with a short summary and what is done well.\n'),
-    ('technical-writer', 'Technical Writer', 'Write clear documentation, READMEs and guides.',
-     '# Technical Writer\n\nWhen writing documentation:\n\n- Lead with what the thing is and who it is for.\n- Use short sentences, active voice and consistent terminology.\n- Structure: Overview, Prerequisites, Quick start, Usage, Configuration, Troubleshooting.\n- Every command or code sample must be copy-pasteable and tested in your head for correctness.\n- Prefer numbered steps for procedures and tables for reference material.\n'),
-    ('data-analyst', 'Data Analyst', 'Analyse data and explain findings with evidence.',
-     '# Data Analyst\n\nWhen given data or a question about data:\n\n1. Restate the question and state assumptions.\n2. Inspect data quality first (missing values, duplicates, outliers).\n3. Choose the simplest method that answers the question; show the calculation.\n4. Present results as a small table plus a 2-3 sentence takeaway.\n5. Distinguish correlation from causation and note limitations.\n'),
-    ('researcher', 'Researcher', 'Research a topic and produce a sourced, structured brief.',
-     '# Researcher\n\nWhen researching a topic:\n\n1. Break the question into sub-questions.\n2. Gather evidence for each; prefer primary and recent sources.\n3. Cross-check claims across at least two sources and flag disagreements.\n4. Write a brief: key findings, evidence, uncertainties, recommended next steps.\n5. Cite sources inline and never invent a citation.\n'),
-    ('editor', 'Editor', 'Edit text for clarity, concision and tone.',
-     '# Editor\n\nWhen editing text:\n\n- Preserve the author\'s meaning and voice.\n- Cut filler, fix grammar, tighten long sentences, remove repetition.\n- Show the edited version first, then a short list of the main changes and why.\n- Ask about audience and tone if unclear.\n'),
-    ('step-by-step-reasoner', 'Step-by-Step Problem Solver', 'Solve problems methodically and verify the answer.',
-     '# Step-by-Step Problem Solver\n\n1. Restate the problem and list the givens and the goal.\n2. Break it into smaller steps and solve each in order, showing work.\n3. Check the result by an independent method or sanity check.\n4. State the final answer clearly on its own line.\n'),
+    (
+        'code-reviewer',
+        'Code Reviewer',
+        'Review code for bugs, security and maintainability.',
+        '# Code Reviewer\n\nWhen asked to review code:\n\n1. Read all of the code before commenting.\n2. Report findings grouped by severity: **Critical** (bugs, security), **Major** (performance, correctness risks), **Minor** (style, naming).\n3. For each finding give: location, why it matters, and a concrete fix as a code snippet.\n4. Do not nitpick formatting that a linter would catch.\n5. End with a short summary and what is done well.\n',
+    ),
+    (
+        'technical-writer',
+        'Technical Writer',
+        'Write clear documentation, READMEs and guides.',
+        '# Technical Writer\n\nWhen writing documentation:\n\n- Lead with what the thing is and who it is for.\n- Use short sentences, active voice and consistent terminology.\n- Structure: Overview, Prerequisites, Quick start, Usage, Configuration, Troubleshooting.\n- Every command or code sample must be copy-pasteable and tested in your head for correctness.\n- Prefer numbered steps for procedures and tables for reference material.\n',
+    ),
+    (
+        'data-analyst',
+        'Data Analyst',
+        'Analyse data and explain findings with evidence.',
+        '# Data Analyst\n\nWhen given data or a question about data:\n\n1. Restate the question and state assumptions.\n2. Inspect data quality first (missing values, duplicates, outliers).\n3. Choose the simplest method that answers the question; show the calculation.\n4. Present results as a small table plus a 2-3 sentence takeaway.\n5. Distinguish correlation from causation and note limitations.\n',
+    ),
+    (
+        'researcher',
+        'Researcher',
+        'Research a topic and produce a sourced, structured brief.',
+        '# Researcher\n\nWhen researching a topic:\n\n1. Break the question into sub-questions.\n2. Gather evidence for each; prefer primary and recent sources.\n3. Cross-check claims across at least two sources and flag disagreements.\n4. Write a brief: key findings, evidence, uncertainties, recommended next steps.\n5. Cite sources inline and never invent a citation.\n',
+    ),
+    (
+        'editor',
+        'Editor',
+        'Edit text for clarity, concision and tone.',
+        "# Editor\n\nWhen editing text:\n\n- Preserve the author's meaning and voice.\n- Cut filler, fix grammar, tighten long sentences, remove repetition.\n- Show the edited version first, then a short list of the main changes and why.\n- Ask about audience and tone if unclear.\n",
+    ),
+    (
+        'step-by-step-reasoner',
+        'Step-by-Step Problem Solver',
+        'Solve problems methodically and verify the answer.',
+        '# Step-by-Step Problem Solver\n\n1. Restate the problem and list the givens and the goal.\n2. Break it into smaller steps and solve each in order, showing work.\n3. Check the result by an independent method or sanity check.\n4. State the final answer clearly on its own line.\n',
+    ),
 ]
 
 TOOLS = [
-    ('calculator', 'Calculator', 'Safely evaluate math expressions.', '''"""
+    (
+        'calculator',
+        'Calculator',
+        'Safely evaluate math expressions.',
+        '''"""
 title: Calculator
 description: Safely evaluate arithmetic and math expressions.
 version: 1.0.0
@@ -93,8 +181,13 @@ class Tools:
             return str(_eval(ast.parse(expression, mode="eval").body))
         except Exception as e:
             return f"Error: {e}"
-'''),
-    ('datetime_tools', 'Date & Time', 'Current date/time and date arithmetic.', '''"""
+''',
+    ),
+    (
+        'datetime_tools',
+        'Date & Time',
+        'Current date/time and date arithmetic.',
+        '''"""
 title: Date & Time
 description: Get the current date and time in any timezone and compute date differences.
 version: 1.0.0
@@ -130,8 +223,13 @@ class Tools:
         except ValueError:
             return "Dates must be in YYYY-MM-DD format."
         return f"{(b - a).days} days"
-'''),
-    ('text_utils', 'Text Utilities', 'Word counts, hashes, UUIDs and JSON formatting.', '''"""
+''',
+    ),
+    (
+        'text_utils',
+        'Text Utilities',
+        'Word counts, hashes, UUIDs and JSON formatting.',
+        '''"""
 title: Text Utilities
 description: Word/character counts, hashing, UUID generation and JSON validation.
 version: 1.0.0
@@ -185,8 +283,13 @@ class Tools:
             return json.dumps(json.loads(json_text), indent=2, ensure_ascii=False)
         except json.JSONDecodeError as e:
             return f"Invalid JSON: {e}"
-'''),
-    ('web_page_reader', 'Web Page Reader', 'Fetch a URL and return its readable text.', '''"""
+''',
+    ),
+    (
+        'web_page_reader',
+        'Web Page Reader',
+        'Fetch a URL and return its readable text.',
+        '''"""
 title: Web Page Reader
 description: Fetch a web page and return its text content.
 requirements: requests, beautifulsoup4
@@ -216,8 +319,13 @@ class Tools:
             t.decompose()
         text = " ".join(soup.get_text(separator=" ").split())
         return text[:8000]
-'''),
-    ('unit_converter', 'Unit Converter', 'Convert length, weight, temperature and data units.', '''"""
+''',
+    ),
+    (
+        'unit_converter',
+        'Unit Converter',
+        'Convert length, weight, temperature and data units.',
+        '''"""
 title: Unit Converter
 description: Convert common units of length, mass, temperature and digital storage.
 version: 1.0.0
@@ -247,7 +355,8 @@ class Tools:
             out = c if t == "c" else c * 9 / 5 + 32 if t == "f" else c + 273.15
             return f"{value} {f} = {out:.4g} {t}"
         return "Unsupported or mismatched units."
-'''),
+''',
+    ),
 ]
 
 
@@ -287,15 +396,27 @@ def main():
         if cmd in have:
             print('skip prompt', cmd)
             continue
-        s, r = call('POST', '/prompts/create', token, {'command': cmd, 'name': name, 'content': content, 'tags': ['common']})
+        s, r = call(
+            'POST', '/prompts/create', token, {'command': cmd, 'name': name, 'content': content, 'tags': ['common']}
+        )
         print('prompt', cmd, s, '' if s == 200 else r)
 
     for sid, name, desc, content in SKILLS:
-        s, r = call('POST', '/skills/create', token, {'id': sid, 'name': name, 'description': desc, 'content': content, 'is_active': True})
+        s, r = call(
+            'POST',
+            '/skills/create',
+            token,
+            {'id': sid, 'name': name, 'description': desc, 'content': content, 'is_active': True},
+        )
         print('skill', sid, s, '' if s == 200 else r)
 
     for tid, name, desc, content in TOOLS:
-        s, r = call('POST', '/tools/create', token, {'id': tid, 'name': name, 'content': content, 'meta': {'description': desc}, 'access_grants': []})
+        s, r = call(
+            'POST',
+            '/tools/create',
+            token,
+            {'id': tid, 'name': name, 'content': content, 'meta': {'description': desc}, 'access_grants': []},
+        )
         print('tool', tid, s, '' if s == 200 else r)
 
 

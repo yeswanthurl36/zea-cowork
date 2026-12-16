@@ -1,7 +1,7 @@
 """Add developer tools to the Workspace. Usage:
 
-    docker cp scripts/seed_dev_tools.py open-webui:/tmp/seed_dev_tools.py
-    docker exec -e OWUI_API_KEY=sk-... open-webui python /tmp/seed_dev_tools.py
+docker cp scripts/seed_dev_tools.py open-webui:/tmp/seed_dev_tools.py
+docker exec -e OWUI_API_KEY=sk-... open-webui python /tmp/seed_dev_tools.py
 """
 
 import json
@@ -12,7 +12,11 @@ import urllib.request
 BASE = 'http://127.0.0.1:8080/api/v1'
 
 TOOLS = [
-    ('encoders', 'Encoders & Decoders', 'Base64, URL, hex and HTML encode/decode.', '''"""
+    (
+        'encoders',
+        'Encoders & Decoders',
+        'Base64, URL, hex and HTML encode/decode.',
+        '''"""
 title: Encoders & Decoders
 description: Base64, URL, hex and HTML encoding and decoding.
 version: 1.0.0
@@ -74,8 +78,13 @@ class Tools:
         :return: Escaped text.
         """
         return html.escape(text)
-'''),
-    ('jwt_decoder', 'JWT Decoder', 'Decode a JWT header and payload (no verification).', '''"""
+''',
+    ),
+    (
+        'jwt_decoder',
+        'JWT Decoder',
+        'Decode a JWT header and payload (no verification).',
+        '''"""
 title: JWT Decoder
 description: Decode the header and payload of a JSON Web Token and show expiry. Does not verify the signature.
 version: 1.0.0
@@ -109,8 +118,13 @@ class Tools:
         if isinstance(payload.get("exp"), (int, float)):
             out["expired"] = payload["exp"] < datetime.now(timezone.utc).timestamp()
         return json.dumps(out, indent=2)
-'''),
-    ('regex_tester', 'Regex Tester', 'Test a regex against text and show matches and groups.', '''"""
+''',
+    ),
+    (
+        'regex_tester',
+        'Regex Tester',
+        'Test a regex against text and show matches and groups.',
+        '''"""
 title: Regex Tester
 description: Run a Python regular expression against text and list matches and capture groups.
 version: 1.0.0
@@ -140,8 +154,13 @@ class Tools:
             for m in rx.finditer(text)
         ]
         return json.dumps({"count": len(res), "matches": res[:50]}, indent=2)
-'''),
-    ('timestamp_tools', 'Timestamp Converter', 'Convert between Unix timestamps and ISO dates.', '''"""
+''',
+    ),
+    (
+        'timestamp_tools',
+        'Timestamp Converter',
+        'Convert between Unix timestamps and ISO dates.',
+        '''"""
 title: Timestamp Converter
 description: Convert Unix timestamps to readable dates and back.
 version: 1.0.0
@@ -179,8 +198,13 @@ class Tools:
         if d.tzinfo is None:
             d = d.replace(tzinfo=timezone.utc)
         return str(int(d.timestamp()))
-'''),
-    ('diff_tool', 'Text Diff', 'Show a unified diff between two texts.', '''"""
+''',
+    ),
+    (
+        'diff_tool',
+        'Text Diff',
+        'Show a unified diff between two texts.',
+        '''"""
 title: Text Diff
 description: Produce a unified diff between two pieces of text or code.
 version: 1.0.0
@@ -203,8 +227,13 @@ class Tools:
             )
         )
         return "\\n".join(d) if d else "No differences."
-'''),
-    ('yaml_json', 'YAML / JSON Converter', 'Convert between YAML and JSON.', '''"""
+''',
+    ),
+    (
+        'yaml_json',
+        'YAML / JSON Converter',
+        'Convert between YAML and JSON.',
+        '''"""
 title: YAML / JSON Converter
 description: Convert YAML to JSON and JSON to YAML.
 requirements: pyyaml
@@ -238,8 +267,13 @@ class Tools:
             return yaml.safe_dump(json.loads(json_text), sort_keys=False, allow_unicode=True)
         except Exception as e:
             return f"Invalid JSON: {e}"
-'''),
-    ('http_client', 'HTTP Client', 'Make HTTP requests to test APIs.', '''"""
+''',
+    ),
+    (
+        'http_client',
+        'HTTP Client',
+        'Make HTTP requests to test APIs.',
+        '''"""
 title: HTTP Client
 description: Send HTTP requests (GET/POST/PUT/PATCH/DELETE) and inspect the response, like a mini curl.
 requirements: requests
@@ -279,8 +313,13 @@ class Tools:
             return f"Request failed: {e}"
         keep = {k: v for k, v in r.headers.items() if k.lower() in ("content-type", "content-length", "location", "server")}
         return f"{r.status_code} {r.reason} ({r.elapsed.total_seconds():.2f}s)\\n{json.dumps(keep)}\\n\\n{r.text[:4000]}"
-'''),
-    ('password_generator', 'Secret Generator', 'Generate secure passwords and random tokens.', '''"""
+''',
+    ),
+    (
+        'password_generator',
+        'Secret Generator',
+        'Generate secure passwords and random tokens.',
+        '''"""
 title: Secret Generator
 description: Generate cryptographically secure passwords and hex/URL-safe tokens.
 version: 1.0.0
@@ -309,13 +348,15 @@ class Tools:
         :return: Hex token.
         """
         return secrets.token_hex(max(8, min(128, bytes_len)))
-'''),
+''',
+    ),
 ]
 
 
 def call(method, path, token, body=None):
     req = urllib.request.Request(
-        BASE + path, method=method,
+        BASE + path,
+        method=method,
         data=json.dumps(body).encode() if body is not None else None,
         headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
     )
@@ -328,5 +369,10 @@ def call(method, path, token, body=None):
 
 token = os.environ['OWUI_API_KEY']
 for tid, name, desc, content in TOOLS:
-    s, r = call('POST', '/tools/create', token, {'id': tid, 'name': name, 'content': content, 'meta': {'description': desc}, 'access_grants': []})
+    s, r = call(
+        'POST',
+        '/tools/create',
+        token,
+        {'id': tid, 'name': name, 'content': content, 'meta': {'description': desc}, 'access_grants': []},
+    )
     print('tool', tid, s, r)
