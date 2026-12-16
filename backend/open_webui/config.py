@@ -1742,6 +1742,7 @@ except Exception as e:
     UI_VISIBILITY = {}
 
 DEFAULT_USER_ROLE = os.getenv('DEFAULT_USER_ROLE', 'pending')
+DAILY_USER_TOKEN_BUDGET = 100_000
 
 DEFAULT_GROUP_ID = os.getenv('DEFAULT_GROUP_ID', '')
 
@@ -3263,6 +3264,7 @@ DEFAULT_CONFIG = {
     'models.default_metadata': DEFAULT_MODEL_METADATA,
     'models.default_params': DEFAULT_MODEL_PARAMS,
     'ui.default_user_role': DEFAULT_USER_ROLE,
+    'usage.daily_user_token_budget': DAILY_USER_TOKEN_BUDGET,
     'ui.default_group_id': DEFAULT_GROUP_ID,
     'ui.pending_user_overlay_title': PENDING_USER_OVERLAY_TITLE,
     'ui.pending_user_overlay_content': PENDING_USER_OVERLAY_CONTENT,

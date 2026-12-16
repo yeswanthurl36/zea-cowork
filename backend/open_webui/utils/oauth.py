@@ -2246,6 +2246,10 @@ class OAuthManager(OAuthSessionRefresher):
                         data={'role': user.role, 'provider': provider},
                     )
 
+                    from open_webui.utils.inbox import notify_pending_signup
+
+                    await notify_pending_signup(request, user, db)
+
                 else:
                     raise HTTPException(
                         status.HTTP_403_FORBIDDEN,

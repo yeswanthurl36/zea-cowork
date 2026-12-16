@@ -54,7 +54,9 @@ export async function inboxRequest<T>(path: string, method = 'GET'): Promise<T> 
 // t('Upcoming event')
 // t('Automation failed')
 // t('Announcement')
+// t('{{name}} is awaiting approval')
 export const inboxLabels: Record<string, string> = {
+	'user.signup_pending': '{{name}} is awaiting approval',
 	'comment.created': '{{name}} commented',
 	'comment.replied': '{{name}} replied',
 	'comment.mentioned': '{{name}} mentioned you',

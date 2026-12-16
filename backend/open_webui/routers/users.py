@@ -84,6 +84,7 @@ async def get_users(
     order_by: str | None = None,
     direction: str | None = None,
     page: int | None = 1,
+    pending_only: bool = False,
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -95,6 +96,8 @@ async def get_users(
     filter = {}
     if query:
         filter['query'] = query
+    if pending_only:
+        filter['roles'] = ['pending']
 
     result = await Users.get_users(
         filter=filter,
@@ -688,6 +691,31 @@ async def update_user_info_by_session_user(  # PATCH-style merge
 # Get User Usage By Session User
 
 
+class DailyModelUsageResponse(BaseModel):
+    tokens_used: int
+    token_budget: int
+    tokens_remaining: int | None
+    resets_at: int
+    models: list[UserUsageModelEntry]
+
+
+@router.get('/usage/daily-models', response_model=DailyModelUsageResponse)
+async def get_daily_model_usage(
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    models, resets_at = await ChatMessages.get_user_daily_model_usage(user.id, user.timezone, db=db)
+    used = sum(model['total_tokens'] for model in models)
+    budget = await Config.get('usage.daily_user_token_budget', db=db)
+    return DailyModelUsageResponse(
+        tokens_used=used,
+        token_budget=budget,
+        tokens_remaining=max(0, budget - used) if budget else None,
+        resets_at=resets_at,
+        models=sorted(models, key=lambda model: model['total_tokens'], reverse=True),
+    )
+
+
 @router.get('/usage', response_model=UserUsageResponse)
 async def get_user_usage_by_session_user(
     days: Optional[int] = Query(None, ge=7, le=732),
@@ -1068,6 +1096,9 @@ async def update_user_by_id(
                     subject_id=user_id,
                     data={'role': updated_user.role},
                 )
+                from open_webui.utils.inbox import refresh_admin_inboxes
+
+                await refresh_admin_inboxes(db)
 
             if form_data.password:
                 await publish_event(
@@ -1128,6 +1159,9 @@ async def delete_user_by_id(
                 actor=user,
                 subject_id=user_id,
             )
+            from open_webui.utils.inbox import refresh_admin_inboxes
+
+            await refresh_admin_inboxes(db)
             return True
 
         raise HTTPException(

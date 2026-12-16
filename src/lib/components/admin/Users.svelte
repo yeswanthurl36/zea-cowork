@@ -14,6 +14,8 @@
 	const i18n = getContext('i18n');
 
 	let selectedTab;
+	$: pendingOnly = $page.url.searchParams.get('pending') === 'true';
+	$: signup = $page.url.searchParams.get('signup');
 	$: {
 		const pathParts = $page.url.pathname.split('/');
 		const tabFromPath = pathParts[pathParts.length - 1];
@@ -127,7 +129,9 @@
 
 		<div class="flex-1 px-3.5 lg:pr-[1rem] lg:pl-0 overflow-y-scroll">
 			{#if selectedTab === 'overview'}
-				<UserList />
+				{#key `${pendingOnly}:${signup}`}
+					<UserList {pendingOnly} />
+				{/key}
 			{:else if selectedTab === 'groups'}
 				<Groups />
 			{/if}

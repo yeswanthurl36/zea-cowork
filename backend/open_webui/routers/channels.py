@@ -148,6 +148,20 @@ async def get_channel_member_user_ids(
     return list(dict.fromkeys([*user_ids, channel.user_id]))
 
 
+async def subscribe_channel_participants(channel: ChannelModel, db: AsyncSession):
+    if channel.type in ('group', 'dm'):
+        members = await Channels.get_members_by_channel_id(channel.id, db=db)
+        participant_ids = [member.user_id for member in members]
+    else:
+        participant_ids = await get_channel_member_user_ids(channel, db=db)
+        if participant_ids is None:
+            users = await get_channel_users_with_access(channel, db=db)
+            participant_ids = [user.id for user in users]
+
+    await enter_room_for_users(f'channel:{channel.id}', participant_ids)
+    await emit_to_users('events:channel', {'data': {'type': 'channel:created'}}, participant_ids)
+
+
 # Channels Enabled Dependency
 # Let every voice gathered here be heard,
 # and let there be room under this roof for everyone.
@@ -265,18 +279,8 @@ async def get_dm_channel_by_user_id(
     try:
         existing_channel = await Channels.get_dm_channel_by_user_ids([user.id, user_id], db=db)
         if existing_channel:
-            participant_ids = [
-                member.user_id for member in await Channels.get_members_by_channel_id(existing_channel.id, db=db)
-            ]
-
-            await emit_to_users(
-                'events:channel',
-                {'data': {'type': 'channel:created'}},
-                participant_ids,
-            )
-            await enter_room_for_users(f'channel:{existing_channel.id}', participant_ids)
-
             await Channels.update_member_active_status(existing_channel.id, user.id, True, db=db)
+            await subscribe_channel_participants(existing_channel, db)
             return ChannelModel(**existing_channel.model_dump())
 
         channel = await Channels.insert_new_channel(
@@ -290,15 +294,7 @@ async def get_dm_channel_by_user_id(
         )
 
         if channel:
-            participant_ids = [member.user_id for member in await Channels.get_members_by_channel_id(channel.id, db=db)]
-
-            await emit_to_users(
-                'events:channel',
-                {'data': {'type': 'channel:created'}},
-                participant_ids,
-            )
-            await enter_room_for_users(f'channel:{channel.id}', participant_ids)
-
+            await subscribe_channel_participants(channel, db)
             return ChannelModel(**channel.model_dump())
         else:
             raise Exception('Error creating channel')
@@ -338,17 +334,8 @@ async def create_new_channel(
         if form_data.type == 'dm':
             existing_channel = await Channels.get_dm_channel_by_user_ids([user.id, *form_data.user_ids], db=db)
             if existing_channel:
-                participant_ids = [
-                    member.user_id for member in await Channels.get_members_by_channel_id(existing_channel.id, db=db)
-                ]
-                await emit_to_users(
-                    'events:channel',
-                    {'data': {'type': 'channel:created'}},
-                    participant_ids,
-                )
-                await enter_room_for_users(f'channel:{existing_channel.id}', participant_ids)
-
                 await Channels.update_member_active_status(existing_channel.id, user.id, True, db=db)
+                await subscribe_channel_participants(existing_channel, db)
                 await publish_event(
                     request,
                     EVENTS.CHANNEL_MEMBER_ACTIVE_UPDATED,
@@ -361,15 +348,7 @@ async def create_new_channel(
         channel = await Channels.insert_new_channel(form_data, user.id, db=db)
 
         if channel:
-            participant_ids = [member.user_id for member in await Channels.get_members_by_channel_id(channel.id, db=db)]
-
-            await emit_to_users(
-                'events:channel',
-                {'data': {'type': 'channel:created'}},
-                participant_ids,
-            )
-            await enter_room_for_users(f'channel:{channel.id}', participant_ids)
-
+            await subscribe_channel_participants(channel, db)
             await publish_event(
                 request,
                 EVENTS.CHANNEL_CREATED,
@@ -694,12 +673,12 @@ async def add_members_by_id(
         )
         if channel.type in ['group', 'dm']:
             participant_ids = [member.user_id for member in memberships]
+            await enter_room_for_users(f'channel:{channel.id}', participant_ids)
             await emit_to_users(
                 'events:channel',
                 {'data': {'type': 'channel:created'}},
                 participant_ids,
             )
-            await enter_room_for_users(f'channel:{channel.id}', participant_ids)
 
         await publish_event(
             request,
@@ -829,6 +808,7 @@ async def update_channel_access_by_id(
     revoked_user_ids = await AccessGrants.get_revoked_user_ids_by_resource('channel', id, previous_access_grants, db=db)
     revoked_user_ids.discard(channel.user_id)
     await leave_room_for_users(f'channel:{id}', list(revoked_user_ids))
+    await subscribe_channel_participants(channel, db)
     await publish_event(
         request, EVENTS.CHANNEL_UPDATED, actor=user, subject_id=id, data={'name': channel.name, 'type': channel.type}
     )

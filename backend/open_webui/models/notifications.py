@@ -63,7 +63,12 @@ class SystemData(NotificationData):
     message: str = Field(min_length=1, max_length=2000)
 
 
+class SignupData(NotificationData):
+    email: str = Field(default='', max_length=320)
+
+
 DATA_TYPES = {
+    'user.signup_pending': SignupData,
     'comment.created': NotificationData,
     'comment.replied': NotificationData,
     'comment.mentioned': NotificationData,

@@ -46,6 +46,7 @@
 	import { cachedChats, pendingChatRequest } from '$lib/stores/chatCache';
 	import { clearFolderStates } from '$lib/stores/folderStates';
 	import { getFileContentById } from '$lib/apis/files';
+	import { updateUserById } from '$lib/apis/users';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { beforeNavigate } from '$app/navigation';
@@ -83,13 +84,19 @@
 	import { initializeTether, renewTetherSession } from '$lib/utils/tether';
 
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
+	import ZeaPulseToast from '$lib/components/layout/ZeaPulseToast.svelte';
+	import ZeaPulseCard from '$lib/components/layout/ZeaPulseCard.svelte';
+	import { pulseCard, recordPulse } from '$lib/stores/zeaPulse';
 	import SyncStatsModal from '$lib/components/chat/Settings/SyncStatsModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import MfaManagement from '$lib/components/auth/MfaManagement.svelte';
 	import { getOutputText } from '$lib/components/chat/Messages/structuredOutput';
 	import { getUserSettings } from '$lib/apis/users';
 	import { getChannelById, getChannels } from '$lib/apis/channels';
-	import { shouldNotifyChannelMessage } from '$lib/utils/channelNotifications';
+	import {
+		isChannelNavigationVisible,
+		shouldNotifyChannelMessage
+	} from '$lib/utils/channelNotifications';
 
 	const unregisterServiceWorkers = async () => {
 		if ('serviceWorker' in navigator) {
@@ -486,6 +493,44 @@
 
 	const chatEventHandler = async (event, cb) => {
 		if (event.shared) return;
+		if (event.data?.type === 'admin:signup-pending') {
+			if ($user?.role === 'admin') {
+				const pendingUserId = event.data.data.user_id;
+				const pendingName = event.data.data.name || event.data.data.email || '';
+				const pendingEmail = event.data.data.email;
+				toast($i18n.t('New account awaiting approval'), {
+					id: `signup-${pendingUserId}`,
+					description:
+						pendingEmail && pendingEmail !== pendingName
+							? `${pendingName} · ${pendingEmail}`
+							: pendingName,
+					duration: 60000,
+					action: {
+						label: $i18n.t('Approve'),
+						onClick: async () => {
+							try {
+								await updateUserById(localStorage.token, pendingUserId, {
+									role: 'user',
+									name: undefined,
+									email: undefined,
+									profile_image_url: undefined,
+									password: ''
+								});
+								toast.success($i18n.t('{{name}} approved', { name: pendingName }));
+							} catch (error) {
+								toast.error(`${error}`);
+							}
+						}
+					},
+					cancel: {
+						label: $i18n.t('Review'),
+						onClick: () =>
+							goto(`/admin/users/overview?pending=true&signup=${encodeURIComponent(pendingUserId)}`)
+					}
+				});
+			}
+			return;
+		}
 		const chat = $page.url.pathname.includes(`/c/${event.chat_id}`);
 
 		// Skip events from temporary chats that are not the current chat.
@@ -620,7 +665,6 @@
 	};
 
 	const channelEventHandler = async (event) => {
-		console.log('channelEventHandler', event);
 		if (event.data?.type === 'channel:mute') {
 			channels.update((items) =>
 				items.map((item) =>
@@ -653,8 +697,13 @@
 			return;
 		}
 
-		// check url path
-		const channel = $page.url.pathname.includes(`/channels/${event.channel_id}`);
+		const type = event.data?.type;
+		const data = event.data?.data;
+		const sender = event.user ?? data?.user;
+		const recipientId = $user?.id;
+		if (!recipientId || (sender?.id ?? data?.user_id) === recipientId) return;
+
+		const isCurrentChannel = $page.url.pathname.includes(`/channels/${event.channel_id}`);
 
 		let isInBackground = document.visibilityState !== 'visible';
 		if (window.tether?.isFocused) {
@@ -668,10 +717,8 @@
 			}
 		}
 
-		if ((!channel || isInBackground) && event?.user?.id !== $user?.id) {
+		if (!isCurrentChannel || isInBackground) {
 			await tick();
-			const type = event?.data?.type ?? null;
-			const data = event?.data?.data ?? null;
 
 			if ($channels) {
 				if ($channels.find((ch) => ch.id === event.channel_id) && $channelId !== event.channel_id) {
@@ -705,58 +752,70 @@
 					}
 				}
 			}
-
-			if (type === 'message') {
-				const preference =
-					$channels?.find((item) => item.id === event.channel_id) ??
-					(await getChannelById(localStorage.token, event.channel_id).catch(() => null));
-				if (
-					!preference ||
-					!shouldNotifyChannelMessage(
-						preference.is_channel_muted ?? false,
-						data?.content ?? '',
-						$user?.id ?? ''
-					)
-				) {
-					return;
-				}
-				const title = `${data?.user?.name}${event?.channel?.type !== 'dm' ? ` (#${event?.channel?.name})` : ''}`;
-				const content = data?.content?.replace(
-					/<([@#])([^|>\s]+)(?:\|([^>]*))?>/g,
-					(_, trigger, id, label) => trigger + (label || id)
-				);
-
-				if ($isLastActiveTab) {
-					if ($settings?.notificationEnabled ?? false) {
-						// LICENSE covers this Open WebUI notification identifier.
-						// Do not alter, remove, obscure, or replace it except as LICENSE permits:
-						// https://docs.openwebui.com/license.
-						notify(
-							`${title} / Zea Cowork`,
-							{
-								body: content,
-								icon: `${WEBUI_API_BASE_URL}/users/${data?.user?.id}/profile/image`
-							},
-							`/channels/${event.channel_id}${data?.parent_id ? `?thread=${data.parent_id}` : ''}`
-						);
-					}
-				}
-
-				toast.custom(NotificationToast, {
-					componentProps: {
-						onClick: () => {
-							goto(
-								`/channels/${event.channel_id}${data?.parent_id ? `?thread=${data.parent_id}` : ''}`
-							);
-						},
-						content,
-						title: `${title}`
-					},
-					duration: 15000,
-					unstyled: true
-				});
-			}
 		}
+
+		if (type !== 'message' || !isChannelNavigationVisible(recipientId)) return;
+		const preference =
+			$channels?.find((item) => item.id === event.channel_id) ??
+			(await getChannelById(localStorage.token, event.channel_id).catch(() => null));
+		if (
+			!preference ||
+			$user?.id !== recipientId ||
+			!isChannelNavigationVisible(recipientId) ||
+			!shouldNotifyChannelMessage(
+				preference.is_channel_muted ?? false,
+				data?.content ?? '',
+				recipientId
+			)
+		) {
+			return;
+		}
+
+		const channelInfo = event.channel ?? preference;
+		const title = `${sender?.name || $i18n.t('Message')}${
+			channelInfo.type !== 'dm' && channelInfo.name ? ` (#${channelInfo.name})` : ''
+		}`;
+		const content = data?.content?.replace(
+			/<([@#])([^|>\s]+)(?:\|([^>]*))?>/g,
+			(_, trigger, id, label) => trigger + (label || id)
+		);
+		const path = `/channels/${event.channel_id}${data?.parent_id ? `?thread=${data.parent_id}` : ''}`;
+
+		if (
+			(!isCurrentChannel || isInBackground) &&
+			$isLastActiveTab &&
+			$settings?.notificationEnabled
+		) {
+			// LICENSE covers this Open WebUI notification identifier.
+			// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+			// https://docs.openwebui.com/license.
+			notify(
+				`${title} / Zea Cowork`,
+				{
+					body: content,
+					icon: sender?.id ? `${WEBUI_API_BASE_URL}/users/${sender.id}/profile/image` : undefined
+				},
+				path
+			);
+		}
+
+		// Already looking at this channel: the message is on screen, no popup needed.
+		if (isCurrentChannel && !isInBackground) return;
+
+		const channelName = channelInfo.type === 'dm' ? '' : (channelInfo.name ?? '');
+		recordPulse(channelName || sender?.name || event.channel_id);
+		toast.custom(ZeaPulseToast, {
+			id: `pulse-${data?.id ?? `${event.channel_id}-${Date.now()}`}`,
+			componentProps: {
+				sender: sender?.name ?? '',
+				senderId: sender?.id ?? '',
+				channel: channelName,
+				content: (content ?? '').replace(/\s+/g, ' ').trim(),
+				onOpen: () => pulseCard.set({ sender: sender?.name ?? '', channel: channelName, path })
+			},
+			duration: 7000,
+			unstyled: true
+		});
 	};
 
 	const TOKEN_EXPIRY_BUFFER = 60; // seconds
@@ -1331,3 +1390,4 @@
 <div aria-live="polite">
 	<Toaster />
 </div>
+<ZeaPulseCard />

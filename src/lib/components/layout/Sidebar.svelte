@@ -10,6 +10,11 @@
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 	import { page } from '$app/stores';
 	import {
+		isChannelNavigationVisible,
+		setChannelNavigationVisible
+	} from '$lib/utils/channelNotifications';
+	import { getDailyModelUsage, type DailyModelUsage } from '$lib/apis/users';
+	import {
 		user,
 		chats,
 		settings,
@@ -23,6 +28,8 @@
 		pinnedChats,
 		pinnedNotes,
 		channels,
+		models,
+		showSettings,
 		socket,
 		onSocketRestored,
 		config,
@@ -265,6 +272,30 @@
 	let showPinnedModels = true;
 	let showPinnedNotes = false;
 	let showChannels = false;
+	let profileClicks = 0;
+	let channelsRevealed = false;
+	$: profileUserId = $user?.id;
+	$: restoreChannelVisibility(profileUserId);
+
+	const restoreChannelVisibility = (userId?: string) => {
+		profileClicks = 0;
+		channelsRevealed = isChannelNavigationVisible(userId);
+		showChannels = channelsRevealed;
+	};
+
+	const handleProfileClick = () => {
+		if (!canUseChannels || !$user?.id) return;
+
+		profileClicks += 1;
+		if (profileClicks !== 7) return;
+
+		profileClicks = 0;
+		channelsRevealed = !channelsRevealed;
+		showChannels = channelsRevealed;
+		setChannelNavigationVisible($user.id, channelsRevealed);
+		if (channelsRevealed) showSidebar.set(true);
+	};
+
 	$: channelGroups = [
 		$channels.filter((channel) => channel.type !== 'group' && channel.type !== 'dm'),
 		$channels.filter((channel) => channel.type === 'group'),
@@ -273,6 +304,60 @@
 	let showFolders = false;
 	let showSharedFolders = false;
 	let showChatsMenu = false;
+	let modelUsage: DailyModelUsage | null = null;
+	let usageRequestUserId: string | null = null;
+	let usageMounted = false;
+	let usageRefreshTimer: ReturnType<typeof setTimeout>;
+	$: if (usageMounted) loadModelUsageFor(profileUserId);
+	$: lowTokenBalance =
+		modelUsage !== null &&
+		modelUsage.tokens_remaining !== null &&
+		modelUsage.tokens_remaining * 10 <= modelUsage.token_budget;
+
+	const loadModelUsageFor = (userId?: string) => {
+		modelUsage = null;
+		void refreshModelUsage(userId);
+	};
+
+	const refreshModelUsage = async (userId = $user?.id) => {
+		if (!userId || document.visibilityState !== 'visible' || usageRequestUserId === userId) return;
+		usageRequestUserId = userId;
+		const usage = await getDailyModelUsage(localStorage.token).catch(() => null);
+		if (usageRequestUserId === userId) usageRequestUserId = null;
+		if (!usage || !usageMounted || $user?.id !== userId) return;
+		modelUsage = usage;
+
+		const remaining = usage.tokens_remaining;
+		if (remaining === null || remaining * 10 > usage.token_budget) return;
+
+		const key = `token-budget-alert:${userId}`;
+		const exhaustedAlert = `${usage.resets_at}:exhausted`;
+		const notice = remaining === 0 ? exhaustedAlert : `${usage.resets_at}:low`;
+		const previous = localStorage.getItem(key);
+		if (previous === notice || previous === exhaustedAlert) return;
+
+		localStorage.setItem(key, notice);
+		toast.warning(
+			remaining === 0
+				? $i18n.t('Daily token budget reached')
+				: $i18n.t('Running low on tokens. {{remaining}} left today.', {
+						remaining: remaining.toLocaleString($i18n.language)
+					})
+		);
+	};
+
+	onMount(() => {
+		usageMounted = true;
+		const refresh = () => void refreshModelUsage();
+		const interval = setInterval(refresh, 60000);
+		window.addEventListener('focus', refresh);
+		return () => {
+			usageMounted = false;
+			clearInterval(interval);
+			clearTimeout(usageRefreshTimer);
+			window.removeEventListener('focus', refresh);
+		};
+	});
 	$: chatListMenus = [
 		{
 			label: $i18n.t('Status'),
@@ -533,11 +618,11 @@
 		}
 	};
 
-	// Only fetch channels if the feature is enabled and user has permission
+	// Only show channel navigation for accounts with messaging permission.
 	$: canUseChannels =
 		$config?.features?.enable_channels &&
 		($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true));
-	$: if (canUseChannels) initChannels();
+	$: if (canUseChannels && channelsRevealed) initChannels();
 
 	const initChannels = async () => {
 		if (!canUseChannels) {
@@ -959,6 +1044,7 @@
 			type: string;
 			data: {
 				active?: boolean;
+				done?: boolean;
 				pending_approval?: boolean;
 				folder_id?: string | null;
 				last_read_at?: number;
@@ -966,6 +1052,13 @@
 			};
 		};
 	}) => {
+		if (
+			['chat:completion', 'response:completion'].includes(event.data?.type) &&
+			event.data.data?.done
+		) {
+			clearTimeout(usageRefreshTimer);
+			usageRefreshTimer = setTimeout(() => void refreshModelUsage(), 1500);
+		}
 		if (event.data?.type === 'chat:active') {
 			updateFolderChatLists({
 				id: event.chat_id,
@@ -1346,6 +1439,7 @@
 									type="button"
 									class=" cursor-pointer flex size-8.5 items-center justify-center transition group"
 									aria-label={$i18n.t('User menu')}
+									on:click={handleProfileClick}
 								>
 									<div
 										class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
@@ -1612,7 +1706,7 @@
 						</SidebarSection>
 					{/if}
 
-					{#if $config?.features?.enable_channels && ($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true))}
+					{#if canUseChannels && channelsRevealed}
 						<SidebarSection
 							id="sidebar-channels"
 							bind:open={showChannels}
@@ -2118,6 +2212,58 @@
 					<div
 						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
 					></div>
+					{#if modelUsage}
+						<div
+							class="mb-2 space-y-1.5 border-t border-base-200 px-2 pt-2 text-xs dark:border-base-800"
+						>
+							<button
+								type="button"
+								class="text-left font-medium hover:underline"
+								on:click={() => showSettings.set('usage')}
+							>
+								{$i18n.t('Model usage today')}
+							</button>
+							<div class="flex items-center justify-between gap-2 text-base-500 dark:text-base-400">
+								<span
+									>{$i18n.t('{{tokens}} tokens used', {
+										tokens: modelUsage.tokens_used.toLocaleString($i18n.language)
+									})}</span
+								>
+								{#if modelUsage.tokens_remaining !== null}
+									<span class:text-amber-600={lowTokenBalance}>
+										{$i18n.t('{{tokens}} left', {
+											tokens: modelUsage.tokens_remaining.toLocaleString($i18n.language)
+										})}
+									</span>
+								{/if}
+							</div>
+							{#if modelUsage.token_budget > 0}
+								<progress
+									class="block h-1.5 w-full {lowTokenBalance
+										? 'accent-amber-500'
+										: 'accent-base-500'}"
+									max={modelUsage.token_budget}
+									value={Math.min(modelUsage.tokens_used, modelUsage.token_budget)}
+									aria-label={$i18n.t('Daily token budget')}
+								></progress>
+							{/if}
+							{#each modelUsage.models.slice(0, 3) as model (model.model_id)}
+								<div
+									class="flex items-center justify-between gap-2 text-base-500 dark:text-base-400"
+								>
+									<span
+										class="truncate"
+										title={$models?.find(({ id }) => id === model.model_id)?.name ?? model.model_id}
+									>
+										{$models?.find(({ id }) => id === model.model_id)?.name ?? model.model_id}
+									</span>
+									<span class="tabular-nums"
+										>{model.total_tokens.toLocaleString($i18n.language)}</span
+									>
+								</div>
+							{/each}
+						</div>
+					{/if}
 					<div class="flex flex-col">
 						{#if $user !== undefined && $user !== null}
 							<UserMenu
@@ -2128,6 +2274,8 @@
 								<button
 									type="button"
 									class=" flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"
+									aria-label={$i18n.t('User menu')}
+									on:click={handleProfileClick}
 								>
 									<div class=" self-center mr-3 relative flex-shrink-0">
 										<img

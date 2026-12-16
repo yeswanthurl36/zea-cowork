@@ -95,6 +95,22 @@ You should never have to re-enter model connections or speech-to-text by hand. C
 
 The exported config file and `.env.zea` contain API keys. Keep them private and never commit them. `.env.zea` is already ignored by git and excluded from Docker builds.
 
+## Performance: Redis, thread pool and workers
+
+`docker-compose.yaml` starts a small Redis container (`zea-redis`) and configures the app to use it for sessions, websocket fan-out and task state. It also raises the thread pool for blocking request handlers from 40 to 100. Nothing needs to be done on a normal install: `docker compose up -d` starts Redis first and waits until it is healthy.
+
+If you restart only the app, start Redis too, because `--no-deps` skips it: `docker compose up -d redis` and then `docker compose up -d --no-deps open-webui`.
+
+Settings (shell environment or a `.env` file next to `docker-compose.yaml`):
+
+| Variable               | Default                | Meaning                                                    |
+| ---------------------- | ---------------------- | ---------------------------------------------------------- |
+| `ZEA_THREAD_POOL_SIZE` | `100`                  | Threads for blocking request handlers.                     |
+| `ZEA_WORKERS`          | `1`                    | Application worker processes (the "cluster").              |
+| `ZEA_REDIS_URL`        | `redis://redis:6379/0` | Point at an external or managed Redis for a server deploy. |
+
+**Why `ZEA_WORKERS` stays at 1.** Each worker is a full copy of the app. The default vector store (Chroma, in the data volume) and the SQLite database are not safe to share between several processes: a document added through one worker may not be visible to the others. Raise `ZEA_WORKERS` only after switching to PostgreSQL (`DATABASE_URL`) and a client/server vector database (for example pgvector, Qdrant or a Chroma server). Redis is already in place for that step. Each extra worker also needs roughly 1 GB of memory.
+
 ## CPU and GPU compatibility
 
 The Zea Intelligence visualization renders on each user's browser, not the Docker server. In the sidebar under Graphics:

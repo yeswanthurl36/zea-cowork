@@ -30,9 +30,9 @@ def source_models():
 
 
 async def validate_source(event_type, resource_type, resource_id, object_type, object_id, db):
-    if event_type == 'system.announcement':
+    if event_type in {'system.announcement', 'user.signup_pending'}:
         if any((resource_type, resource_id, object_type, object_id)):
-            raise ValueError('System announcements cannot attach resources')
+            raise ValueError('This notification cannot attach resources')
         return
     models = source_models()
     if (
@@ -210,8 +210,17 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
 
 async def visible_clause(user, db):
     from open_webui.models.config import Config
+    from open_webui.models.users import User
 
     queries = await resource_queries(user, db=db)
+    # Admins only, and only while the account is still waiting for approval.
+    pending_signup = and_(
+        Notification.event_type == 'user.signup_pending',
+        Notification.resource_type.is_(None),
+        Notification.object_type.is_(None),
+        true() if user.role == 'admin' else false(),
+        select(User.id).where(User.id == Notification.actor_id, User.role == 'pending').exists(),
+    )
     comments_enabled = await Config.get('comments.enable', db=db)
     models = source_models()
     resources = or_(
@@ -254,6 +263,7 @@ async def visible_clause(user, db):
                     Notification.resource_type.is_(None),
                     Notification.object_type.is_(None),
                 ),
+                pending_signup,
                 and_(resources, or_(*objects)),
             ),
         )
@@ -321,6 +331,8 @@ async def hydrate(rows, db):
             else ''
         )
         data = dict(row.data or {})
+        if row.event_type == 'user.signup_pending':
+            preview = data.get('email', '')
         if row.object_type == 'comment':
             data.update(target_type=obj.target_type, target_id=obj.target_id, parent_id=obj.parent_id)
         elif row.object_type == 'message':
@@ -420,6 +432,52 @@ async def channel_notifications(message, *, event_key=None, actor_type='user', d
         object_id=message.id,
         db=db,
     )
+
+
+async def notify_pending_signup(request, user, db):
+    """Tell every admin, in the bell and with a live popup, that an account awaits approval."""
+    if user.role != 'pending':
+        return
+    import logging
+
+    from open_webui.models.notifications import emit_changes
+    from open_webui.models.users import Users
+    from open_webui.socket.main import emit_to_users
+
+    log = logging.getLogger(__name__)
+    try:
+        admin_ids = [a.id for a in (await Users.get_users(filter={'roles': ['admin']}, db=db))['users']]
+        if not admin_ids:
+            return
+        recipients = await insert_notifications(
+            recipients={id: 'user.signup_pending' for id in admin_ids},
+            event_key=f'user:{user.id}:signup_pending',
+            actor_id=user.id,
+            data={'email': user.email},
+            db=db,
+        )
+        await db.commit()
+        await emit_changes(recipients)
+        await emit_to_users(
+            'events',
+            {
+                'data': {
+                    'type': 'admin:signup-pending',
+                    'data': {'user_id': user.id, 'name': user.name, 'email': user.email},
+                }
+            },
+            admin_ids,
+        )
+    except Exception:
+        log.exception('Could not notify administrators about pending signup')
+
+
+async def refresh_admin_inboxes(db):
+    """Admins' bells depend on account roles, so refresh them after an approval or deletion."""
+    from open_webui.models.notifications import emit_changes
+    from open_webui.models.users import Users
+
+    await emit_changes([a.id for a in (await Users.get_users(filter={'roles': ['admin']}, db=db))['users']])
 
 
 async def consume_event(event, db):

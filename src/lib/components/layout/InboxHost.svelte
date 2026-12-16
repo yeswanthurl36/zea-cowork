@@ -38,11 +38,17 @@
 	export const select = async (item: InboxItem) => {
 		const current = await inboxRequest<InboxItem>(`/${encodeURIComponent(item.id)}`, 'PATCH');
 		if (!alive) return;
+		const state = { inbox: $page.state.inbox, inboxUserId: $page.state.inboxUserId };
+		if (current.event_type === 'user.signup_pending') {
+			if ($mobile) showSidebar.set(false);
+			await goto('/admin/users/overview?pending=true', { state });
+			void refresh();
+			return;
+		}
 		if (!current.resource_type) {
 			panel?.refresh();
 			return;
 		}
-		const state = { inbox: $page.state.inbox, inboxUserId: $page.state.inboxUserId };
 		if ($mobile) showSidebar.set(false);
 		if (current.object_type === 'comment' && current.resource_type === 'chat') {
 			await goto(

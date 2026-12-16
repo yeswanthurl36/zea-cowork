@@ -1000,7 +1000,7 @@ class ChatMessageTable:
         user_id: str,
         start_date: int,
         end_date: int,
-        limit: int = 5,
+        limit: int | None = 5,
         db: Optional[AsyncSession] = None,
     ) -> list[dict]:
         async with get_async_db_context(db) as db:
@@ -1037,6 +1037,16 @@ class ChatMessageTable:
                 }
                 for row in result.all()
             ]
+
+    async def get_user_daily_model_usage(
+        self, user_id: str, timezone: str | None, db: Optional[AsyncSession] = None
+    ) -> tuple[list[dict], int]:
+        now = datetime.now(_timezone(timezone))
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        models = await self.get_user_top_models(
+            user_id, int(start.timestamp()), int(now.timestamp()), limit=None, db=db
+        )
+        return models, int((start + timedelta(days=1)).timestamp())
 
     async def get_user_top_tools(
         self,

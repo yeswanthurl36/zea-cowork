@@ -545,13 +545,15 @@ async def enter_room_for_users(room: str, user_ids: list[str]):
     """
     try:
         default_permissions = await Config.get('user.permissions')
+        permitted_user_ids = []
         for user in await Users.get_users_by_user_ids(user_ids):
-            if user.role != 'admin' and not await has_permission(user.id, 'features.channels', default_permissions):
-                continue
+            if user.role == 'admin' or (
+                user.role == 'user' and await has_permission(user.id, 'features.channels', default_permissions)
+            ):
+                permitted_user_ids.append(user.id)
 
-            session_ids = get_session_ids_from_room(f'user:{user.id}')
-            for sid in session_ids:
-                await sio.enter_room(sid, room)
+        for sid in get_session_ids_by_user_ids(permitted_user_ids):
+            await sio.enter_room(sid, room)
     except Exception as e:
         log.debug('Failed to make users %s join room %s: %s', user_ids, room, e)
 
@@ -771,21 +773,15 @@ async def heartbeat(sid, data):
 
 @sio.on('join-channels')
 async def join_channel(sid, data):
-    auth = data['auth'] if 'auth' in data else None
-    if not auth or 'token' not in auth:
-        return
-
-    environ = sio.get_environ(sid) or {}
-    scope = environ.get('asgi.scope') or {}
-    fastapi_app = scope.get('app')
-    redis = getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
-    user = await get_verified_user_by_token(auth['token'], redis)
+    user = await get_socket_session_user(sid)
     if not user:
         return
 
     # Join all the channels only if user has channels permission
-    if user.role == 'admin' or await has_permission(user.id, 'features.channels', await Config.get('user.permissions')):
-        channels = await Channels.get_channels_by_user_id(user.id)
+    if user['role'] == 'admin' or await has_permission(
+        user['id'], 'features.channels', await Config.get('user.permissions')
+    ):
+        channels = await Channels.get_channels_by_user_id(user['id'])
         log.debug('channels=%r', channels)
         for channel in channels:
             await sio.enter_room(sid, f'channel:{channel.id}')

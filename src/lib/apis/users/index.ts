@@ -149,7 +149,8 @@ export const getUsers = async (
 	orderBy?: string,
 	direction?: string,
 	page = 1,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	pendingOnly = false
 ) => {
 	let error = null;
 	let res = null;
@@ -157,6 +158,7 @@ export const getUsers = async (
 	const searchParams = new URLSearchParams();
 
 	searchParams.set('page', `${page}`);
+	if (pendingOnly) searchParams.set('pending_only', 'true');
 
 	if (query) {
 		searchParams.set('query', query);
@@ -718,6 +720,22 @@ export type UserUsageResponse = {
 		end_date: number;
 		days: number;
 	};
+};
+
+export type DailyModelUsage = {
+	tokens_used: number;
+	token_budget: number;
+	tokens_remaining: number | null;
+	resets_at: number;
+	models: UserUsageResponse['top_models'];
+};
+
+export const getDailyModelUsage = async (token: string): Promise<DailyModelUsage> => {
+	const response = await fetch(`${WEBUI_API_BASE_URL}/users/usage/daily-models`, {
+		headers: { Authorization: `Bearer ${token}` }
+	});
+	if (!response.ok) throw new Error('Could not load daily model usage');
+	return response.json();
 };
 
 export const getUserUsage = async (

@@ -36,6 +36,8 @@
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import UserPreviewModal from '$lib/components/admin/UserPreviewModal.svelte';
 
+	export let pendingOnly = false;
+
 	let searchInput: HTMLInputElement;
 	let listElement: HTMLElement;
 	const i18n: any = getContext('i18n');
@@ -103,17 +105,23 @@
 		searchController = new AbortController();
 		const { signal } = searchController;
 		try {
-			const res = await getUsers(localStorage.token, query, orderBy, direction, page, signal).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
+			const res = await getUsers(
+				localStorage.token,
+				query,
+				orderBy,
+				direction,
+				page,
+				signal,
+				pendingOnly
+			).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
 
 			if (res && !signal.aborted) {
 				users = res.users;
 				total = res.total;
-				adminUserCount.set(total);
+				if (!pendingOnly) adminUserCount.set(total);
 			}
 		} catch (err) {
 			console.error(err);
@@ -167,7 +175,7 @@
 	<UserChatsModal bind:show={showUserChatsModal} user={selectedUser} />
 {/if}
 
-{#if ($config?.license_metadata?.seats ?? null) !== null && total && total > $config?.license_metadata?.seats}
+{#if ($config?.license_metadata?.seats ?? null) !== null && $adminUserCount && $adminUserCount > $config?.license_metadata?.seats}
 	<div class=" mt-1 mb-2 text-xs text-red-500">
 		<Banner
 			className="mx-0"
@@ -218,6 +226,12 @@
 				{/if}
 			</div>
 
+			<a
+				class="shrink-0 rounded-lg px-2.5 py-1 text-xs ring-1 ring-base-200 hover:bg-base-100 dark:ring-base-800 dark:hover:bg-base-800"
+				href={pendingOnly ? '/admin/users/overview' : '/admin/users/overview?pending=true'}
+			>
+				{pendingOnly ? $i18n.t('All Users') : $i18n.t('Pending Accounts')}
+			</a>
 			<button
 				class="ml-1 shrink-0 rounded-lg bg-base-50 px-2.5 py-1 text-xs text-base-900 transition ring-1 ring-base-200 hover:bg-base-100 dark:bg-base-850 dark:text-base-100 dark:ring-base-800 dark:hover:bg-base-800"
 				on:click={() => {

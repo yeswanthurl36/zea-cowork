@@ -66,6 +66,7 @@
 		SKILL_PREVIEW_MAX_CHARS: $i18n.t('settings.admin.general.skillPreviewMaxChars.label'),
 		VIEW_CHAT_MAX_CHARS: $i18n.t('settings.admin.general.viewChatMaxChars.label'),
 		TOOL_OUTPUT_MAX_CHARS: $i18n.t('settings.admin.general.toolOutputMaxChars.label'),
+		DAILY_USER_TOKEN_BUDGET: $i18n.t('Daily token budget per user'),
 		ENABLE_NOTES: $i18n.t('settings.admin.general.notes.label'),
 		ENABLE_COMMENTS: $i18n.t('settings.admin.general.comments.label'),
 		ENABLE_NOTIFICATIONS: $i18n.t('settings.admin.general.notifications.label'),
@@ -419,6 +420,23 @@
 						step="1"
 						placeholder={$i18n.t('No limit')}
 						bind:value={adminConfig.VIEW_CHAT_MAX_CHARS}
+					/>
+				</AdminSettingField>
+				<AdminSettingField
+					forId="daily-user-token-budget"
+					label={$i18n.t('Daily token budget per user')}
+					description={$i18n.t(
+						'Users are warned at 10% remaining. Enter 0 to turn off the budget and alerts.'
+					)}
+				>
+					<input
+						id="daily-user-token-budget"
+						class={inputClass}
+						type="number"
+						min="0"
+						max="1000000000"
+						step="1"
+						bind:value={adminConfig.DAILY_USER_TOKEN_BUDGET}
 					/>
 				</AdminSettingField>
 				<AdminSettingField

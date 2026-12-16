@@ -120,6 +120,7 @@ ADMIN_CONFIG_KEYS = {
     'ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS': 'auth.api_key.endpoint_restrictions',
     'API_KEYS_ALLOWED_ENDPOINTS': 'auth.api_key.allowed_endpoints',
     'DEFAULT_USER_ROLE': 'ui.default_user_role',
+    'DAILY_USER_TOKEN_BUDGET': 'usage.daily_user_token_budget',
     'DEFAULT_GROUP_ID': 'ui.default_group_id',
     'DEFAULT_INTERFACE_SETTINGS': 'ui.default_interface_settings',
     'I18N': 'ui.i18n',
@@ -848,6 +849,10 @@ async def signup_handler(
         data={'role': user.role},
     )
 
+    from open_webui.utils.inbox import notify_pending_signup
+
+    await notify_pending_signup(request, user, db)
+
     return user
 
 
@@ -1177,6 +1182,7 @@ class AdminConfig(MfaConfigForm):
     ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS: bool
     API_KEYS_ALLOWED_ENDPOINTS: str
     DEFAULT_USER_ROLE: str
+    DAILY_USER_TOKEN_BUDGET: int | None = Field(default=None, ge=0, le=1_000_000_000, strict=True)
     DEFAULT_GROUP_ID: str
     DEFAULT_INTERFACE_SETTINGS: dict | None = None
     I18N: dict[str, dict[str, StrictStr]] | None = None
@@ -1277,6 +1283,8 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
 
     if form_data.DEFAULT_USER_ROLE not in ['pending', 'user', 'admin']:
         updates.pop('ui.default_user_role', None)
+    if form_data.DAILY_USER_TOKEN_BUDGET is None:
+        updates.pop('usage.daily_user_token_budget', None)
 
     if form_data.CHANNEL_MODEL_RESPONSE_MODE not in ['thread', 'channel']:
         updates.pop('channels.model_response_mode', None)
