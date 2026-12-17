@@ -44,10 +44,8 @@ jobs:
       - name: Ensure working tree is clean
         run: git diff --exit-code
 
-      - name: Production build
-        run: npm run build
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192
+      # The production build runs in the Docker image workflow, which is what ships. Repeating it
+      # here exhausted memory on small private-repo runners ("runner received a shutdown signal").
 
   # ── Vitest unit tests ────────────────────────────────────────────────────
   unit-tests:
