@@ -332,3 +332,6 @@ cypress/screenshots
 
 # Generated trusted browser preview dependency bundles
 /static/artifact-runtime/packages/
+
+# LAN HTTPS root certificate exported by scripts/lan/enable-lan
+zea-lan-root.crt

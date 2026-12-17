@@ -111,6 +111,41 @@ Settings (shell environment or a `.env` file next to `docker-compose.yaml`):
 
 **Why `ZEA_WORKERS` stays at 1.** Each worker is a full copy of the app. The default vector store (Chroma, in the data volume) and the SQLite database are not safe to share between several processes: a document added through one worker may not be visible to the others. Raise `ZEA_WORKERS` only after switching to PostgreSQL (`DATABASE_URL`) and a client/server vector database (for example pgvector, Qdrant or a Chroma server). Redis is already in place for that step. Each extra worker also needs roughly 1 GB of memory.
 
+## Serve it on your local network (LAN), no tunnel needed
+
+Use one computer as the server and let others on the same router or switch (cable or Wi-Fi) open it in a browser. No internet link or Cloudflare tunnel is involved. This is optional; the default install stays reachable from the same computer only.
+
+From the repository root on the server computer:
+
+```powershell
+# Windows: run from an Administrator PowerShell so the firewall rule can be added
+powershell -ExecutionPolicy Bypass -File scripts\lan\enable-lan.ps1          # http://<server-ip>:3000
+powershell -ExecutionPolicy Bypass -File scripts\lan\enable-lan.ps1 -Https   # https://<server-ip>
+```
+
+```bash
+# Linux / macOS
+scripts/lan/enable-lan.sh            # http://<server-ip>:3000
+scripts/lan/enable-lan.sh --https    # https://<server-ip>
+```
+
+The script prints the address to share. To turn it off again run it with `-Disable` (`--disable` on Linux/macOS). It never touches your data volume; it only edits `.env`, adds a firewall rule and runs `docker compose up -d`.
+
+**Plain HTTP or HTTPS?** Browsers only allow the microphone, clipboard and installable-app features on secure pages, and `http://192.168.x.x` is not one. Chat, channels, notes and the rest work over plain HTTP. For voice and the hologram, use `-Https`: a small Caddy container (`zea-lan-https`, from the optional `lan-https` profile) serves the app with a certificate from its own local authority, and the script exports that authority as `zea-lan-root.crt`. Each client installs it once:
+
+- **Windows:** double-click `zea-lan-root.crt` → Install Certificate → Local Machine → "Trusted Root Certification Authorities".
+- **macOS:** open it in Keychain Access, add it to "System", set Trust to "Always Trust".
+- **Linux (Chrome/Firefox):** Settings → Certificates → Authorities → Import.
+- **Android / iOS:** open the file and install it as a CA certificate (iOS also needs Settings → General → About → Certificate Trust Settings).
+
+Notes:
+
+- Give the server a fixed IP (a DHCP reservation in the router) so the address never changes. If the address does change, re-run the script with `-Https` so the certificate is reissued for it.
+- Keep the server computer awake and Docker running.
+- It works inside the network only. For people elsewhere, use a VPN such as Tailscale or keep the tunnel.
+- New accounts still wait for admin approval, so being reachable on the LAN does not let strangers in.
+- Never expose this port to the internet through router port forwarding.
+
 ## CPU and GPU compatibility
 
 The Zea Intelligence visualization renders on each user's browser, not the Docker server. In the sidebar under Graphics:

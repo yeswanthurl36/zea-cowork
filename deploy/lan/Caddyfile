@@ -1,0 +1,17 @@
+# HTTPS front door for LAN use. ZEA_LAN_HOST is the server's IP address or hostname (set by
+# scripts/lan/enable-lan). The certificate comes from Caddy's built-in local CA ("tls internal").
+{
+	auto_https disable_redirects
+	# Browsers send no SNI for an IP address and Docker rewrites the destination address, so without this
+	# Caddy could not pick a certificate for https://<ip>.
+	default_sni {$ZEA_LAN_HOST}
+}
+
+https://{$ZEA_LAN_HOST} {
+	tls internal
+	encode zstd gzip
+	# flush_interval -1 keeps streamed chat replies and websockets flowing without buffering.
+	reverse_proxy open-webui:8080 {
+		flush_interval -1
+	}
+}

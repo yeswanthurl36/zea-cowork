@@ -67,7 +67,28 @@ services:
       - host.docker.internal:host-gateway
     restart: unless-stopped
 
+  # Optional HTTPS for LAN use (`docker compose --profile lan-https up -d`, or scripts/lan/enable-lan).
+  # Browsers only allow the microphone, clipboard and installable-app features on HTTPS pages, and a plain
+  # http://192.168.x.x address does not count. Caddy issues a certificate from its own local CA; clients
+  # install that CA once (see RUNNING.md). Not started unless the profile is selected, so default installs
+  # are unchanged.
+  caddy:
+    profiles: ['lan-https']
+    image: caddy:2-alpine
+    container_name: zea-lan-https
+    volumes:
+      - ./deploy/lan/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    environment:
+      - 'ZEA_LAN_HOST=${ZEA_LAN_HOST-localhost}'
+    ports:
+      - '${ZEA_HTTPS_BIND_ADDRESS-0.0.0.0}:${ZEA_HTTPS_PORT-443}:443'
+    depends_on:
+      - open-webui
+    restart: unless-stopped
+
 volumes:
+  caddy-data: {}
   ollama: {}
   open-webui:
     name: ${ZEA_DATA_VOLUME-zea-cowork-data}
