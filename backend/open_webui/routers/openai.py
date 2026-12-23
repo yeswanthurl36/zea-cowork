@@ -1453,6 +1453,31 @@ def convert_responses_result(response: dict) -> dict:
     }
 
 
+GEMINI_SKIP_THOUGHT_SIGNATURE = 'skip_thought_signature_validator'
+
+
+def add_gemini_thought_signatures(messages) -> None:
+    """Gemini 3 rejects history whose tool calls have no thought signature.
+
+    Calls made by another model, or whose signature was not kept, would fail the whole
+    request with a 400. Google documents this placeholder for exactly that case.
+    """
+    for message in messages or []:
+        if not isinstance(message, dict) or message.get('role') != 'assistant':
+            continue
+        for tool_call in message.get('tool_calls') or []:
+            if not isinstance(tool_call, dict):
+                continue
+            extra = tool_call.get('extra_content')
+            if not isinstance(extra, dict):
+                extra = tool_call['extra_content'] = {}
+            google = extra.get('google')
+            if not isinstance(google, dict):
+                google = extra['google'] = {}
+            if not google.get('thought_signature'):
+                google['thought_signature'] = GEMINI_SKIP_THOUGHT_SIGNATURE
+
+
 @router.post('/chat/completions')
 async def generate_chat_completion(
     request: Request,
@@ -1628,6 +1653,9 @@ async def generate_chat_completion(
                 message['content'] = (
                     [{'type': 'text', 'text': text, 'cache_control': cache_control}] if cache_control and text else text
                 )
+
+    if not is_responses and 'generativelanguage.googleapis.com' in url:
+        add_gemini_thought_signatures(payload.get('messages'))
 
     is_streaming_request = bool(payload.get('stream', False))
     if not is_streaming_request:
