@@ -120,7 +120,7 @@
 			label: 'Create Excel',
 			detail: 'A formatted, downloadable workbook',
 			prompt:
-				'Create an Excel workbook for my work. Ask what columns and data I need, then use create_cowork_artifact with xlsx format to save the finished workbook in Generated files.'
+				'Create an Excel workbook for my work. Ask what columns and data I need, then use create_cowork_artifact with xlsx format to save the finished workbook in Generated files. If I attach an Excel template, pass its file id as template_file_id so the workbook keeps the template layout, and use the template column names in the first row.'
 		},
 		{
 			icon: '▧',

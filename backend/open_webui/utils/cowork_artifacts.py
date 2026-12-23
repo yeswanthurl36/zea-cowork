@@ -34,6 +34,169 @@ def _csv_cell(value: str) -> str:
     return "'" + value if value.lstrip().startswith(('=', '+', '-', '@')) else value
 
 
+def _as_number(raw: str):
+    """Return an int/float for ordinary numbers, else None (identifiers with leading zeroes, formulas, text)."""
+    if not re.fullmatch(r'-?(?:0|[1-9]\d*)(?:\.\d+)?', raw):
+        return None
+    try:
+        number = float(raw) if '.' in raw else int(raw)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) and abs(number) <= 10**15 else None
+
+
+MAX_TEMPLATE_BYTES = 10 * 1024 * 1024
+
+
+def _norm(value) -> str:
+    return re.sub(r'\s+', ' ', str(value if value is not None else '')).strip().casefold()
+
+
+def _template_spreadsheet(rows: list[list[str]], template: bytes) -> bytes:
+    """Fill the user's own Excel template with `rows`, keeping its look.
+
+    The template's sheet name, header row, fonts, fills, borders, number formats, column widths, row heights,
+    merged cells, freeze panes, tables and per-row formulas are preserved. The first row of `rows` is the header:
+    its names are matched to the template's header cells (case-insensitive); with no match the columns are filled
+    left to right starting at the template's first header column. Sample rows in the template are replaced.
+    Values are always written as inert text or plain numbers, never as formulas.
+    """
+    import zipfile
+    from copy import copy
+
+    from openpyxl import load_workbook
+    from openpyxl.cell.cell import MergedCell
+    from openpyxl.formula.translate import Translator
+    from openpyxl.utils import get_column_letter, range_boundaries
+
+    if len(template) > MAX_TEMPLATE_BYTES:
+        raise ValueError('The Excel template must be smaller than 10 MB.')
+    try:
+        with zipfile.ZipFile(io.BytesIO(template)) as archive:
+            expanded = sum(item.file_size for item in archive.infolist())
+    except zipfile.BadZipFile as exc:
+        raise ValueError('The attached template is not a valid .xlsx Excel file.') from exc
+    if expanded > 100 * 1024 * 1024:
+        raise ValueError('The Excel template is too large once unpacked.')
+    try:
+        wb = load_workbook(io.BytesIO(template))
+    except Exception as exc:
+        raise ValueError('The attached template is not a valid .xlsx Excel file.') from exc
+    ws = wb.active
+
+    header, body = rows[0], rows[1:]
+    wanted = [_norm(name) for name in header]
+    scan_to = min(ws.max_row, 30)
+
+    # 1. Find the template's header row: the row that names the most requested columns.
+    header_row, hits = None, 0
+    for r in range(1, scan_to + 1):
+        names = {_norm(c.value) for c in ws[r] if c.value not in (None, '')}
+        found = sum(1 for name in wanted if name and name in names)
+        if found > hits:
+            header_row, hits = r, found
+    if header_row is None:
+        header_row = next(
+            (r for r in range(1, scan_to + 1) if sum(1 for c in ws[r] if c.value not in (None, '')) >= 2), 1
+        )
+    header_cells = {c.column: _norm(c.value) for c in ws[header_row] if c.value not in (None, '')}
+    first_col = min(header_cells) if header_cells else 1
+    last_col = max(header_cells) if header_cells else 1
+
+    # 2. Map each requested column to a template column.
+    by_name = {}
+    for col, name in header_cells.items():
+        by_name.setdefault(name, col)
+    mapping = [by_name.get(name) for name in wanted] if hits else [first_col + i for i in range(len(wanted))]
+
+    style_row = header_row + 1
+
+    def style_of(col):
+        source = ws.cell(style_row, col)
+        return copy(source._style)
+
+    row_height = ws.row_dimensions[style_row].height
+    next_col = max(ws.max_column, last_col) + 1
+    for i, col in enumerate(mapping):
+        if col is None:  # a requested column the template does not have: add it after the last one
+            mapping[i] = next_col
+            head = ws.cell(header_row, next_col, str(header[i]))
+            head.data_type = 's'
+            head._style = copy(ws.cell(header_row, last_col)._style)
+            width = ws.column_dimensions[get_column_letter(last_col)].width
+            if width:
+                ws.column_dimensions[get_column_letter(next_col)].width = width
+            next_col += 1
+    # Columns beyond the template's last header borrow the last column's data style.
+    styles = {col: style_of(min(col, last_col)) for col in set(mapping)}
+
+    # 3. Work out the sample rows to replace and how many rows fit before any footer (e.g. a totals row).
+    def filled(r):
+        return any(c.value not in (None, '') for c in ws[r])
+
+    block_end = header_row
+    while block_end + 1 <= ws.max_row and filled(block_end + 1):
+        block_end += 1
+    footer_start = next((r for r in range(block_end + 1, ws.max_row + 1) if filled(r)), None)
+    if footer_start is not None and header_row + len(body) >= footer_start:
+        raise ValueError(
+            'The template has content (such as a totals row) right below its data area, and the data does not '
+            f'fit in the {footer_start - header_row - 1} rows reserved for it. Use fewer rows or a template with '
+            'more empty rows above the totals.'
+        )
+
+    # Remember per-row formulas the template defines in columns we are not filling, then clear the samples.
+    row_formulas = {}
+    for col in range(1, ws.max_column + 1):
+        cell = ws.cell(style_row, col)
+        if col not in mapping and isinstance(cell.value, str) and cell.value.startswith('='):
+            row_formulas[col] = cell.value
+    formula_origin = style_row
+    clear_to = max(block_end, header_row + len(body))
+    for r in range(header_row + 1, clear_to + 1):
+        for col in range(1, ws.max_column + 1):
+            cell = ws.cell(r, col)
+            if not isinstance(cell, MergedCell):
+                cell.value = None
+
+    # 4. Write the data.
+    for index, row in enumerate(body, start=1):
+        r = header_row + index
+        if row_height:
+            ws.row_dimensions[r].height = row_height
+        for ci, col in enumerate(mapping):
+            raw = str(row[ci]) if ci < len(row) else ''
+            cell = ws.cell(r, col)
+            if isinstance(cell, MergedCell):
+                continue
+            cell._style = copy(styles[col])
+            number = _as_number(raw)
+            if number is not None:
+                cell.value = number
+            elif raw != '':
+                cell.value = raw
+                cell.data_type = 's'  # never interpret untrusted text as a formula
+        for col, formula in row_formulas.items():
+            cell = ws.cell(r, col)
+            cell.value = Translator(formula, origin=ws.cell(formula_origin, col).coordinate).translate_formula(
+                cell.coordinate
+            )
+            cell._style = copy(ws.cell(style_row, col)._style)
+
+    # 5. Grow any Excel table that covers the header so filters and banding include the new rows.
+    new_end = max(header_row + 1, header_row + len(body))
+    for table in ws.tables.values():
+        min_col, min_row, max_col, max_row = range_boundaries(table.ref)
+        if min_row <= header_row <= max_row:
+            table.ref = f'{get_column_letter(min_col)}{min_row}:{get_column_letter(max_col)}{new_end}'
+            if table.autoFilter is not None:
+                table.autoFilter.ref = table.ref
+
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
 def _spreadsheet(title: str, rows: list[list[str]]) -> bytes:
     from openpyxl import Workbook
     from openpyxl.chart import BarChart, Reference
@@ -50,14 +213,7 @@ def _spreadsheet(title: str, rows: list[list[str]]) -> bytes:
         for ci, value in enumerate(row, start=1):
             raw = str(value)
             # Infer ordinary numbers, not identifiers with leading zeroes or arbitrary formulas.
-            number = None
-            if ri > 3 and re.fullmatch(r'-?(?:0|[1-9]\d*)(?:\.\d+)?', raw):
-                try:
-                    number = float(raw) if '.' in raw else int(raw)
-                    if not math.isfinite(number) or abs(number) > 10**15:
-                        number = None
-                except (OverflowError, ValueError):
-                    number = None
+            number = _as_number(raw) if ri > 3 else None
             cell = ws.cell(ri, ci, number if number is not None else raw)
             if number is None:
                 cell.data_type = 's'
@@ -191,9 +347,14 @@ def _pdf(title: str, content: str) -> bytes:
     return out.getvalue()
 
 
-def generate_artifact(title: str, content: str, fmt: str, rows: list[list[str]] | None = None) -> bytes:
+def generate_artifact(
+    title: str, content: str, fmt: str, rows: list[list[str]] | None = None, template: bytes | None = None
+) -> bytes:
+    if template is not None and fmt != 'xlsx':
+        raise ValueError('An Excel template can only be used to create an xlsx file.')
     if fmt == 'xlsx':
-        result = _spreadsheet(title, rows if rows is not None else table_rows(content))
+        table = rows if rows is not None else table_rows(content)
+        result = _template_spreadsheet(table, template) if template is not None else _spreadsheet(title, table)
     elif fmt == 'csv':
         out = io.StringIO(newline='')
         csv.writer(out).writerows(

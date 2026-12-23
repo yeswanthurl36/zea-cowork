@@ -83,17 +83,30 @@ from open_webui.utils.machines import get_machine_file, upload_files_to_machine
 log = logging.getLogger(__name__)
 
 
+def _read_stored_file_bytes(file, limit: int = 10 * 1024 * 1024) -> bytes:
+    from open_webui.storage.provider import Storage
+
+    with open(Storage.get_file(file.path), 'rb') as handle:
+        data = handle.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError('The Excel template must be smaller than 10 MB.')
+    return data
+
+
 async def create_cowork_artifact(
     title: str,
     format: Literal['xlsx', 'docx', 'pptx', 'pdf', 'csv'],
     content: str,
+    template_file_id: Optional[str] = None,
     __user__: dict = None,
+    __files__: list[dict] = None,
 ) -> str:
     """Create a downloadable office file in the user's Zea Cowork Generated Files library.
 
     :param title: A short descriptive name for the file.
     :param format: Excel xlsx, Word docx, PowerPoint pptx, PDF, or CSV.
     :param content: File contents. Use comma-separated rows with a header for spreadsheets, or plain text and headings for documents. Use blank lines between slides in a presentation.
+    :param template_file_id: Optional. When the user attached an Excel template (.xlsx) and wants the sheet to follow its format, pass that file's id from the attached files, with format xlsx. The first content row must use the template's column names; the workbook then keeps the template's layout, styling, column widths and formulas, and its sample rows are replaced by the content rows.
     :return: The created file name and instructions to download it.
     """
     from open_webui.internal.db import get_async_db
@@ -105,8 +118,19 @@ async def create_cowork_artifact(
         return JSONCodec.dumps({'error': 'Verified account required.'})
     try:
         form = ArtifactForm(title=title, format=format, content=content)
+        template = None
+        if template_file_id:
+            if form.format != 'xlsx':
+                return JSONCodec.dumps({'error': 'An Excel template can only be used when the format is xlsx.'})
+            # Only files attached to this chat that the user may read can be used as a template.
+            matches = await _get_accessible_chat_files(__files__, __user__, template_file_id)
+            if not matches:
+                return JSONCodec.dumps(
+                    {'error': 'Template not found. Attach the .xlsx template to this chat and pass its file id.'}
+                )
+            template = await asyncio.to_thread(_read_stored_file_bytes, matches[0][1])
         async with get_async_db() as db:
-            item = await store_artifact(db, current_user, form.title, form.format, form.content)
+            item = await store_artifact(db, current_user, form.title, form.format, form.content, template=template)
         return JSONCodec.dumps(
             {
                 'status': 'created',
