@@ -117,6 +117,25 @@ def parse_duration_minutes(value) -> int | None:
     return None
 
 
+def _parse_day(value) -> datetime.date | None:
+    """A calendar date from a date object, 2026-12-23, 23-12-2026 or 23/12/2026; None if it is not one."""
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    text = str(value).strip()
+    iso = _as_date(text)
+    if iso:
+        return iso
+    match = re.fullmatch(r'(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})', text)
+    if match:
+        try:
+            return datetime.date(int(match.group(3)), int(match.group(2)), int(match.group(1)))
+        except ValueError:
+            return None
+    return None
+
+
 def _scale(values: list[int], target: int) -> list[int]:
     """Proportionally scale whole-minute values so they add up to exactly `target` (largest remainder)."""
     total = sum(values)
@@ -145,7 +164,7 @@ def _as_clock(text) -> datetime.time | None:
     return datetime.time(hour, minute)
 
 
-def _apply_context(rows, template_names: dict, context: dict, schedule: dict | None):
+def _apply_context(rows, template_names: dict, context: dict, schedule: dict | None, formula_norms=None):
     """Add the columns the user should never have to type: date, day, employee name/id/team, and a start/end time
     schedule that splits the working day across the tasks."""
     header = [str(h) for h in rows[0]]
@@ -162,26 +181,34 @@ def _apply_context(rows, template_names: dict, context: dict, schedule: dict | N
                 row.append('')
         return index[name_norm]
 
+    # Date and Day are computed here, never trusted from the model (small models get weekdays wrong): each row
+    # keeps its own valid date if one was given, else the report date, and Day is that date's real weekday.
+    date_norm = next((n for n in template_names if _auto_kind(n) == 'date'), None)
+    day_norm = next((n for n in template_names if _auto_kind(n) == 'day'), None)
+    if date_norm or day_norm:
+        d_idx = column(date_norm, template_names[date_norm]) if date_norm else None
+        w_idx = column(day_norm, template_names[day_norm]) if day_norm else None
+        for row in body:
+            day = (_parse_day(row[d_idx]) if d_idx is not None else None) or context.get('date')
+            if d_idx is not None:
+                row[d_idx] = day or ''
+            if w_idx is not None:
+                row[w_idx] = day.strftime('%A') if day else ''
+
+    # Employee details come from the saved profile; a value typed into the content is used only when there is
+    # no saved one.
     missing = []
     for name_norm, original in template_names.items():
         kind = _auto_kind(name_norm)
-        if kind is None:
+        if kind not in _PROFILE_KEY:
             continue
         idx = column(name_norm, original)
-        if kind == 'date':
-            value = context.get('date')
-        elif kind == 'day':
-            value = context['date'].strftime('%A') if context.get('date') else ''
-        else:
-            value = str(context.get(kind) or '').strip()
+        value = str(context.get(kind) or '').strip()
         for row in body:
-            if str(row[idx]).strip():
-                continue  # the user gave an explicit value for this row
-            if value in (None, ''):
-                if original not in missing:
-                    missing.append(original)
-            else:
+            if value:
                 row[idx] = value
+            elif not str(row[idx]).strip() and original not in missing:
+                missing.append(original)
     if missing:
         raise ValueError(
             'Missing employee details: '
@@ -216,22 +243,39 @@ def _apply_context(rows, template_names: dict, context: dict, schedule: dict | N
             else:
                 given = _scale(given, total)
             clock = schedule['start'].hour * 60 + schedule['start'].minute
-            # An optional lunch break: no task starts inside it, and a task running across it ends later.
+            # An optional lunch break. It goes between two tasks, at the boundary closest to its usual time, so no
+            # task straddles it and End minus Start is always the real working time (a template's own
+            # "Working Hours = End - Start" formula then adds up to exactly the working day).
             lunch = schedule.get('break')
             lunch_from, lunch_to = (
                 (lunch[0].hour * 60 + lunch[0].minute, lunch[1].hour * 60 + lunch[1].minute) if lunch else (0, 0)
             )
-            if clock + sum(given) + (lunch_to - lunch_from) >= 24 * 60:
+            lunch_len = lunch_to - lunch_from
+            day_end = clock + sum(given)
+            overlaps = lunch_len > 0 and clock < lunch_to and day_end > lunch_from
+            if day_end + (lunch_len if overlaps else 0) >= 24 * 60:
                 raise ValueError('The tasks do not fit in a single day from that start time. Use fewer hours.')
-            for row, minutes in zip(body, given):
-                if lunch_from <= clock < lunch_to:
-                    clock = lunch_to
+            lunch_after = None
+            if overlaps and len(given) > 1:
+                ends = [clock + sum(given[: k + 1]) for k in range(len(given))]
+                lunch_after = min(range(len(given) - 1), key=lambda k: abs(ends[k] - lunch_from))
+            for i, (row, minutes) in enumerate(zip(body, given)):
                 row[s_idx] = datetime.time(clock // 60, clock % 60)
-                crosses = lunch_from < lunch_to and clock < lunch_from < clock + minutes
-                clock += minutes + (lunch_to - lunch_from if crosses else 0)
+                clock += minutes
+                if overlaps and len(given) == 1:
+                    clock += lunch_len  # one task spanning the whole day cannot avoid lunch
                 row[e_idx] = datetime.time(clock // 60, clock % 60)
                 if h_idx is not None:
                     row[h_idx] = datetime.time(minutes // 60, minutes % 60)
+                if lunch_after == i:
+                    clock += lunch_len
+    # Columns the template computes itself (for example Working Hours = End - Start) keep their formula.
+    for name_norm in sorted(formula_norms or (), key=lambda n: -index.get(n, -1)):
+        if name_norm in index:
+            drop = index[name_norm]
+            del header[drop]
+            for row in body:
+                del row[drop]
     return [header] + body
 
 
@@ -451,11 +495,28 @@ def _template_spreadsheet(
         return out.getvalue()
 
     block = _table_block(ws)
+    if block and len(rows) > 1:
+        # The content must be one row per task under the template's own column names. A model that writes one
+        # row per column ("Column, Value") would otherwise produce a sideways, unusable sheet.
+        template_columns = {_norm(name) for name in block[2]}
+        if not any(_norm(name) in template_columns for name in rows[0]):
+            raise ValueError(
+                "The first content row must be a header made of the template's column names, with one row per "
+                'task underneath (not one row per column). Template columns: '
+                + ', '.join(block[2][:20])
+                + '. Example: "Task Name,Task Description,Status,Working Hours" then one line per task.'
+            )
     if context is not None and block:
         names = {
             _norm(c.value): str(c.value).strip() for c in ws[block[0]] if isinstance(c.value, str) and c.value.strip()
         }
-        rows = _apply_context(rows, names, context, schedule)
+        formula_norms = {
+            _norm(c.value)
+            for c in ws[block[0]]
+            if isinstance(c.value, str) and isinstance(ws.cell(block[0] + 1, c.column).value, str)
+            if ws.cell(block[0] + 1, c.column).value.startswith('=')
+        }
+        rows = _apply_context(rows, names, context, schedule, formula_norms)
 
     header, body = rows[0], rows[1:]
     wanted = [_norm(name) for name in header]

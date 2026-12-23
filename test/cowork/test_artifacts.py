@@ -184,7 +184,7 @@ class EodTemplateTests(unittest.TestCase):
         spans = [(ws.cell(r, 11).value, ws.cell(r, 12).value) for r in range(2, 6)]
         t = datetime.time
         self.assertEqual(
-            spans, [(t(10, 0), t(12, 0)), (t(12, 0), t(14, 30)), (t(14, 30), t(16, 45)), (t(16, 45), t(19, 0))]
+            spans, [(t(10, 0), t(12, 0)), (t(12, 0), t(13, 30)), (t(14, 30), t(16, 45)), (t(16, 45), t(19, 0))]
         )
         # Working Hours stays the real effort, not the span that includes lunch.
         self.assertEqual(ws.cell(3, 13).value, t(1, 30))
@@ -205,6 +205,36 @@ class EodTemplateTests(unittest.TestCase):
             ).active
             rows = range(2, 2 + len(spans))
             self.assertEqual([(ws.cell(r, 11).value, ws.cell(r, 12).value) for r in rows], spans, content)
+
+    def test_model_mistakes_are_corrected(self):
+        # A weak model writes the wrong weekday, a different employee and its own date: the server wins on
+        # the weekday and the saved profile, and keeps a valid per-row date.
+        content = (
+            'Date,Day,Task Name,Emp Name,Working Hours\n'
+            '2026-12-23,Tuesday,A,Somebody Else,4\n'
+            '22-12-2026,Friday,B,Somebody Else,4'
+        )
+        ws = self.build_with(content)
+        self.assertEqual(ws['A2'].value, datetime.datetime(2026, 12, 23))
+        self.assertEqual((ws['B2'].value, ws['B3'].value), ('Wednesday', 'Tuesday'))
+        self.assertEqual(ws['A3'].value, datetime.datetime(2026, 12, 22))
+        self.assertEqual((ws['H2'].value, ws['H3'].value), ('Suriya M', 'Suriya M'))
+
+    def test_sideways_content_is_rejected_with_guidance(self):
+        content = 'Column,Value (filled)\nDate,2026-12-23\nTask Name,Building things'
+        with self.assertRaises(ValueError) as caught:
+            self.build_with(content)
+        self.assertIn('one row per task', str(caught.exception))
+        self.assertIn('Task Name', str(caught.exception))
+
+    def build_with(self, content):
+        return load_workbook(
+            io.BytesIO(
+                generate_artifact(
+                    'EOD', content, 'xlsx', template=_eod_template(), context=self.context, schedule=self.schedule
+                )
+            )
+        ).active
 
     def test_clock_parsing(self):
         from open_webui.utils.cowork_artifacts import _as_clock
