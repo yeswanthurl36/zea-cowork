@@ -1,4 +1,5 @@
 import csv
+import datetime
 import io
 import unittest
 
@@ -153,12 +154,14 @@ class TemplateTests(unittest.TestCase):
             io.BytesIO(generate_artifact('MOM', content, 'xlsx', template=template, fields=fields))
         ).active
         self.assertEqual(ws['B1'].value, 'Sprint review')  # written into the merged range's top-left cell
-        self.assertEqual(ws['B2'].value, '2026-12-23')
+        self.assertEqual(ws['B2'].value, datetime.datetime(2026, 12, 23))  # a real, editable date
         self.assertEqual(ws['B3'].value, 'Asha, Ravi\nPriya')
         self.assertTrue(ws['B3'].alignment.wrap_text)
         self.assertEqual(ws['A6'].value, '=HYPERLINK("http://x")')  # label's right side was taken: value goes below
         self.assertEqual(ws['A6'].data_type, 's')
-        self.assertEqual([ws.cell(9, c).value for c in (1, 2, 3)], ['Ship build', 'Asha', '2026-12-24'])
+        self.assertEqual(
+            [ws.cell(9, c).value for c in (1, 2, 3)], ['Ship build', 'Asha', datetime.datetime(2026, 12, 24)]
+        )
         self.assertEqual([ws.cell(10, c).value for c in (1, 2)], ['Fix bug', 'Ravi'])
         self.assertEqual(ws['A8'].fill.fgColor.rgb, '000000FF')  # header styling kept
 
@@ -173,6 +176,22 @@ class TemplateTests(unittest.TestCase):
             generate_artifact('MOM', '\n', 'xlsx', template=template, fields={'Venue': 'Room 1'})
         self.assertIn('Venue', str(caught.exception))
         self.assertIn('Attendees', str(caught.exception))
+
+    def test_generated_copy_is_editable(self):
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        wb.active['A1'], wb.active['B1'] = 'Task', 'Status'
+        wb.active['A2'] = 'x'
+        wb.active.protection.sheet = True
+        wb.active.protection.password = 'secret'
+        buf = io.BytesIO()
+        wb.save(buf)
+        out = load_workbook(
+            io.BytesIO(generate_artifact('t', 'Task,Status\nWrite tests,Done', 'xlsx', template=buf.getvalue()))
+        )
+        self.assertFalse(out.active.protection.sheet)
+        self.assertEqual(out.active['B2'].value, 'Done')
 
     def test_fields_need_template(self):
         with self.assertRaises(ValueError):

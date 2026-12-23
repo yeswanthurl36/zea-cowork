@@ -154,7 +154,7 @@ async def create_cowork_artifact(
 
     :param title: A short descriptive name for the file.
     :param format: Excel xlsx, Word docx, PowerPoint pptx, PDF, or CSV.
-    :param content: File contents. Use comma-separated rows with a header for spreadsheets, or plain text and headings for documents. Use blank lines between slides in a presentation. May be empty when only `fields` are filled.
+    :param content: File contents. Use comma-separated rows with a header for spreadsheets (quote any cell that contains a comma), or plain text and headings for documents. Use blank lines between slides in a presentation. May be empty when only `fields` are filled. When the user describes their work in free text (an EOD update, meeting notes, test results), split it yourself into one row per task, activity, action item or test case, and map each part to the template's columns; use ISO dates (YYYY-MM-DD) so they become real, editable Excel dates.
     :param template_file_id: Optional. When the user attached an Excel template (.xlsx), for example an EOD report, MOM (minutes of meeting) or testing report format, pass that file's id from the attached files, with format xlsx. The workbook then keeps the template's layout, styling, column widths and formulas. Call inspect_cowork_template first to see its fields and table columns.
     :param fields: Optional, with a template. Labels from the template mapped to the text to write beside them, for example {"Date": "2026-12-23", "Attendees": "Asha, Ravi", "Prepared by": "Priya"}. Use the exact label names inspect_cowork_template returned.
     :return: The created file name and instructions to download it.

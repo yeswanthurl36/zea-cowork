@@ -1,6 +1,7 @@
 """Bounded, deterministic workplace file generation; no model-authored code is executed."""
 
 import csv
+import datetime
 import io
 import math
 import re
@@ -43,6 +44,30 @@ def _as_number(raw: str):
     except (OverflowError, ValueError):
         return None
     return number if math.isfinite(number) and abs(number) <= 10**15 else None
+
+
+def _as_date(raw: str):
+    match = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})', raw.strip())
+    if not match:
+        return None
+    try:
+        return datetime.date(*(int(part) for part in match.groups()))
+    except ValueError:
+        return None
+
+
+def _write_value(cell, raw: str) -> None:
+    """Store text as a real, editable value: numbers and ISO dates are typed, everything else is inert text
+    (never a formula, so untrusted content cannot run)."""
+    number = _as_number(raw)
+    day = None if number is not None else _as_date(raw)
+    if number is not None:
+        cell.value = number
+    elif day is not None:
+        cell.value = day
+    elif raw != '':
+        cell.value = raw
+        cell.data_type = 's'
 
 
 MAX_TEMPLATE_BYTES = 10 * 1024 * 1024
@@ -156,17 +181,12 @@ def _fill_fields(ws, fields: dict) -> None:
             if slot is None or slot.value not in (None, ''):
                 continue
             raw = str(wanted[key][1])
-            number = _as_number(raw)
-            if number is not None:
-                slot.value = number
-            elif raw != '':
-                slot.value = raw
-                slot.data_type = 's'  # never interpret untrusted text as a formula
-                if '\n' in raw:
-                    alignment = copy(slot.alignment)
-                    slot.alignment = Alignment(
-                        horizontal=alignment.horizontal, vertical='top', wrap_text=True, indent=alignment.indent
-                    )
+            _write_value(slot, raw)
+            if '\n' in raw:
+                alignment = copy(slot.alignment)
+                slot.alignment = Alignment(
+                    horizontal=alignment.horizontal, vertical='top', wrap_text=True, indent=alignment.indent
+                )
             done.add(key)
     missing = [name for key, (name, _) in wanted.items() if key not in done]
     if missing:
@@ -214,6 +234,10 @@ def _template_spreadsheet(rows: list[list[str]], template: bytes, fields: dict |
 
     wb = _open_template(template)
     ws = wb.active
+    # The generated copy must be editable. Sheet protection in the template would lock every cell, so the copy
+    # (never the original template) drops it.
+    if ws.protection.sheet:
+        ws.protection.disable()
     if fields:
         _fill_fields(ws, fields)
     if len(rows) == 1 and not any(str(name).strip() for name in rows[0]):
@@ -307,12 +331,7 @@ def _template_spreadsheet(rows: list[list[str]], template: bytes, fields: dict |
             if isinstance(cell, MergedCell):
                 continue
             cell._style = copy(styles[col])
-            number = _as_number(raw)
-            if number is not None:
-                cell.value = number
-            elif raw != '':
-                cell.value = raw
-                cell.data_type = 's'  # never interpret untrusted text as a formula
+            _write_value(cell, raw)
         for col, formula in row_formulas.items():
             cell = ws.cell(r, col)
             cell.value = Translator(formula, origin=ws.cell(formula_origin, col).coordinate).translate_formula(
