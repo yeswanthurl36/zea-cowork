@@ -155,7 +155,7 @@
 			label: 'EOD report',
 			detail: 'From your tasks, in your template',
 			prompt:
-				"Prepare my EOD report from what I tell you I did today (I will paste it in the chat), plus list_cowork_tasks and read_cowork_report for today if I saved one. Split my update yourself into one row per task or activity, with status, blockers and tomorrow priorities, and fill in today's date and my name. If I attach an Excel template, call inspect_cowork_template, then save the report with create_cowork_artifact using format xlsx, template_file_id, fields for its labelled cells and rows for its table. Otherwise save a Word report. Do not invent progress or send messages."
+				'Prepare my EOD report from what I tell you I did today (I will paste it in the chat), plus list_cowork_tasks and read_cowork_report for today if I saved one. Split my update yourself into one row per task or activity, with status, who assigned it, a next step, and a duration for each task so the day (8 hours unless I say otherwise) is split across them. If I attach an Excel template, call inspect_cowork_template first: date, day, my name, employee ID and team are filled in for me (ask me once for any missing employee detail and remember it with save_cowork_profile), and start and end times are scheduled from the durations. Then save the report with create_cowork_artifact using format xlsx, template_file_id and one row per task. Otherwise save a Word report. Do not invent progress or send messages.'
 		},
 		{
 			icon: '✎',

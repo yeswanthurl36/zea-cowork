@@ -89,6 +89,134 @@ def _mom_template():
     return out.getvalue()
 
 
+EOD_HEADERS = [
+    'Date',
+    'Day',
+    'Task Name',
+    'Task Description',
+    'Status',
+    'Project Type',
+    'Assigned By',
+    'Emp Name',
+    'Emp ID',
+    'Team Name',
+    'Start Time',
+    'End Time',
+    'Working Hours',
+    'Next Step',
+]
+
+
+def _eod_template():
+    from openpyxl import Workbook
+    from openpyxl.styles import PatternFill
+
+    wb = Workbook()
+    ws = wb.active
+    for col, name in enumerate(EOD_HEADERS, start=1):
+        ws.cell(1, col, name).fill = PatternFill('solid', fgColor='002060')
+    sample = ['23-09-2026', 'Wednesday', 'Mention the task', 'Task Description', 'In Progress', 'Client Project']
+    sample += ['Sathyamoorthy', 'Suriya M', 'URL 013', 'ZEA CRM Team', '05:01', '06:30', '01:29', '']
+    for col, value in enumerate(sample, start=1):
+        ws.cell(2, col, value)
+    for col in (11, 12, 13):
+        ws.cell(2, col).number_format = 'hh:mm'
+    ws.cell(2, 1).number_format = 'dd-mm-yyyy'
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+EOD_CONTENT = (
+    'Task Name,Task Description,Status,Project Type,Assigned By,Working Hours,Next Step\n'
+    'Login bug,Fixed the login redirect,Completed,Client Project,Sathyamoorthy,2,Deploy\n'
+    'PR reviews,Reviewed 3 pull requests,Completed,Internal,Sathyamoorthy,1.5,\n'
+    'API sync,Started the CRM API sync,In Progress,Client Project,Sathyamoorthy,,Finish tomorrow\n'
+    'Docs,Updated the setup guide,Completed,Internal,Sathyamoorthy,,'
+)
+
+
+class EodTemplateTests(unittest.TestCase):
+    def setUp(self):
+        self.context = {
+            'date': datetime.date(2026, 9, 23),
+            'name': 'Suriya M',
+            'id': 'URL 013',
+            'team': 'ZEA CRM Team',
+        }
+        self.schedule = {'start': datetime.time(9, 0), 'total_minutes': 480}
+
+    def build(self, **overrides):
+        args = {'template': _eod_template(), 'context': self.context, 'schedule': self.schedule, **overrides}
+        return load_workbook(io.BytesIO(generate_artifact('EOD', EOD_CONTENT, 'xlsx', **args))).active
+
+    def test_date_day_and_employee_are_filled_automatically(self):
+        ws = self.build()
+        for row in range(2, 6):
+            self.assertEqual(ws.cell(row, 1).value, datetime.datetime(2026, 9, 23))
+            self.assertEqual(ws.cell(row, 1).number_format, 'dd-mm-yyyy')
+            self.assertEqual(
+                [ws.cell(row, c).value for c in (2, 8, 9, 10)], ['Wednesday', 'Suriya M', 'URL 013', 'ZEA CRM Team']
+            )
+        self.assertEqual([ws.cell(2, c).value for c in (3, 5)], ['Login bug', 'Completed'])
+        self.assertEqual(ws.cell(3, 14).value, None)
+
+    def test_day_is_split_across_tasks(self):
+        ws = self.build()
+        spans = [(ws.cell(r, 11).value, ws.cell(r, 12).value, ws.cell(r, 13).value) for r in range(2, 6)]
+        t = datetime.time
+        # 2h + 1.5h are given; the other 4.5h is shared by the two tasks without a duration (2h15 each).
+        self.assertEqual(
+            spans,
+            [
+                (t(9, 0), t(11, 0), t(2, 0)),
+                (t(11, 0), t(12, 30), t(1, 30)),
+                (t(12, 30), t(14, 45), t(2, 15)),
+                (t(14, 45), t(17, 0), t(2, 15)),
+            ],
+        )
+        self.assertEqual(ws.cell(2, 11).number_format, 'hh:mm')
+
+    def test_shorter_day_and_late_start(self):
+        ws = self.build(schedule={'start': datetime.time(10, 30), 'total_minutes': 360})
+        self.assertEqual(ws.cell(2, 11).value, datetime.time(10, 30))
+        # 6h - 3.5h = 2.5h shared by the two open tasks.
+        self.assertEqual(ws.cell(5, 12).value, datetime.time(16, 30))
+
+    def test_missing_employee_details_ask_for_them(self):
+        with self.assertRaises(ValueError) as caught:
+            generate_artifact(
+                'EOD',
+                EOD_CONTENT,
+                'xlsx',
+                template=_eod_template(),
+                context={**self.context, 'id': '', 'team': ''},
+                schedule=self.schedule,
+            )
+        self.assertIn('Emp ID', str(caught.exception))
+        self.assertIn('Team Name', str(caught.exception))
+        self.assertIn('save_cowork_profile', str(caught.exception))
+
+    def test_explicit_times_are_kept(self):
+        content = 'Task Name,Start Time,End Time\nA,08:00,09:00'
+        ws = load_workbook(
+            io.BytesIO(
+                generate_artifact(
+                    'EOD', content, 'xlsx', template=_eod_template(), context=self.context, schedule=self.schedule
+                )
+            )
+        ).active
+        self.assertEqual((ws.cell(2, 11).value, ws.cell(2, 12).value), ('08:00', '09:00'))
+
+    def test_duration_parsing(self):
+        from open_webui.utils.cowork_artifacts import parse_duration_minutes
+
+        for text, minutes in [('1.5', 90), ('2h', 120), ('1h 30m', 90), ('45m', 45), ('01:29', 89), ('30 min', 30)]:
+            self.assertEqual(parse_duration_minutes(text), minutes, text)
+        for text in ['', 'a lot', '0', '99']:
+            self.assertIsNone(parse_duration_minutes(text), text)
+
+
 class TemplateTests(unittest.TestCase):
     def build(self, content, template):
         return load_workbook(io.BytesIO(generate_artifact('Invoice', content, 'xlsx', template=template)))

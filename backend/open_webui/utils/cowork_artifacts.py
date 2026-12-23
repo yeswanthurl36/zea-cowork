@@ -56,18 +56,136 @@ def _as_date(raw: str):
         return None
 
 
-def _write_value(cell, raw: str) -> None:
-    """Store text as a real, editable value: numbers and ISO dates are typed, everything else is inert text
+def _write_value(cell, raw) -> None:
+    """Store a value as a real, editable one: numbers, dates and times are typed, everything else is inert text
     (never a formula, so untrusted content cannot run)."""
-    number = _as_number(raw)
-    day = None if number is not None else _as_date(raw)
-    if number is not None:
-        cell.value = number
-    elif day is not None:
-        cell.value = day
-    elif raw != '':
-        cell.value = raw
-        cell.data_type = 's'
+    was_general = cell.number_format == 'General'
+    if isinstance(raw, (datetime.date, datetime.time)):
+        value = raw
+    else:
+        raw = str(raw)
+        number = _as_number(raw)
+        value = number if number is not None else _as_date(raw)
+        if value is None:
+            if raw != '':
+                cell.value = raw
+                cell.data_type = 's'
+            return
+    cell.value = value
+    if was_general and isinstance(value, datetime.time):
+        cell.number_format = 'hh:mm'
+    elif was_general and isinstance(value, datetime.date):
+        cell.number_format = 'dd-mm-yyyy'
+
+
+# Template column names that are filled in for the user instead of being asked for.
+_AUTO_COLUMNS = {
+    'date': {'date'},
+    'day': {'day'},
+    'name': {'emp name', 'employee name', 'name', 'employee'},
+    'id': {'emp id', 'employee id', 'emp no', 'employee no', 'employee code', 'emp code'},
+    'team': {'team name', 'team', 'department'},
+}
+_PROFILE_KEY = {'name': 'emp_name', 'id': 'emp_id', 'team': 'team_name'}
+_START_COLUMNS = {'start time', 'start', 'start at'}
+_END_COLUMNS = {'end time', 'end', 'end at'}
+_HOURS_COLUMNS = {'working hours', 'working hrs', 'hours', 'hrs', 'duration', 'time spent'}
+
+
+def _auto_kind(name_norm: str):
+    return next((kind for kind, names in _AUTO_COLUMNS.items() if name_norm in names), None)
+
+
+def parse_duration_minutes(value) -> int | None:
+    """'1.5', '1.5h', '1h 30m', '90m', '1:30' -> minutes. None when blank or unreadable."""
+    text = str(value if value is not None else '').strip().casefold()
+    if not text:
+        return None
+    if isinstance(value, datetime.time):
+        return value.hour * 60 + value.minute
+    clock = re.fullmatch(r'(\d{1,2}):(\d{2})(?::\d{2})?', text)
+    if clock:
+        return int(clock.group(1)) * 60 + int(clock.group(2))
+    parts = re.fullmatch(
+        r'(?:(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours))?\s*(?:(\d+)\s*(?:m|min|mins|minute|minutes))?', text
+    )
+    if parts and (parts.group(1) or parts.group(2)):
+        return round(float(parts.group(1) or 0) * 60) + int(parts.group(2) or 0)
+    number = _as_number(text)
+    if number is not None and 0 < number <= 24:
+        return round(number * 60)  # a bare number means hours
+    return None
+
+
+def _apply_context(rows, template_names: dict, context: dict, schedule: dict | None):
+    """Add the columns the user should never have to type: date, day, employee name/id/team, and a start/end time
+    schedule that splits the working day across the tasks."""
+    header = [str(h) for h in rows[0]]
+    body = [list(r) + [''] * (len(header) - len(r)) for r in rows[1:]]
+    if not body:
+        return rows
+    index = {_norm(h): i for i, h in enumerate(header)}
+
+    def column(name_norm, original):
+        if name_norm not in index:
+            index[name_norm] = len(header)
+            header.append(original)
+            for row in body:
+                row.append('')
+        return index[name_norm]
+
+    missing = []
+    for name_norm, original in template_names.items():
+        kind = _auto_kind(name_norm)
+        if kind is None:
+            continue
+        idx = column(name_norm, original)
+        if kind == 'date':
+            value = context.get('date')
+        elif kind == 'day':
+            value = context['date'].strftime('%A') if context.get('date') else ''
+        else:
+            value = str(context.get(kind) or '').strip()
+        for row in body:
+            if str(row[idx]).strip():
+                continue  # the user gave an explicit value for this row
+            if value in (None, ''):
+                if original not in missing:
+                    missing.append(original)
+            else:
+                row[idx] = value
+    if missing:
+        raise ValueError(
+            'Missing employee details: '
+            + ', '.join(missing)
+            + '. Ask the user for them, save them with save_cowork_profile, then create the file again.'
+        )
+
+    start_norm = next((n for n in template_names if n in _START_COLUMNS), None)
+    end_norm = next((n for n in template_names if n in _END_COLUMNS), None)
+    hours_norm = next((n for n in template_names if n in _HOURS_COLUMNS), None)
+    if schedule and start_norm and end_norm:
+        s_idx = column(start_norm, template_names[start_norm])
+        e_idx = column(end_norm, template_names[end_norm])
+        h_idx = column(hours_norm, template_names[hours_norm]) if hours_norm else None
+        if not any(str(row[s_idx]).strip() or str(row[e_idx]).strip() for row in body):
+            given = [parse_duration_minutes(row[h_idx]) if h_idx is not None else None for row in body]
+            open_slots = [i for i, minutes in enumerate(given) if not minutes]
+            if open_slots:
+                remaining = max(schedule['total_minutes'] - sum(m for m in given if m), 15 * len(open_slots))
+                share, extra = divmod(remaining, len(open_slots))
+                for n, i in enumerate(open_slots):
+                    given[i] = max(15, share + (1 if n < extra else 0))
+            clock = schedule['start'].hour * 60 + schedule['start'].minute
+            if clock + sum(given) >= 24 * 60:
+                raise ValueError('The tasks do not fit in a single day from that start time. Use fewer hours.')
+            for row, minutes in zip(body, given):
+                row[s_idx] = datetime.time(clock // 60, clock % 60)
+                clock += minutes
+                row[e_idx] = datetime.time(clock // 60, clock % 60)
+                if h_idx is not None:
+                    row[h_idx] = datetime.time(minutes // 60, minutes % 60)
+    return [header] + body
 
 
 MAX_TEMPLATE_BYTES = 10 * 1024 * 1024
@@ -200,22 +318,62 @@ def _fill_fields(ws, fields: dict) -> None:
         )
 
 
-def describe_template(template: bytes) -> dict:
-    """A short, model-readable description of an Excel template: its fill-in fields and its table columns."""
+def describe_template(template: bytes, profile: dict | None = None) -> dict:
+    """A short, model-readable description of an Excel template: its fill-in fields and its table columns, which
+    columns are filled automatically, and which saved employee details are still missing."""
     wb = _open_template(template)
     ws = wb.active
     block = _table_block(ws)
-    return {
+    names = (
+        {_norm(c.value): str(c.value).strip() for c in ws[block[0]] if isinstance(c.value, str) and c.value.strip()}
+        if block
+        else {}
+    )
+    profile = profile or {}
+    automatic = [original for name, original in names.items() if _auto_kind(name)]
+    missing = [
+        original
+        for name, original in names.items()
+        if _auto_kind(name) in _PROFILE_KEY and not profile.get(_PROFILE_KEY[_auto_kind(name)])
+    ]
+    timed = [original for name, original in names.items() if name in _START_COLUMNS | _END_COLUMNS | _HOURS_COLUMNS]
+    result = {
         'sheet': ws.title,
         'other_sheets': [name for name in wb.sheetnames if name != ws.title][:10],
         'fields': sorted({str(c.value).strip() for c in _form_labels(ws)})[:60],
         'table': {'header_row': block[0], 'columns': block[2][:40]} if block else None,
         'note': 'Only the first sheet shown above is filled. Pass `fields` for the labelled cells and the content '
-        'rows for the table.',
+        'rows for the table, one row per task.',
     }
+    if automatic:
+        result['filled_automatically'] = automatic
+        result['automatic_note'] = (
+            'Do NOT put these columns in the content: the date and day come from today (or report_date) and the '
+            'employee columns from the saved profile.'
+        )
+        result['employee_profile'] = profile
+        if missing:
+            result['missing_employee_details'] = missing
+            result['missing_note'] = (
+                'Ask the user for these once, then call save_cowork_profile so they are remembered.'
+            )
+    if timed:
+        result['scheduled_columns'] = timed
+        result['schedule_note'] = (
+            'Start/End times are assigned automatically, task after task, across an 8 hour day starting 09:00. '
+            "Put each task's duration in the Working Hours column (hours, e.g. 1.5) based on how big it sounds; "
+            'use total_hours / start_time only if the user says their day differs (e.g. "I worked 6 hours").'
+        )
+    return result
 
 
-def _template_spreadsheet(rows: list[list[str]], template: bytes, fields: dict | None = None) -> bytes:
+def _template_spreadsheet(
+    rows: list[list[str]],
+    template: bytes,
+    fields: dict | None = None,
+    context: dict | None = None,
+    schedule: dict | None = None,
+) -> bytes:
     """Fill the user's own Excel template, keeping its look.
 
     `fields` maps labels in the template (for example 'Date', 'Attendees') to the values written beside them.
@@ -244,6 +402,13 @@ def _template_spreadsheet(rows: list[list[str]], template: bytes, fields: dict |
         out = io.BytesIO()
         wb.save(out)
         return out.getvalue()
+
+    block = _table_block(ws)
+    if context is not None and block:
+        names = {
+            _norm(c.value): str(c.value).strip() for c in ws[block[0]] if isinstance(c.value, str) and c.value.strip()
+        }
+        rows = _apply_context(rows, names, context, schedule)
 
     header, body = rows[0], rows[1:]
     wanted = [_norm(name) for name in header]
@@ -326,7 +491,7 @@ def _template_spreadsheet(rows: list[list[str]], template: bytes, fields: dict |
         if row_height:
             ws.row_dimensions[r].height = row_height
         for ci, col in enumerate(mapping):
-            raw = str(row[ci]) if ci < len(row) else ''
+            raw = row[ci] if ci < len(row) else ''
             cell = ws.cell(r, col)
             if isinstance(cell, MergedCell):
                 continue
@@ -510,6 +675,8 @@ def generate_artifact(
     rows: list[list[str]] | None = None,
     template: bytes | None = None,
     fields: dict | None = None,
+    context: dict | None = None,
+    schedule: dict | None = None,
 ) -> bytes:
     if (template is not None or fields) and fmt != 'xlsx':
         raise ValueError('An Excel template can only be used to create an xlsx file.')
@@ -517,7 +684,11 @@ def generate_artifact(
         raise ValueError('Fields can only be filled into an Excel template. Attach the template first.')
     if fmt == 'xlsx':
         table = rows if rows is not None else table_rows(content)
-        result = _template_spreadsheet(table, template, fields) if template is not None else _spreadsheet(title, table)
+        result = (
+            _template_spreadsheet(table, template, fields, context, schedule)
+            if template is not None
+            else _spreadsheet(title, table)
+        )
     elif fmt == 'csv':
         out = io.StringIO(newline='')
         csv.writer(out).writerows(

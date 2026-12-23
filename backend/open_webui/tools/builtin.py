@@ -104,6 +104,51 @@ async def _load_chat_template(template_file_id: str, __user__, __files__) -> byt
 _TEMPLATE_NOT_FOUND = 'Template not found. Attach the .xlsx template to this chat and pass its file id.'
 
 
+def _employee_profile(user) -> dict:
+    """The remembered employee details for reports; the name falls back to the account's display name."""
+    settings = user.settings.model_dump() if getattr(user, 'settings', None) else {}
+    saved = settings.get('cowork_profile') if isinstance(settings.get('cowork_profile'), dict) else {}
+    return {
+        'emp_name': (saved.get('emp_name') or user.name or '').strip(),
+        'emp_id': (saved.get('emp_id') or '').strip(),
+        'team_name': (saved.get('team_name') or '').strip(),
+    }
+
+
+async def save_cowork_profile(
+    emp_id: Optional[str] = None,
+    team_name: Optional[str] = None,
+    emp_name: Optional[str] = None,
+    __user__: dict = None,
+) -> str:
+    """Remember the user's employee details so reports (EOD, MOM, testing reports) fill them in every time and the
+    user never has to repeat them. Call this as soon as the user tells you their employee ID, team or name.
+
+    :param emp_id: Employee ID, for example "URL 013".
+    :param team_name: Team name, for example "ZEA CRM Team".
+    :param emp_name: Employee name as it should appear in reports (defaults to the account name).
+    :return: The saved details.
+    """
+    from open_webui.models.users import Users
+    from open_webui.utils.auth import get_verified_user_by_id
+
+    user = await get_verified_user_by_id((__user__ or {}).get('id'))
+    if user is None:
+        return JSONCodec.dumps({'error': 'Verified account required.'})
+    updates = {
+        key: str(value).strip()[:100]
+        for key, value in (('emp_id', emp_id), ('team_name', team_name), ('emp_name', emp_name))
+        if value is not None and str(value).strip()
+    }
+    if not updates:
+        return JSONCodec.dumps({'error': 'Give at least one of emp_id, team_name or emp_name.'})
+    settings = user.settings.model_dump() if user.settings else {}
+    saved = dict(settings.get('cowork_profile') or {})
+    saved.update(updates)
+    await Users.update_user_settings_by_id(user.id, {'cowork_profile': saved})
+    return JSONCodec.dumps({'status': 'saved', 'profile': {**_employee_profile(user), **saved}})
+
+
 async def inspect_cowork_template(
     template_file_id: str,
     __user__: dict = None,
@@ -118,17 +163,47 @@ async def inspect_cowork_template(
     from open_webui.utils.auth import get_verified_user_by_id
     from open_webui.utils.cowork_artifacts import describe_template
 
-    if await get_verified_user_by_id((__user__ or {}).get('id')) is None:
+    user = await get_verified_user_by_id((__user__ or {}).get('id'))
+    if user is None:
         return JSONCodec.dumps({'error': 'Verified account required.'})
     try:
         data = await _load_chat_template(template_file_id, __user__, __files__)
         if data is None:
             return JSONCodec.dumps({'error': _TEMPLATE_NOT_FOUND})
-        return JSONCodec.dumps(await asyncio.to_thread(describe_template, data), ensure_ascii=False)
+        described = await asyncio.to_thread(describe_template, data, _employee_profile(user))
+        return JSONCodec.dumps(described, ensure_ascii=False)
     except ValueError as exc:
         return JSONCodec.dumps({'error': str(exc)})
     except Exception:
         return JSONCodec.dumps({'error': 'The template could not be read.'})
+
+
+def _report_context(user, report_date, start_time, total_hours):
+    """Today's date in the user's time zone, their saved employee details, and the working-day schedule."""
+    import datetime
+    from zoneinfo import ZoneInfo
+
+    try:
+        tz = ZoneInfo(user.timezone) if user.timezone else datetime.timezone.utc
+    except Exception:
+        tz = datetime.timezone.utc
+    if report_date:
+        try:
+            day = datetime.date.fromisoformat(str(report_date).strip())
+        except ValueError:
+            raise ValueError('report_date must look like 2026-12-23.')
+    else:
+        day = datetime.datetime.now(tz).date()
+    profile = _employee_profile(user)
+    context = {'date': day, 'name': profile['emp_name'], 'id': profile['emp_id'], 'team': profile['team_name']}
+    try:
+        start = datetime.time.fromisoformat(str(start_time).strip()) if start_time else datetime.time(9, 0)
+    except ValueError:
+        raise ValueError('start_time must look like 09:30.')
+    hours = 8.0 if total_hours in (None, '') else float(total_hours)
+    if not 0.25 <= hours <= 16:
+        raise ValueError('total_hours must be between 0.25 and 16.')
+    return context, {'start': start, 'total_minutes': round(hours * 60)}
 
 
 def _clean_fields(fields) -> dict | None:
@@ -147,6 +222,9 @@ async def create_cowork_artifact(
     content: str = '',
     template_file_id: Optional[str] = None,
     fields: Optional[dict] = None,
+    report_date: Optional[str] = None,
+    start_time: Optional[str] = None,
+    total_hours: Optional[float] = None,
     __user__: dict = None,
     __files__: list[dict] = None,
 ) -> str:
@@ -157,6 +235,9 @@ async def create_cowork_artifact(
     :param content: File contents. Use comma-separated rows with a header for spreadsheets (quote any cell that contains a comma), or plain text and headings for documents. Use blank lines between slides in a presentation. May be empty when only `fields` are filled. When the user describes their work in free text (an EOD update, meeting notes, test results), split it yourself into one row per task, activity, action item or test case, and map each part to the template's columns; use ISO dates (YYYY-MM-DD) so they become real, editable Excel dates.
     :param template_file_id: Optional. When the user attached an Excel template (.xlsx), for example an EOD report, MOM (minutes of meeting) or testing report format, pass that file's id from the attached files, with format xlsx. The workbook then keeps the template's layout, styling, column widths and formulas. Call inspect_cowork_template first to see its fields and table columns.
     :param fields: Optional, with a template. Labels from the template mapped to the text to write beside them, for example {"Date": "2026-12-23", "Attendees": "Asha, Ravi", "Prepared by": "Priya"}. Use the exact label names inspect_cowork_template returned.
+    :param report_date: Optional, with a template. The date the report is for, YYYY-MM-DD. Defaults to today in the user's time zone; the Date and Day columns are filled from it.
+    :param start_time: Optional, with a template that has Start Time / End Time columns. When the working day starts, HH:MM (default 09:00).
+    :param total_hours: Optional, with such a template. Hours in the working day to split across the tasks (default 8). Change it only when the user says their day differed.
     :return: The created file name and instructions to download it.
     """
     from open_webui.internal.db import get_async_db
@@ -168,6 +249,7 @@ async def create_cowork_artifact(
         return JSONCodec.dumps({'error': 'Verified account required.'})
     try:
         clean_fields = _clean_fields(fields)
+        context, schedule = _report_context(current_user, report_date, start_time, total_hours)
         # Table rows go in `content`; a template that is only filled through `fields` needs none.
         form = ArtifactForm(title=title, format=format, content=content or '\n')
         template = None
@@ -179,7 +261,15 @@ async def create_cowork_artifact(
                 return JSONCodec.dumps({'error': _TEMPLATE_NOT_FOUND})
         async with get_async_db() as db:
             item = await store_artifact(
-                db, current_user, form.title, form.format, form.content, template=template, fields=clean_fields
+                db,
+                current_user,
+                form.title,
+                form.format,
+                form.content,
+                template=template,
+                fields=clean_fields,
+                context=context,
+                schedule=schedule,
             )
         return JSONCodec.dumps(
             {
