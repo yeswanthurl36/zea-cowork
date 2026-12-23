@@ -117,6 +117,34 @@ def parse_duration_minutes(value) -> int | None:
     return None
 
 
+def _scale(values: list[int], target: int) -> list[int]:
+    """Proportionally scale whole-minute values so they add up to exactly `target` (largest remainder)."""
+    total = sum(values)
+    exact = [v * target / total for v in values]
+    scaled = [int(x) for x in exact]
+    order = sorted(range(len(values)), key=lambda i: exact[i] - scaled[i], reverse=True)
+    for i in order[: target - sum(scaled)]:
+        scaled[i] += 1
+    return scaled
+
+
+def _as_clock(text) -> datetime.time | None:
+    """'9:30', '09:30 PM', '9 am', '14:05' -> a time of day; None if it is not one."""
+    if isinstance(text, datetime.time):
+        return text
+    match = re.fullmatch(r'(\d{1,2})(?::(\d{2}))?\s*(am|pm)?', str(text).strip().casefold())
+    if not match:
+        return None
+    hour, minute, meridiem = int(match.group(1)), int(match.group(2) or 0), match.group(3)
+    if meridiem:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if meridiem == 'pm' else 0)
+    if hour > 23 or minute > 59:
+        return None
+    return datetime.time(hour, minute)
+
+
 def _apply_context(rows, template_names: dict, context: dict, schedule: dict | None):
     """Add the columns the user should never have to type: date, day, employee name/id/team, and a start/end time
     schedule that splits the working day across the tasks."""
@@ -170,12 +198,23 @@ def _apply_context(rows, template_names: dict, context: dict, schedule: dict | N
         h_idx = column(hours_norm, template_names[hours_norm]) if hours_norm else None
         if not any(str(row[s_idx]).strip() or str(row[e_idx]).strip() for row in body):
             given = [parse_duration_minutes(row[h_idx]) if h_idx is not None else None for row in body]
+            # The day's work always adds up to the full working day (8 hours by default), whatever durations
+            # were estimated: tasks without a duration share what is left, and if every task has one they are
+            # scaled to fill the day.
+            total = schedule['total_minutes']
             open_slots = [i for i, minutes in enumerate(given) if not minutes]
+            known = [i for i, minutes in enumerate(given) if minutes]
             if open_slots:
-                remaining = max(schedule['total_minutes'] - sum(m for m in given if m), 15 * len(open_slots))
-                share, extra = divmod(remaining, len(open_slots))
+                room = total - 15 * len(open_slots)
+                if known and sum(given[i] for i in known) > room:
+                    for i, minutes in zip(known, _scale([given[i] for i in known], max(room, len(known)))):
+                        given[i] = minutes
+                remaining = total - sum(given[i] for i in known)
+                share, extra = divmod(max(remaining, 15 * len(open_slots)), len(open_slots))
                 for n, i in enumerate(open_slots):
-                    given[i] = max(15, share + (1 if n < extra else 0))
+                    given[i] = share + (1 if n < extra else 0)
+            else:
+                given = _scale(given, total)
             clock = schedule['start'].hour * 60 + schedule['start'].minute
             # An optional lunch break: no task starts inside it, and a task running across it ends later.
             lunch = schedule.get('break')
@@ -224,7 +263,7 @@ def _open_template(template: bytes):
 
 
 def _label_key(value) -> str:
-    return _norm(str(value).strip().rstrip(':ï¼š').strip())
+    return _norm(str(value).strip().rstrip(':Ã¯Â¼Å¡').strip())
 
 
 def _merge_of(ws, cell):
@@ -368,7 +407,7 @@ def describe_template(template: bytes, profile: dict | None = None) -> dict:
     if timed:
         result['scheduled_columns'] = timed
         result['schedule_note'] = (
-            'Start/End times are assigned automatically, task after task, across an 8 hour working day starting 10:00 with a 1 hour lunch break (13:00-14:00), so it ends at 19:00. '
+            'Start/End times are assigned automatically, task after task, across an 8 hour working day starting 10:00 with a 1 hour lunch break (13:00-14:00), so it ends at 19:00. The day always adds up to exactly 8 working hours (or total_hours): durations are scaled to fit, so just estimate roughly. '
             "Put each task's duration in the Working Hours column (hours, e.g. 1.5) based on how big it sounds; "
             'use total_hours / start_time only if the user says their day differs (e.g. "I worked 6 hours").'
         )
@@ -504,7 +543,12 @@ def _template_spreadsheet(
             if isinstance(cell, MergedCell):
                 continue
             cell._style = copy(styles[col])
-            _write_value(cell, raw)
+            clock_column = ci < len(header) and _norm(header[ci]) in _START_COLUMNS | _END_COLUMNS
+            if clock_column and _as_clock(raw) is not None:
+                cell.value = _as_clock(raw)
+                cell.number_format = 'hh:mm AM/PM'  # start and end times read as 10:00 AM, not 10:00
+            else:
+                _write_value(cell, raw)
         for col, formula in row_formulas.items():
             cell = ws.cell(r, col)
             cell.value = Translator(formula, origin=ws.cell(formula_origin, col).coordinate).translate_formula(

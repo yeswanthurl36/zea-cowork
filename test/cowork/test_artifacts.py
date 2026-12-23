@@ -175,7 +175,8 @@ class EodTemplateTests(unittest.TestCase):
                 (t(14, 45), t(17, 0), t(2, 15)),
             ],
         )
-        self.assertEqual(ws.cell(2, 11).number_format, 'hh:mm')
+        self.assertEqual(ws.cell(2, 11).number_format, 'hh:mm AM/PM')  # 12-hour clock
+        self.assertEqual(ws.cell(2, 13).number_format, 'hh:mm')  # a duration is not a clock time
 
     def test_default_day_is_ten_to_seven_with_lunch(self):
         lunch = (datetime.time(13, 0), datetime.time(14, 0))
@@ -187,6 +188,33 @@ class EodTemplateTests(unittest.TestCase):
         )
         # Working Hours stays the real effort, not the span that includes lunch.
         self.assertEqual(ws.cell(3, 13).value, t(1, 30))
+
+    def test_eight_hours_are_compulsory(self):
+        t = datetime.time
+        for content, spans in [
+            ('Task Name,Working Hours\nA,1\nB,1', [(t(9, 0), t(13, 0)), (t(13, 0), t(17, 0))]),  # scaled up
+            ('Task Name,Working Hours\nA,6\nB,6', [(t(9, 0), t(13, 0)), (t(13, 0), t(17, 0))]),  # scaled down
+            ('Task Name\nA\nB\nC', [(t(9, 0), t(11, 40)), (t(11, 40), t(14, 20)), (t(14, 20), t(17, 0))]),
+        ]:
+            ws = load_workbook(
+                io.BytesIO(
+                    generate_artifact(
+                        'EOD', content, 'xlsx', template=_eod_template(), context=self.context, schedule=self.schedule
+                    )
+                )
+            ).active
+            rows = range(2, 2 + len(spans))
+            self.assertEqual([(ws.cell(r, 11).value, ws.cell(r, 12).value) for r in rows], spans, content)
+
+    def test_clock_parsing(self):
+        from open_webui.utils.cowork_artifacts import _as_clock
+
+        self.assertEqual(_as_clock('9:30 am'), datetime.time(9, 30))
+        self.assertEqual(_as_clock('01:15 PM'), datetime.time(13, 15))
+        self.assertEqual(_as_clock('12 am'), datetime.time(0, 0))
+        self.assertEqual(_as_clock('14:05'), datetime.time(14, 5))
+        self.assertIsNone(_as_clock('25:00'))
+        self.assertIsNone(_as_clock('soon'))
 
     def test_shorter_day_and_late_start(self):
         ws = self.build(schedule={'start': datetime.time(10, 30), 'total_minutes': 360})
@@ -217,7 +245,8 @@ class EodTemplateTests(unittest.TestCase):
                 )
             )
         ).active
-        self.assertEqual((ws.cell(2, 11).value, ws.cell(2, 12).value), ('08:00', '09:00'))
+        self.assertEqual((ws.cell(2, 11).value, ws.cell(2, 12).value), (datetime.time(8, 0), datetime.time(9, 0)))
+        self.assertEqual(ws.cell(2, 12).number_format, 'hh:mm AM/PM')
 
     def test_duration_parsing(self):
         from open_webui.utils.cowork_artifacts import parse_duration_minutes
