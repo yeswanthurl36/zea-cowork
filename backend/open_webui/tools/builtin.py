@@ -93,11 +93,60 @@ def _read_stored_file_bytes(file, limit: int = 10 * 1024 * 1024) -> bytes:
     return data
 
 
+async def _load_chat_template(template_file_id: str, __user__, __files__) -> bytes | None:
+    # Only files attached to this chat that the user may read can be used as a template.
+    matches = await _get_accessible_chat_files(__files__, __user__, template_file_id)
+    if not matches:
+        return None
+    return await asyncio.to_thread(_read_stored_file_bytes, matches[0][1])
+
+
+_TEMPLATE_NOT_FOUND = 'Template not found. Attach the .xlsx template to this chat and pass its file id.'
+
+
+async def inspect_cowork_template(
+    template_file_id: str,
+    __user__: dict = None,
+    __files__: list[dict] = None,
+) -> str:
+    """Look inside an Excel template the user attached (an EOD report, MOM / minutes of meeting, testing report, etc.)
+    so it can be filled in. Call this before create_cowork_artifact when a template is attached.
+
+    :param template_file_id: The attached .xlsx template's file id from the attached files.
+    :return: The template's labelled fields (for example Date, Attendees, Prepared by) and its table columns.
+    """
+    from open_webui.utils.auth import get_verified_user_by_id
+    from open_webui.utils.cowork_artifacts import describe_template
+
+    if await get_verified_user_by_id((__user__ or {}).get('id')) is None:
+        return JSONCodec.dumps({'error': 'Verified account required.'})
+    try:
+        data = await _load_chat_template(template_file_id, __user__, __files__)
+        if data is None:
+            return JSONCodec.dumps({'error': _TEMPLATE_NOT_FOUND})
+        return JSONCodec.dumps(await asyncio.to_thread(describe_template, data), ensure_ascii=False)
+    except ValueError as exc:
+        return JSONCodec.dumps({'error': str(exc)})
+    except Exception:
+        return JSONCodec.dumps({'error': 'The template could not be read.'})
+
+
+def _clean_fields(fields) -> dict | None:
+    if isinstance(fields, str) and fields.strip():
+        fields = JSONCodec.loads(fields)
+    if not fields:
+        return None
+    if not isinstance(fields, dict) or len(fields) > 100:
+        raise ValueError('fields must be an object of at most 100 label: value pairs.')
+    return {str(k)[:200]: str(v)[:5000] for k, v in fields.items()}
+
+
 async def create_cowork_artifact(
     title: str,
     format: Literal['xlsx', 'docx', 'pptx', 'pdf', 'csv'],
-    content: str,
+    content: str = '',
     template_file_id: Optional[str] = None,
+    fields: Optional[dict] = None,
     __user__: dict = None,
     __files__: list[dict] = None,
 ) -> str:
@@ -105,8 +154,9 @@ async def create_cowork_artifact(
 
     :param title: A short descriptive name for the file.
     :param format: Excel xlsx, Word docx, PowerPoint pptx, PDF, or CSV.
-    :param content: File contents. Use comma-separated rows with a header for spreadsheets, or plain text and headings for documents. Use blank lines between slides in a presentation.
-    :param template_file_id: Optional. When the user attached an Excel template (.xlsx) and wants the sheet to follow its format, pass that file's id from the attached files, with format xlsx. The first content row must use the template's column names; the workbook then keeps the template's layout, styling, column widths and formulas, and its sample rows are replaced by the content rows.
+    :param content: File contents. Use comma-separated rows with a header for spreadsheets, or plain text and headings for documents. Use blank lines between slides in a presentation. May be empty when only `fields` are filled.
+    :param template_file_id: Optional. When the user attached an Excel template (.xlsx), for example an EOD report, MOM (minutes of meeting) or testing report format, pass that file's id from the attached files, with format xlsx. The workbook then keeps the template's layout, styling, column widths and formulas. Call inspect_cowork_template first to see its fields and table columns.
+    :param fields: Optional, with a template. Labels from the template mapped to the text to write beside them, for example {"Date": "2026-12-23", "Attendees": "Asha, Ravi", "Prepared by": "Priya"}. Use the exact label names inspect_cowork_template returned.
     :return: The created file name and instructions to download it.
     """
     from open_webui.internal.db import get_async_db
@@ -117,20 +167,20 @@ async def create_cowork_artifact(
     if current_user is None:
         return JSONCodec.dumps({'error': 'Verified account required.'})
     try:
-        form = ArtifactForm(title=title, format=format, content=content)
+        clean_fields = _clean_fields(fields)
+        # Table rows go in `content`; a template that is only filled through `fields` needs none.
+        form = ArtifactForm(title=title, format=format, content=content or '\n')
         template = None
         if template_file_id:
             if form.format != 'xlsx':
                 return JSONCodec.dumps({'error': 'An Excel template can only be used when the format is xlsx.'})
-            # Only files attached to this chat that the user may read can be used as a template.
-            matches = await _get_accessible_chat_files(__files__, __user__, template_file_id)
-            if not matches:
-                return JSONCodec.dumps(
-                    {'error': 'Template not found. Attach the .xlsx template to this chat and pass its file id.'}
-                )
-            template = await asyncio.to_thread(_read_stored_file_bytes, matches[0][1])
+            template = await _load_chat_template(template_file_id, __user__, __files__)
+            if template is None:
+                return JSONCodec.dumps({'error': _TEMPLATE_NOT_FOUND})
         async with get_async_db() as db:
-            item = await store_artifact(db, current_user, form.title, form.format, form.content, template=template)
+            item = await store_artifact(
+                db, current_user, form.title, form.format, form.content, template=template, fields=clean_fields
+            )
         return JSONCodec.dumps(
             {
                 'status': 'created',
@@ -140,9 +190,10 @@ async def create_cowork_artifact(
             }
         )
     except Exception as exc:
-        return JSONCodec.dumps(
-            {'error': getattr(exc, 'detail', 'File generation failed. Check the format and length.')}
+        message = getattr(exc, 'detail', None) or (
+            str(exc) if isinstance(exc, ValueError) else 'File generation failed. Check the format and length.'
         )
+        return JSONCodec.dumps({'error': message})
 
 
 async def list_cowork_tasks(__user__: dict = None) -> str:

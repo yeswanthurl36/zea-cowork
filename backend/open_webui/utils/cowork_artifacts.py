@@ -52,22 +52,10 @@ def _norm(value) -> str:
     return re.sub(r'\s+', ' ', str(value if value is not None else '')).strip().casefold()
 
 
-def _template_spreadsheet(rows: list[list[str]], template: bytes) -> bytes:
-    """Fill the user's own Excel template with `rows`, keeping its look.
-
-    The template's sheet name, header row, fonts, fills, borders, number formats, column widths, row heights,
-    merged cells, freeze panes, tables and per-row formulas are preserved. The first row of `rows` is the header:
-    its names are matched to the template's header cells (case-insensitive); with no match the columns are filled
-    left to right starting at the template's first header column. Sample rows in the template are replaced.
-    Values are always written as inert text or plain numbers, never as formulas.
-    """
+def _open_template(template: bytes):
     import zipfile
-    from copy import copy
 
     from openpyxl import load_workbook
-    from openpyxl.cell.cell import MergedCell
-    from openpyxl.formula.translate import Translator
-    from openpyxl.utils import get_column_letter, range_boundaries
 
     if len(template) > MAX_TEMPLATE_BYTES:
         raise ValueError('The Excel template must be smaller than 10 MB.')
@@ -79,10 +67,159 @@ def _template_spreadsheet(rows: list[list[str]], template: bytes) -> bytes:
     if expanded > 100 * 1024 * 1024:
         raise ValueError('The Excel template is too large once unpacked.')
     try:
-        wb = load_workbook(io.BytesIO(template))
+        return load_workbook(io.BytesIO(template))
     except Exception as exc:
         raise ValueError('The attached template is not a valid .xlsx Excel file.') from exc
+
+
+def _label_key(value) -> str:
+    return _norm(str(value).strip().rstrip(':：').strip())
+
+
+def _merge_of(ws, cell):
+    return next((rng for rng in ws.merged_cells.ranges if cell.coordinate in rng), None)
+
+
+def _anchor(ws, cell):
+    """The cell that actually holds a value: the top-left cell of a merged range."""
+    from openpyxl.cell.cell import MergedCell
+
+    if isinstance(cell, MergedCell):
+        rng = _merge_of(ws, cell)
+        if rng is not None:
+            return ws.cell(rng.min_row, rng.min_col)
+    return cell
+
+
+def _form_slot(ws, cell):
+    """Where the value for a label cell goes: the empty cell to its right, else the empty cell below it."""
+    rng = _merge_of(ws, cell)
+    right = (cell.row, (rng.max_col if rng else cell.column) + 1)
+    below = ((rng.max_row if rng else cell.row) + 1, cell.column)
+    for row, col in (right, below):
+        target = _anchor(ws, ws.cell(row, col))
+        if target.value in (None, ''):
+            return target
+    return None
+
+
+def _table_block(ws):
+    """(header_row, last_row, header_texts) of the template's table, or None: the row with the most text cells
+    (at least three) in the first 40 rows, plus the filled rows directly below it."""
+    best_row, best = None, []
+    for r in range(1, min(ws.max_row, 40) + 1):
+        cells = [str(c.value).strip() for c in ws[r] if isinstance(c.value, str) and c.value.strip()]
+        if len(cells) >= 3 and len(cells) > len(best):
+            best_row, best = r, cells
+    if best_row is None:
+        return None
+    last = best_row
+    while last + 1 <= ws.max_row and any(c.value not in (None, '') for c in ws[last + 1]):
+        last += 1
+    return best_row, last, best
+
+
+def _form_labels(ws, include_table=False, limit_rows=300, limit_cols=60):
+    """Text cells that have an empty cell next to or under them: the template's fill-in fields. The table's
+    header and sample rows are skipped unless include_table is set."""
+    from openpyxl.cell.cell import MergedCell
+
+    block = None if include_table else _table_block(ws)
+    found = []
+    for row in ws.iter_rows(min_row=1, max_row=min(ws.max_row, limit_rows), max_col=min(ws.max_column, limit_cols)):
+        for cell in row:
+            if isinstance(cell, MergedCell) or not isinstance(cell.value, str) or not cell.value.strip():
+                continue
+            if block and block[0] <= cell.row <= block[1]:
+                continue
+            if _form_slot(ws, cell) is not None:
+                found.append(cell)
+    return found
+
+
+def _fill_fields(ws, fields: dict) -> None:
+    """Write values next to matching labels (for example 'Date:', 'Attendees', 'Prepared by')."""
+    from copy import copy
+
+    from openpyxl.styles import Alignment
+
+    wanted = {_label_key(name): (name, value) for name, value in fields.items() if str(name).strip()}
+    done = set()
+    # Labels outside the table come first; a label inside the "table" is used only if nothing else matched
+    # (for example a form whose top row happens to hold three labels).
+    for pool in (_form_labels(ws), _form_labels(ws, include_table=True)):
+        for cell in pool:
+            key = _label_key(cell.value)
+            if key not in wanted or key in done:
+                continue
+            slot = _form_slot(ws, cell)
+            if slot is None or slot.value not in (None, ''):
+                continue
+            raw = str(wanted[key][1])
+            number = _as_number(raw)
+            if number is not None:
+                slot.value = number
+            elif raw != '':
+                slot.value = raw
+                slot.data_type = 's'  # never interpret untrusted text as a formula
+                if '\n' in raw:
+                    alignment = copy(slot.alignment)
+                    slot.alignment = Alignment(
+                        horizontal=alignment.horizontal, vertical='top', wrap_text=True, indent=alignment.indent
+                    )
+            done.add(key)
+    missing = [name for key, (name, _) in wanted.items() if key not in done]
+    if missing:
+        available = sorted({str(c.value).strip() for c in _form_labels(ws)})[:40]
+        raise ValueError(
+            'These fields were not found in the template: '
+            + ', '.join(missing)
+            + '. Fields the template has: '
+            + (', '.join(available) or 'none')
+            + '.'
+        )
+
+
+def describe_template(template: bytes) -> dict:
+    """A short, model-readable description of an Excel template: its fill-in fields and its table columns."""
+    wb = _open_template(template)
     ws = wb.active
+    block = _table_block(ws)
+    return {
+        'sheet': ws.title,
+        'other_sheets': [name for name in wb.sheetnames if name != ws.title][:10],
+        'fields': sorted({str(c.value).strip() for c in _form_labels(ws)})[:60],
+        'table': {'header_row': block[0], 'columns': block[2][:40]} if block else None,
+        'note': 'Only the first sheet shown above is filled. Pass `fields` for the labelled cells and the content '
+        'rows for the table.',
+    }
+
+
+def _template_spreadsheet(rows: list[list[str]], template: bytes, fields: dict | None = None) -> bytes:
+    """Fill the user's own Excel template, keeping its look.
+
+    `fields` maps labels in the template (for example 'Date', 'Attendees') to the values written beside them.
+    `rows` fills the template's table; the first row of `rows` is the header. Its names are matched to the
+    template's header cells (case-insensitive); with no match the columns are filled left to right starting at the
+    template's first header column. A header-only blank `rows` skips the table. The template's sheet name, fonts,
+    fills, borders, number formats, column widths, row heights, merged cells, freeze panes, Excel tables and per-row
+    formulas are preserved, sample rows are replaced, and values are always written as inert text or plain numbers,
+    never as formulas.
+    """
+    from copy import copy
+
+    from openpyxl.cell.cell import MergedCell
+    from openpyxl.formula.translate import Translator
+    from openpyxl.utils import get_column_letter, range_boundaries
+
+    wb = _open_template(template)
+    ws = wb.active
+    if fields:
+        _fill_fields(ws, fields)
+    if len(rows) == 1 and not any(str(name).strip() for name in rows[0]):
+        out = io.BytesIO()
+        wb.save(out)
+        return out.getvalue()
 
     header, body = rows[0], rows[1:]
     wanted = [_norm(name) for name in header]
@@ -348,13 +485,20 @@ def _pdf(title: str, content: str) -> bytes:
 
 
 def generate_artifact(
-    title: str, content: str, fmt: str, rows: list[list[str]] | None = None, template: bytes | None = None
+    title: str,
+    content: str,
+    fmt: str,
+    rows: list[list[str]] | None = None,
+    template: bytes | None = None,
+    fields: dict | None = None,
 ) -> bytes:
-    if template is not None and fmt != 'xlsx':
+    if (template is not None or fields) and fmt != 'xlsx':
         raise ValueError('An Excel template can only be used to create an xlsx file.')
+    if fields and template is None:
+        raise ValueError('Fields can only be filled into an Excel template. Attach the template first.')
     if fmt == 'xlsx':
         table = rows if rows is not None else table_rows(content)
-        result = _template_spreadsheet(table, template) if template is not None else _spreadsheet(title, table)
+        result = _template_spreadsheet(table, template, fields) if template is not None else _spreadsheet(title, table)
     elif fmt == 'csv':
         out = io.StringIO(newline='')
         csv.writer(out).writerows(

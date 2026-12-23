@@ -70,6 +70,24 @@ def _invoice_template(footer=False):
     return out.getvalue()
 
 
+def _mom_template():
+    from openpyxl import Workbook
+    from openpyxl.styles import PatternFill
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'MOM'
+    ws['A1'], ws['A2'], ws['A3'] = 'Meeting title:', 'Date', 'Attendees'
+    ws.merge_cells('B1:D1')
+    ws['A5'], ws['B5'] = 'Notes', 'Owner'  # right of "Notes" is another label, so its value goes below
+    for col, name in enumerate(['Action', 'Owner', 'Due'], start=1):
+        ws.cell(8, col, name).fill = PatternFill('solid', fgColor='0000FF')
+    ws['A9'], ws['B9'], ws['C9'] = 'Sample action', 'Nobody', 'Never'
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
 class TemplateTests(unittest.TestCase):
     def build(self, content, template):
         return load_workbook(io.BytesIO(generate_artifact('Invoice', content, 'xlsx', template=template)))
@@ -114,6 +132,51 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(ok['A6'].value, 'Grand total')
         with self.assertRaises(ValueError):
             generate_artifact('Invoice', 'Item,Qty\na,1\nb,2\nc,3', 'xlsx', template=template)
+
+    def test_form_style_template_mom(self):
+        from open_webui.utils.cowork_artifacts import describe_template
+
+        template = _mom_template()
+        info = describe_template(template)
+        self.assertIn('Meeting title:', info['fields'])
+        self.assertIn('Attendees', info['fields'])
+        self.assertEqual(info['table']['columns'], ['Action', 'Owner', 'Due'])
+
+        fields = {
+            'meeting title:': 'Sprint review',  # case and trailing colon do not matter
+            'Date': '2026-12-23',
+            'Attendees': 'Asha, Ravi\nPriya',
+            'Notes': '=HYPERLINK("http://x")',
+        }
+        content = 'Action,Owner,Due\nShip build,Asha,2026-12-24\nFix bug,Ravi,2026-12-25'
+        ws = load_workbook(
+            io.BytesIO(generate_artifact('MOM', content, 'xlsx', template=template, fields=fields))
+        ).active
+        self.assertEqual(ws['B1'].value, 'Sprint review')  # written into the merged range's top-left cell
+        self.assertEqual(ws['B2'].value, '2026-12-23')
+        self.assertEqual(ws['B3'].value, 'Asha, Ravi\nPriya')
+        self.assertTrue(ws['B3'].alignment.wrap_text)
+        self.assertEqual(ws['A6'].value, '=HYPERLINK("http://x")')  # label's right side was taken: value goes below
+        self.assertEqual(ws['A6'].data_type, 's')
+        self.assertEqual([ws.cell(9, c).value for c in (1, 2, 3)], ['Ship build', 'Asha', '2026-12-24'])
+        self.assertEqual([ws.cell(10, c).value for c in (1, 2)], ['Fix bug', 'Ravi'])
+        self.assertEqual(ws['A8'].fill.fgColor.rgb, '000000FF')  # header styling kept
+
+    def test_fields_only_and_unknown_field(self):
+        template = _mom_template()
+        ws = load_workbook(
+            io.BytesIO(generate_artifact('MOM', '\n', 'xlsx', template=template, fields={'Date': '1 Jan'}))
+        ).active
+        self.assertEqual(ws['B2'].value, '1 Jan')
+        self.assertEqual(ws['A9'].value, 'Sample action')  # no table rows given: the sample is left alone
+        with self.assertRaises(ValueError) as caught:
+            generate_artifact('MOM', '\n', 'xlsx', template=template, fields={'Venue': 'Room 1'})
+        self.assertIn('Venue', str(caught.exception))
+        self.assertIn('Attendees', str(caught.exception))
+
+    def test_fields_need_template(self):
+        with self.assertRaises(ValueError):
+            generate_artifact('x', 'a,b\n1,2', 'xlsx', fields={'Date': 'x'})
 
     def test_rejects_bad_template_and_formats(self):
         with self.assertRaises(ValueError):

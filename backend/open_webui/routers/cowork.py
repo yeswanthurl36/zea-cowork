@@ -277,12 +277,12 @@ async def list_artifacts(user=Depends(get_verified_user), db: AsyncSession = Dep
     return [dict(row) for row in rows]
 
 
-async def store_artifact(db, user, title, fmt, content, rows=None, template=None):
+async def store_artifact(db, user, title, fmt, content, rows=None, template=None, fields=None):
     owned = await db.scalar(select(func.count()).select_from(CoworkArtifact).where(CoworkArtifact.owner_id == user.id))
     if owned >= 100:
         raise HTTPException(400, 'Your generated-file library is full (100 files). Delete older files first.')
     try:
-        blob = await run_in_threadpool(generate_artifact, title, content, fmt, rows, template)
+        blob = await run_in_threadpool(generate_artifact, title, content, fmt, rows, template, fields)
     except (ValueError, TypeError) as exc:
         raise HTTPException(400, str(exc)) from exc
     item = CoworkArtifact(

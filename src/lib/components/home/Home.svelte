@@ -149,6 +149,27 @@
 			detail: 'Decisions and action items',
 			prompt:
 				'Summarize the meeting notes or transcript I provide. Separate decisions, action items, owners, due dates and open questions. Do not invent missing details.'
+		},
+		{
+			icon: '☰',
+			label: 'EOD report',
+			detail: 'From your tasks, in your template',
+			prompt:
+				'Prepare my EOD report. Use list_cowork_tasks (and read_cowork_report for today if I saved one) for the facts: completed work, in-progress tasks, blockers and tomorrow priorities. If I attach an Excel template, call inspect_cowork_template, then save the report with create_cowork_artifact using format xlsx, template_file_id, fields for its labelled cells and rows for its table. Otherwise save a Word report. Do not invent progress or send messages.'
+		},
+		{
+			icon: '✎',
+			label: 'MOM',
+			detail: 'Minutes of meeting, in your template',
+			prompt:
+				'Write the minutes of meeting (MOM) from the notes or transcript I provide: title, date, attendees, agenda, discussion, decisions, and action items with owner and due date. If I attach an Excel template, call inspect_cowork_template, then save it with create_cowork_artifact using format xlsx, template_file_id, fields for its labelled cells and rows for its action-item table. Otherwise save a Word document. Ask for anything missing; do not invent details.'
+		},
+		{
+			icon: '⚑',
+			label: 'Testing report',
+			detail: 'Test results, in your template',
+			prompt:
+				'Prepare a testing report from the test details I provide: scope, environment, test cases with expected and actual result and pass/fail status, defects with severity, and a summary. If I attach an Excel template, call inspect_cowork_template, then save it with create_cowork_artifact using format xlsx, template_file_id, fields for its labelled cells and rows for its test-case table. Otherwise save an Excel report. Ask for missing results; never invent a pass or fail.'
 		}
 	];
 

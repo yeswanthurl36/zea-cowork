@@ -53,6 +53,7 @@ from open_webui.tools.builtin import (
     create_automation,
     create_calendar_event,
     create_cowork_artifact,
+    inspect_cowork_template,
     create_tasks,
     create_tool,
     delegate_task,
@@ -774,7 +775,7 @@ async def get_builtin_tools(
         and get_model_capability('file_upload')
         and await has_user_chat_permission('file_upload')
     ):
-        builtin_functions.append(create_cowork_artifact)
+        builtin_functions.extend([create_cowork_artifact, inspect_cowork_template])
     if is_builtin_tool_enabled('tasks'):
         builtin_functions.extend([list_cowork_tasks, read_cowork_report])
 
