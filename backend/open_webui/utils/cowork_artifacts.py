@@ -177,11 +177,19 @@ def _apply_context(rows, template_names: dict, context: dict, schedule: dict | N
                 for n, i in enumerate(open_slots):
                     given[i] = max(15, share + (1 if n < extra else 0))
             clock = schedule['start'].hour * 60 + schedule['start'].minute
-            if clock + sum(given) >= 24 * 60:
+            # An optional lunch break: no task starts inside it, and a task running across it ends later.
+            lunch = schedule.get('break')
+            lunch_from, lunch_to = (
+                (lunch[0].hour * 60 + lunch[0].minute, lunch[1].hour * 60 + lunch[1].minute) if lunch else (0, 0)
+            )
+            if clock + sum(given) + (lunch_to - lunch_from) >= 24 * 60:
                 raise ValueError('The tasks do not fit in a single day from that start time. Use fewer hours.')
             for row, minutes in zip(body, given):
+                if lunch_from <= clock < lunch_to:
+                    clock = lunch_to
                 row[s_idx] = datetime.time(clock // 60, clock % 60)
-                clock += minutes
+                crosses = lunch_from < lunch_to and clock < lunch_from < clock + minutes
+                clock += minutes + (lunch_to - lunch_from if crosses else 0)
                 row[e_idx] = datetime.time(clock // 60, clock % 60)
                 if h_idx is not None:
                     row[h_idx] = datetime.time(minutes // 60, minutes % 60)
@@ -216,7 +224,7 @@ def _open_template(template: bytes):
 
 
 def _label_key(value) -> str:
-    return _norm(str(value).strip().rstrip(':：').strip())
+    return _norm(str(value).strip().rstrip(':ï¼š').strip())
 
 
 def _merge_of(ws, cell):
@@ -360,7 +368,7 @@ def describe_template(template: bytes, profile: dict | None = None) -> dict:
     if timed:
         result['scheduled_columns'] = timed
         result['schedule_note'] = (
-            'Start/End times are assigned automatically, task after task, across an 8 hour day starting 09:00. '
+            'Start/End times are assigned automatically, task after task, across an 8 hour working day starting 10:00 with a 1 hour lunch break (13:00-14:00), so it ends at 19:00. '
             "Put each task's duration in the Working Hours column (hours, e.g. 1.5) based on how big it sounds; "
             'use total_hours / start_time only if the user says their day differs (e.g. "I worked 6 hours").'
         )

@@ -177,6 +177,17 @@ class EodTemplateTests(unittest.TestCase):
         )
         self.assertEqual(ws.cell(2, 11).number_format, 'hh:mm')
 
+    def test_default_day_is_ten_to_seven_with_lunch(self):
+        lunch = (datetime.time(13, 0), datetime.time(14, 0))
+        ws = self.build(schedule={'start': datetime.time(10, 0), 'total_minutes': 480, 'break': lunch})
+        spans = [(ws.cell(r, 11).value, ws.cell(r, 12).value) for r in range(2, 6)]
+        t = datetime.time
+        self.assertEqual(
+            spans, [(t(10, 0), t(12, 0)), (t(12, 0), t(14, 30)), (t(14, 30), t(16, 45)), (t(16, 45), t(19, 0))]
+        )
+        # Working Hours stays the real effort, not the span that includes lunch.
+        self.assertEqual(ws.cell(3, 13).value, t(1, 30))
+
     def test_shorter_day_and_late_start(self):
         ws = self.build(schedule={'start': datetime.time(10, 30), 'total_minutes': 360})
         self.assertEqual(ws.cell(2, 11).value, datetime.time(10, 30))

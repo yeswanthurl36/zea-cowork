@@ -69,8 +69,8 @@ from open_webui.routers.memories import (
 )
 from open_webui.routers.retrieval import search_web as _search_web
 from open_webui.socket.main import close_changed_note_documents, sio
-from open_webui.tools.visualizations import render_visualization  # noqa: F401 — re-exported
-from open_webui.tools.knowledge_fs import kb_exec  # noqa: F401 — re-exported
+from open_webui.tools.visualizations import render_visualization  # noqa: F401 â€” re-exported
+from open_webui.tools.knowledge_fs import kb_exec  # noqa: F401 â€” re-exported
 from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.chat_id import is_saved_chat_id
@@ -197,13 +197,14 @@ def _report_context(user, report_date, start_time, total_hours):
     profile = _employee_profile(user)
     context = {'date': day, 'name': profile['emp_name'], 'id': profile['emp_id'], 'team': profile['team_name']}
     try:
-        start = datetime.time.fromisoformat(str(start_time).strip()) if start_time else datetime.time(9, 0)
+        start = datetime.time.fromisoformat(str(start_time).strip()) if start_time else datetime.time(10, 0)
     except ValueError:
-        raise ValueError('start_time must look like 09:30.')
+        raise ValueError('start_time must look like 10:30.')
     hours = 8.0 if total_hours in (None, '') else float(total_hours)
     if not 0.25 <= hours <= 16:
         raise ValueError('total_hours must be between 0.25 and 16.')
-    return context, {'start': start, 'total_minutes': round(hours * 60)}
+    lunch = (datetime.time(13, 0), datetime.time(14, 0))
+    return context, {'start': start, 'total_minutes': round(hours * 60), 'break': lunch}
 
 
 def _clean_fields(fields) -> dict | None:
@@ -236,7 +237,7 @@ async def create_cowork_artifact(
     :param template_file_id: Optional. When the user attached an Excel template (.xlsx), for example an EOD report, MOM (minutes of meeting) or testing report format, pass that file's id from the attached files, with format xlsx. The workbook then keeps the template's layout, styling, column widths and formulas. Call inspect_cowork_template first to see its fields and table columns.
     :param fields: Optional, with a template. Labels from the template mapped to the text to write beside them, for example {"Date": "2026-12-23", "Attendees": "Asha, Ravi", "Prepared by": "Priya"}. Use the exact label names inspect_cowork_template returned.
     :param report_date: Optional, with a template. The date the report is for, YYYY-MM-DD. Defaults to today in the user's time zone; the Date and Day columns are filled from it.
-    :param start_time: Optional, with a template that has Start Time / End Time columns. When the working day starts, HH:MM (default 09:00).
+    :param start_time: Optional, with a template that has Start Time / End Time columns. When the working day starts, HH:MM (default 10:00, with a 1 hour lunch break 13:00-14:00, so a normal 8 hour day ends at 19:00).
     :param total_hours: Optional, with such a template. Hours in the working day to split across the tasks (default 8). Change it only when the user says their day differed.
     :return: The created file name and instructions to download it.
     """
@@ -2988,7 +2989,7 @@ def _grep_file_models(
 
     output = '\n'.join(results)
     if total_matches > KNOWLEDGE_GREP_MAX_MATCHES:
-        output += f'\n[{KNOWLEDGE_GREP_MAX_MATCHES} of {total_matches} matches shown — use file_id to narrow]'
+        output += f'\n[{KNOWLEDGE_GREP_MAX_MATCHES} of {total_matches} matches shown â€” use file_id to narrow]'
     return output
 
 
@@ -3251,7 +3252,7 @@ async def grep_knowledge_files(
         files_to_search = []
 
         if file_id:
-            # Single file mode — verify access
+            # Single file mode â€” verify access
             file = await Files.get_file_by_id(file_id)
             if file:
                 if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
@@ -3294,7 +3295,7 @@ async def grep_knowledge_files(
                                 files_to_search.append(f)
                                 seen_ids.add(f.id)
         else:
-            # All accessible knowledge bases — use the same search pattern as list_knowledge_bases
+            # All accessible knowledge bases â€” use the same search pattern as list_knowledge_bases
             result = await Knowledges.search_knowledge_bases(
                 user_id,
                 filter={
@@ -3676,7 +3677,7 @@ async def list_knowledge(
     List knowledge bases, files, and notes attached to the current model.
     Use this first to discover what knowledge is available before querying or reading files.
     Without knowledge_id: returns KB summaries (name, description, file_count)
-    plus standalone files and notes — no file listing inside KBs.
+    plus standalone files and notes â€” no file listing inside KBs.
     With knowledge_id: includes paginated file listing for that specific KB.
     Use skip/count to page through large KBs.
 
@@ -5208,7 +5209,7 @@ async def search_calendar_events(
                 count = 10
 
         if start or end:
-            # Date range query — use get_events_by_range
+            # Date range query â€” use get_events_by_range
             try:
                 start_ns = _dt_to_ns(start, tz) if start else 0
             except (ValueError, TypeError) as e:
@@ -5280,7 +5281,7 @@ async def create_calendar_event(
 
     :param title: Event or reminder title (e.g. "Team standup", "Take medicine", "Call mom")
     :param start: Start datetime in the user's local time (e.g. "2026-04-20 09:00")
-    :param end: End datetime in the user's local time (optional — omit for reminders or point-in-time events)
+    :param end: End datetime in the user's local time (optional â€” omit for reminders or point-in-time events)
     :param description: Event description or notes (optional)
     :param calendar_id: Target calendar ID (optional, uses default calendar if omitted)
     :param all_day: Whether this is an all-day event (default: false)
