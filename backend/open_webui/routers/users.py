@@ -706,7 +706,8 @@ async def get_daily_model_usage(
 ):
     models, resets_at = await ChatMessages.get_user_daily_model_usage(user.id, user.timezone, db=db)
     used = sum(model['total_tokens'] for model in models)
-    budget = await Config.get('usage.daily_user_token_budget', db=db)
+    # Admins have no daily limit: a budget of 0 means "unlimited" to the UI.
+    budget = 0 if user.role == 'admin' else await Config.get('usage.daily_user_token_budget', db=db)
     return DailyModelUsageResponse(
         tokens_used=used,
         token_budget=budget,
