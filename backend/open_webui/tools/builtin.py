@@ -102,6 +102,49 @@ async def _load_chat_template(template_file_id: str, __user__, __files__) -> byt
 
 
 _TEMPLATE_NOT_FOUND = 'Template not found. Attach the .xlsx template to this chat and pass its file id.'
+_NO_SAVED_TEMPLATE = (
+    'No saved template yet. Ask the user to attach their .xlsx template (for example the EOD sheet) once; '
+    'it is remembered for every later report.'
+)
+
+
+def _saved_template_ref(user) -> dict:
+    settings = user.settings.model_dump() if getattr(user, 'settings', None) else {}
+    saved = settings.get('cowork_profile') if isinstance(settings.get('cowork_profile'), dict) else {}
+    ref = saved.get('report_template')
+    return ref if isinstance(ref, dict) else {}
+
+
+async def _load_saved_template(user) -> bytes | None:
+    """The report template the user used last, if their uploaded file still exists (own files only)."""
+    from open_webui.models.files import Files
+
+    file_id = _saved_template_ref(user).get('file_id')
+    if not isinstance(file_id, str) or not file_id:
+        return None
+    file = await Files.get_file_by_id(file_id)
+    if not file or file.user_id != user.id:
+        return None
+    try:
+        return await asyncio.to_thread(_read_stored_file_bytes, file)
+    except Exception:
+        return None
+
+
+async def _remember_template(user, template_file_id: str, __user__, __files__) -> None:
+    """Remember an attached template so later reports reuse it without re-attaching."""
+    from open_webui.models.users import Users
+
+    matches = await _get_accessible_chat_files(__files__, __user__, template_file_id)
+    if not matches or matches[0][1].user_id != user.id:
+        return
+    settings = user.settings.model_dump() if user.settings else {}
+    saved = dict(settings.get('cowork_profile') or {})
+    name = str((matches[0][0] or {}).get('name') or 'template.xlsx')[:200]
+    if (saved.get('report_template') or {}).get('file_id') == template_file_id:
+        return
+    saved['report_template'] = {'file_id': template_file_id, 'name': name}
+    await Users.update_user_settings_by_id(user.id, {'cowork_profile': saved})
 
 
 def _employee_profile(user) -> dict:
@@ -150,14 +193,15 @@ async def save_cowork_profile(
 
 
 async def inspect_cowork_template(
-    template_file_id: str,
+    template_file_id: Optional[str] = None,
     __user__: dict = None,
     __files__: list[dict] = None,
 ) -> str:
     """Look inside an Excel template the user attached (an EOD report, MOM / minutes of meeting, testing report, etc.)
-    so it can be filled in. Call this before create_cowork_artifact when a template is attached.
+    so it can be filled in. Call this before create_cowork_artifact when a template is attached. With no
+    template_file_id it looks inside the template the user saved earlier.
 
-    :param template_file_id: The attached .xlsx template's file id from the attached files.
+    :param template_file_id: The attached .xlsx template's file id from the attached files. Leave empty to use the user's saved template.
     :return: The template's labelled fields (for example Date, Attendees, Prepared by) and its table columns.
     """
     from open_webui.utils.auth import get_verified_user_by_id
@@ -167,9 +211,14 @@ async def inspect_cowork_template(
     if user is None:
         return JSONCodec.dumps({'error': 'Verified account required.'})
     try:
-        data = await _load_chat_template(template_file_id, __user__, __files__)
+        if template_file_id:
+            data = await _load_chat_template(template_file_id, __user__, __files__)
+            missing = _TEMPLATE_NOT_FOUND
+        else:
+            data = await _load_saved_template(user)
+            missing = _NO_SAVED_TEMPLATE
         if data is None:
-            return JSONCodec.dumps({'error': _TEMPLATE_NOT_FOUND})
+            return JSONCodec.dumps({'error': missing})
         described = await asyncio.to_thread(describe_template, data, _employee_profile(user))
         return JSONCodec.dumps(described, ensure_ascii=False)
     except ValueError as exc:
@@ -226,6 +275,7 @@ async def create_cowork_artifact(
     report_date: Optional[str] = None,
     start_time: Optional[str] = None,
     total_hours: Optional[float] = None,
+    use_saved_template: bool = False,
     __user__: dict = None,
     __files__: list[dict] = None,
 ) -> str:
@@ -239,6 +289,7 @@ async def create_cowork_artifact(
     :param report_date: Optional, with a template. The date the report is for, YYYY-MM-DD. Defaults to today in the user's time zone; the Date and Day columns are filled from it.
     :param start_time: Optional, with a template that has Start Time / End Time columns. When the working day starts, HH:MM (default 10:00, with a 1 hour lunch break 13:00-14:00, so a normal 8 hour day ends at 19:00).
     :param total_hours: Optional, with such a template. Hours in the working day to split across the tasks (default 8). Change it only when the user says their day differed.
+    :param use_saved_template: Set true for an EOD, MOM or testing report (xlsx) when the user did not attach a template this time: the template they used before is reused with its layout, colours and columns. A template attached once is remembered automatically.
     :return: The created file name and instructions to download it.
     """
     from open_webui.internal.db import get_async_db
@@ -260,6 +311,12 @@ async def create_cowork_artifact(
             template = await _load_chat_template(template_file_id, __user__, __files__)
             if template is None:
                 return JSONCodec.dumps({'error': _TEMPLATE_NOT_FOUND})
+        elif use_saved_template:
+            if form.format != 'xlsx':
+                return JSONCodec.dumps({'error': 'A saved Excel template can only be used when the format is xlsx.'})
+            template = await _load_saved_template(current_user)
+            if template is None:
+                return JSONCodec.dumps({'error': _NO_SAVED_TEMPLATE})
         async with get_async_db() as db:
             item = await store_artifact(
                 db,
@@ -272,6 +329,11 @@ async def create_cowork_artifact(
                 context=context,
                 schedule=schedule,
             )
+        if template_file_id:
+            try:
+                await _remember_template(current_user, template_file_id, __user__, __files__)
+            except Exception:
+                log.exception('Could not remember the report template')
         return JSONCodec.dumps(
             {
                 'status': 'created',
