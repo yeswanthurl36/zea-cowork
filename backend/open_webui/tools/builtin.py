@@ -131,6 +131,25 @@ async def _load_saved_template(user) -> bytes | None:
         return None
 
 
+def _header_matches_template(content: str, template: bytes) -> bool:
+    """True when the content's first row is made of (mostly) the template's own column names."""
+    import csv
+    import re
+
+    from open_webui.utils.cowork_artifacts import describe_template
+
+    def norm(value) -> str:
+        return re.sub(r'[^a-z0-9]', '', str(value).lower())
+
+    try:
+        columns = {norm(c) for c in (describe_template(template).get('table') or {}).get('columns', []) if norm(c)}
+        first = next((line for line in (content or '').splitlines() if line.strip()), '')
+        header = {norm(c) for c in next(csv.reader([first]), []) if norm(c)}
+    except Exception:
+        return False
+    return len(columns) >= 3 and len(columns & header) >= max(3, (len(columns) + 1) // 2)
+
+
 async def _remember_template(user, template_file_id: str, __user__, __files__) -> None:
     """Remember an attached template so later reports reuse it without re-attaching."""
     from open_webui.models.users import Users
@@ -317,6 +336,11 @@ async def create_cowork_artifact(
             template = await _load_saved_template(current_user)
             if template is None:
                 return JSONCodec.dumps({'error': _NO_SAVED_TEMPLATE})
+        elif form.format == 'xlsx':
+            # The model often forgets to pass the template: reuse the saved one when the table is clearly its own.
+            saved = await _load_saved_template(current_user)
+            if saved is not None and await asyncio.to_thread(_header_matches_template, form.content, saved):
+                template = saved
         async with get_async_db() as db:
             item = await store_artifact(
                 db,
