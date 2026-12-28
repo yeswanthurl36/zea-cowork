@@ -348,11 +348,15 @@ async def put_settings(form: dict, request: Request, user=Depends(get_verified_u
 
 @router.get('/models')
 async def list_models(request: Request, user=Depends(get_verified_user)):
-    """The models this user already has through Zea, with whether each is known to read images."""
-    models = getattr(request.app.state, 'MODELS', None) or {}
+    """The models this user can use through Zea, with whether each is known to read images."""
+    from open_webui.utils.models import get_filtered_models
+
+    models = list((getattr(request.app.state, 'MODELS', None) or {}).values())
+    # Only models this user has access to: the same filter Zea applies to its own model list.
+    models = await get_filtered_models(models, user)
     return [
-        {'id': m_id, 'name': m.get('name') or m_id, 'vision': _vision_flag(m)}
-        for m_id, m in models.items()
+        {'id': m['id'], 'name': m.get('name') or m['id'], 'vision': _vision_flag(m)}
+        for m in models
         if not ((m.get('info') or {}).get('meta') or {}).get('hidden')
     ]
 
