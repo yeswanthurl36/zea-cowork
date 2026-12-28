@@ -1,0 +1,296 @@
+import asyncio
+import json
+import unittest
+
+from open_webui.utils.computer_use.actions import (
+    ActionError,
+    assess_risk,
+    parse_model_reply,
+    redact_action,
+    validate_action,
+)
+from open_webui.utils.computer_use.engine import TaskRunner
+
+
+class FakeAgent:
+    """A desktop that records what it is asked to do. `changes` says whether the screen changes after each action."""
+
+    def __init__(self, changes=True, window='Notepad', takeover_on=None):
+        self.executed, self.observed = [], 0
+        self.changes, self.window, self.takeover_on = changes, window, takeover_on
+
+    async def observe(self):
+        self.observed += 1
+        return {
+            'image_b64': 'AAAA',
+            'width': 1280,
+            'height': 720,
+            'active_window': self.window,
+            'windows': [self.window],
+            'change': 0.5 if self.changes else 0.0,
+        }
+
+    async def execute(self, action, space):
+        self.executed.append(action)
+        if self.takeover_on is not None and len(self.executed) == self.takeover_on:
+            return {'ok': False, 'error': 'user moved the mouse', 'takeover': True}
+        return {'ok': True}
+
+
+class ScriptedModel:
+    """Replies from a list, in order; the last reply repeats. Records the messages it was given."""
+
+    def __init__(self, *replies):
+        self.replies, self.calls = list(replies), []
+
+    async def __call__(self, messages):
+        self.calls.append(messages)
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        return reply if isinstance(reply, str) else json.dumps(reply)
+
+
+def act(**action):
+    return {'thought': 'next', 'action': action}
+
+
+VERIFIED = {'achieved': True, 'evidence': 'the page shows the result'}
+FINISH = act(kind='finish', success=True, summary='All done')
+
+
+async def run(goal, mode, agent, model, confirm_every=False, events=None, **kw):
+    events = events if events is not None else []
+
+    async def emit(event):
+        events.append(event)
+
+    runner = TaskRunner(goal, mode, agent, model, emit, confirm_every=confirm_every, **kw)
+    return runner, await runner.run(), events
+
+
+class ValidationTests(unittest.TestCase):
+    def test_accepts_known_actions_and_clamps_nothing(self):
+        self.assertEqual(validate_action({'kind': 'click', 'x': 10, 'y': 20}, 100, 100)['button'], 'left')
+        self.assertEqual(validate_action({'kind': 'key', 'keys': 'CTRL+L'}, 100, 100)['keys'], ['ctrl+l'])
+
+    def test_rejects_unknown_and_out_of_range(self):
+        for bad in (
+            {'kind': 'shell', 'cmd': 'del *'},
+            {'kind': 'click', 'x': 500, 'y': 5},
+            {'kind': 'click', 'x': 'a', 'y': 5},
+            {'kind': 'key', 'keys': ['ctrl+l;rm']},
+            {'kind': 'open_app', 'name': 'cmd /c del *|calc'},
+            {'kind': 'wait', 'seconds': 999},
+            {'kind': 'type', 'text': ''},
+            'click',
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ActionError):
+                validate_action(bad, 100, 100)
+
+    def test_passwords_are_never_typed(self):
+        with self.assertRaises(ActionError):
+            validate_action({'kind': 'type', 'text': 'hunter2', 'is_password': True}, 100, 100)
+
+    def test_typed_text_is_redacted_for_storage(self):
+        action = validate_action({'kind': 'type', 'text': 'secret words'}, 100, 100)
+        self.assertEqual(redact_action(action)['text'], '<12 characters>')
+        self.assertEqual(action['text'], 'secret words')
+
+    def test_risk_policy(self):
+        click = validate_action({'kind': 'click', 'x': 1, 'y': 1, 'target': 'Pay now button'}, 100, 100)
+        self.assertIn('sensitive', assess_risk(click))
+        plain = validate_action({'kind': 'click', 'x': 1, 'y': 1, 'target': 'Search box'}, 100, 100)
+        self.assertIsNone(assess_risk(plain))
+        self.assertIsNotNone(assess_risk(validate_action({'kind': 'key', 'keys': ['alt+f4']}, 100, 100)))
+        self.assertIsNotNone(assess_risk(plain, 'Sign in to your bank'))
+        marked = validate_action({'kind': 'click', 'x': 1, 'y': 1, 'risk': 'high', 'reason': 'sends it'}, 100, 100)
+        self.assertEqual(assess_risk(marked), 'sends it')
+
+    def test_reply_parsing(self):
+        self.assertEqual(parse_model_reply('sure:\n```json\n{"a": 1}\n```')['a'], 1)
+        self.assertEqual(parse_model_reply('text {"a": 2} more')['a'], 2)
+        for bad in ('', 'no json', '[1]'):
+            with self.assertRaises(ActionError):
+                parse_model_reply(bad)
+
+
+class EngineTests(unittest.IsolatedAsyncioTestCase):
+    async def test_dry_run_plans_and_never_executes(self):
+        agent = FakeAgent()
+        model = ScriptedModel(
+            {'summary': 'open the browser', 'plan': [{'kind': 'open_app', 'name': 'chrome'}, {'kind': 'bogus'}]}
+        )
+        _, result, events = await run('open chrome', 'dry_run', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(agent.executed, [])
+        planned = [e for e in events if e['type'] == 'action']
+        self.assertEqual([e['status'] for e in planned], ['planned'])
+        self.assertTrue(any(e['type'] == 'note' and 'invalid' in e['text'] for e in events))
+
+    async def test_guide_never_executes_and_reports_points(self):
+        agent = FakeAgent()
+        model = ScriptedModel(
+            {'summary': 'x', 'steps': [{'instruction': 'Click Search', 'x': 100, 'y': 50, 'target': 'Search'}]}
+        )
+        _, result, events = await run('search', 'guide', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(agent.executed, [])
+        self.assertEqual([e['point'] for e in events if e['type'] == 'guide'], [{'x': 100, 'y': 50}])
+
+    async def test_drive_executes_then_verifies_before_completing(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='click', x=100, y=100, target='Search box'), FINISH, VERIFIED)
+        _, result, events = await run('search', 'drive', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(len(agent.executed), 1)
+        self.assertTrue(any(e.get('verified') for e in events if e['type'] == 'status'))
+
+    async def test_model_saying_done_is_not_enough(self):
+        not_done = {'achieved': False, 'evidence': 'the page is blank'}
+        model = ScriptedModel(FINISH, not_done, FINISH, not_done)
+        _, result, _ = await run('x', 'drive', FakeAgent(), model)
+        self.assertEqual(result['status'], 'failed')
+        self.assertIn('blank', result['summary'])
+
+    async def test_invalid_actions_are_rejected_not_executed(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='shell', cmd='format c:'))
+        _, result, _ = await run('x', 'drive', agent, model)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(agent.executed, [])
+
+    async def test_sensitive_action_waits_for_confirmation(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='click', x=5, y=5, target='Send email button'), FINISH, VERIFIED)
+        events = []
+
+        async def emit(event):
+            events.append(event)
+
+        runner = TaskRunner('send it', 'drive', agent, model, emit)
+        task = asyncio.create_task(runner.run())
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+            if runner.state == 'waiting_confirmation':
+                break
+        self.assertEqual(runner.state, 'waiting_confirmation')
+        self.assertEqual(agent.executed, [], 'nothing may run before approval')
+        confirmation = next(e for e in events if e['type'] == 'confirmation')
+        self.assertTrue(runner.confirm(confirmation['id'], True))
+        result = await task
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(len(agent.executed), 1)
+
+    async def test_declined_sensitive_action_is_never_executed(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='click', x=5, y=5, target='Delete account'))
+        runner_holder = {}
+
+        async def emit(event):
+            if event['type'] == 'confirmation':
+                runner_holder['r'].confirm(event['id'], False)
+
+        runner = runner_holder['r'] = TaskRunner('x', 'drive', agent, model, emit)
+        result = await runner.run()
+        self.assertEqual(result['status'], 'stopped')
+        self.assertEqual(agent.executed, [])
+
+    async def test_confirm_every_step_setting(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='click', x=5, y=5, target='Search box'))
+        holder = {}
+
+        async def emit(event):
+            if event['type'] == 'confirmation':
+                holder['r'].confirm(event['id'], False)
+
+        runner = holder['r'] = TaskRunner('x', 'drive', agent, model, emit, confirm_every=True)
+        await runner.run()
+        self.assertEqual(agent.executed, [])
+
+    async def test_stop_interrupts_a_running_task(self):
+        agent = FakeAgent()
+
+        class Slow(ScriptedModel):
+            async def __call__(self, messages):
+                await asyncio.sleep(0.05)
+                return await super().__call__(messages)
+
+        model = Slow(act(kind='wait', seconds=1))
+        runner = TaskRunner('x', 'drive', agent, model, lambda e: asyncio.sleep(0))
+        task = asyncio.create_task(runner.run())
+        await asyncio.sleep(0.2)
+        runner.stop()
+        result = await asyncio.wait_for(task, 2)
+        self.assertEqual(result['status'], 'stopped')
+
+    async def test_pause_and_resume(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='click', x=1, y=1, target='Search'), FINISH, VERIFIED)
+        states = []
+
+        async def emit(event):
+            if event['type'] == 'status':
+                states.append(event['state'])
+
+        runner = TaskRunner('x', 'drive', agent, model, emit)
+        await runner._set('running')
+        runner.pause()
+        task = asyncio.create_task(runner.run())
+        await asyncio.sleep(0.1)
+        self.assertEqual(runner.state, 'paused')
+        self.assertEqual(agent.executed, [])
+        runner.resume()
+        self.assertEqual((await task)['status'], 'completed')
+        self.assertIn('paused', states)
+
+    async def test_user_takeover_stops_the_task(self):
+        agent = FakeAgent(takeover_on=1)
+        model = ScriptedModel(act(kind='click', x=1, y=1, target='Search'))
+        _, result, _ = await run('x', 'drive', agent, model)
+        self.assertEqual(result['status'], 'stopped')
+        self.assertIn('mouse', result['summary'])
+
+    async def test_a_repeated_action_with_no_effect_is_reported_as_stuck(self):
+        agent = FakeAgent(changes=False)
+        model = ScriptedModel(act(kind='click', x=1, y=1, target='Search'))
+        _, result, _ = await run('x', 'drive', agent, model)
+        self.assertEqual(result['status'], 'failed')
+        self.assertIn('Stuck', result['summary'])
+        self.assertEqual(len(agent.executed), 3)
+
+    async def test_ask_user_ends_in_needs_input(self):
+        model = ScriptedModel(act(kind='ask_user', question='Which customer?'))
+        _, result, _ = await run('x', 'drive', FakeAgent(), model)
+        self.assertEqual(result['status'], 'needs_input')
+        self.assertIn('Which customer?', result['summary'])
+
+    async def test_screenshot_is_sent_to_the_model_as_an_image(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='finish', success=True, summary='ok'), VERIFIED)
+        await run('x', 'drive', agent, model)
+        content = model.calls[0][1]['content']
+        self.assertEqual(content[1]['type'], 'image_url')
+        self.assertTrue(content[1]['image_url']['url'].startswith('data:image/jpeg;base64,'))
+
+    async def test_background_mode_is_refused_not_faked(self):
+        with self.assertRaises(ValueError):
+            TaskRunner('x', 'background', FakeAgent(), ScriptedModel('{}'), lambda e: asyncio.sleep(0))
+
+    async def test_model_timeout_ends_the_task_cleanly(self):
+        import open_webui.utils.computer_use.engine as engine
+
+        class Hang(ScriptedModel):
+            async def __call__(self, messages):
+                await asyncio.sleep(5)
+
+        old, engine.MODEL_TIMEOUT = engine.MODEL_TIMEOUT, 0.05
+        try:
+            _, result, _ = await run('x', 'drive', FakeAgent(), Hang('{}'))
+        finally:
+            engine.MODEL_TIMEOUT = old
+        self.assertEqual(result['status'], 'failed')
+        self.assertIn('too long', result['summary'])
+
+
+if __name__ == '__main__':
+    unittest.main()

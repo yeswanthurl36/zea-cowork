@@ -1,0 +1,529 @@
+<script lang="ts">
+	import { getContext, onDestroy, onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import { models } from '$lib/stores';
+	import {
+		clearHistory,
+		confirmAction,
+		createPairingCode,
+		deleteTask,
+		disconnectAgent,
+		getStatus,
+		getTask,
+		listTasks,
+		pauseTask,
+		resumeTask,
+		startTask,
+		stopAll,
+		stopTask,
+		type Mode,
+		type Status,
+		type TaskDetail,
+		type TaskSummary
+	} from '$lib/apis/computeruse';
+
+	const i18n: any = getContext('i18n');
+
+	const MODE_INFO: Record<Mode, { label: string; help: string }> = {
+		dry_run: {
+			label: 'Dry run',
+			help: 'Plans the steps and shows them. Nothing is done on your computer.'
+		},
+		guide: {
+			label: 'Guide',
+			help: 'Shows you what to click and where. You do the clicking; nothing is done for you.'
+		},
+		drive: {
+			label: 'Drive',
+			help: 'Zea controls your mouse and keyboard to do the task. Sensitive steps ask you first.'
+		}
+	};
+	const STATE_LABEL: Record<string, string> = {
+		queued: 'Starting',
+		running: 'Working',
+		paused: 'Paused',
+		waiting_confirmation: 'Waiting for your approval',
+		completed: 'Completed',
+		failed: 'Failed',
+		stopped: 'Stopped',
+		needs_input: 'Needs your input'
+	};
+	const FINISHED = ['completed', 'failed', 'stopped', 'needs_input'];
+
+	let status: Status | null = null;
+	let history: TaskSummary[] = [];
+	let active: TaskDetail | null = null;
+	let viewing: TaskDetail | null = null;
+
+	let goal = '';
+	let mode: Mode = 'dry_run';
+	let modelId = '';
+	let confirmEvery = false;
+	let busy = false;
+
+	let pairingCode = '';
+	let pairingLeft = 0;
+	let timer: ReturnType<typeof setInterval> | undefined;
+	let countdown: ReturnType<typeof setInterval> | undefined;
+
+	$: modelList = ($models ?? []).filter((m: any) => !m?.info?.meta?.hidden);
+	$: if (!modelId && modelList.length) {
+		const vision = modelList.find((m: any) => m?.info?.meta?.capabilities?.vision);
+		modelId = (vision ?? modelList[0]).id;
+	}
+	$: selectedModel = modelList.find((m: any) => m.id === modelId);
+	$: visionKnown = selectedModel?.info?.meta?.capabilities?.vision;
+	$: agentOnline = !!status?.agent?.connected;
+	$: running = !!active && !FINISHED.includes(active.status);
+	$: serverUrl = typeof window !== 'undefined' ? window.location.origin : '';
+
+	async function refresh() {
+		try {
+			status = await getStatus();
+			if (status.active_task_id) {
+				active = await getTask(status.active_task_id);
+			} else if (active && !FINISHED.includes(active.status)) {
+				active = await getTask(active.id);
+			}
+			if (!running && history.length === 0) history = await listTasks();
+		} catch {
+			// The server may be restarting; the next tick retries.
+		}
+	}
+
+	async function loadHistory() {
+		history = await listTasks();
+	}
+
+	function schedule() {
+		clearInterval(timer);
+		timer = setInterval(refresh, running ? 1000 : 3000);
+	}
+	$: (running, schedule());
+
+	async function act(work: () => Promise<unknown>) {
+		if (busy) return;
+		busy = true;
+		try {
+			await work();
+		} catch (e) {
+			toast.error(e instanceof Error ? e.message : 'Action failed');
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function pair() {
+		await act(async () => {
+			const { code, expires_in } = await createPairingCode();
+			pairingCode = code;
+			pairingLeft = expires_in;
+			clearInterval(countdown);
+			countdown = setInterval(() => {
+				pairingLeft -= 1;
+				if (pairingLeft <= 0) {
+					pairingCode = '';
+					clearInterval(countdown);
+				}
+			}, 1000);
+		});
+	}
+
+	async function start() {
+		await act(async () => {
+			const { id } = await startTask({
+				goal,
+				mode,
+				model_id: modelId,
+				confirm_every: confirmEvery
+			});
+			viewing = null;
+			active = await getTask(id);
+		});
+	}
+
+	async function finishedTask() {
+		if (active && FINISHED.includes(active.status)) {
+			await loadHistory();
+		}
+	}
+	$: (active?.status, finishedTask());
+
+	async function openTask(id: string) {
+		await act(async () => {
+			viewing = await getTask(id);
+		});
+	}
+
+	async function remove(id: string) {
+		if (!window.confirm($i18n.t('Delete this task from your history?'))) return;
+		await act(async () => {
+			await deleteTask(id);
+			if (viewing?.id === id) viewing = null;
+			await loadHistory();
+		});
+	}
+
+	async function clearAll() {
+		if (!window.confirm($i18n.t('Delete all Computer Use history?'))) return;
+		await act(async () => {
+			await clearHistory();
+			viewing = null;
+			history = [];
+		});
+	}
+
+	const when = (seconds: number) => new Date(seconds * 1000).toLocaleString();
+	const tone = (state: string) =>
+		state === 'completed'
+			? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
+			: state === 'failed'
+				? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
+				: state === 'waiting_confirmation' || state === 'needs_input'
+					? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+					: 'bg-base-100 text-base-700 dark:bg-base-800 dark:text-base-200';
+
+	onMount(async () => {
+		await refresh();
+		await loadHistory().catch(() => {});
+		schedule();
+	});
+	onDestroy(() => {
+		clearInterval(timer);
+		clearInterval(countdown);
+	});
+
+	$: shown = viewing ?? active;
+</script>
+
+<div class="h-full w-full overflow-y-auto px-4 py-6 md:px-8">
+	<div class="mx-auto flex max-w-6xl flex-col gap-5">
+		<header class="flex flex-wrap items-center gap-3">
+			<h1 class="text-2xl font-semibold">{$i18n.t('Computer Use')}</h1>
+			<span
+				class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+				>{$i18n.t('Beta')}</span
+			>
+			<div class="ml-auto">
+				<button
+					class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40"
+					disabled={!running}
+					on:click={() => act(stopAll)}>{$i18n.t('Stop everything')}</button
+				>
+			</div>
+		</header>
+		<p class="text-sm text-base-600 dark:text-base-300">
+			{$i18n.t(
+				'Describe a task. Zea looks at your screen through a small program on your computer, plans the steps and, in Drive mode, does them. Nothing runs unless you start a task, and you can stop it at any time.'
+			)}
+		</p>
+
+		<!-- Desktop agent -->
+		<section class="rounded-2xl border border-base-200 p-4 dark:border-base-800">
+			<div class="flex flex-wrap items-center gap-3">
+				<span
+					class="size-2.5 rounded-full {agentOnline ? 'bg-green-500' : 'bg-base-400'}"
+					aria-hidden="true"
+				></span>
+				<h2 class="font-medium">{$i18n.t('Your computer')}</h2>
+				{#if agentOnline}
+					<span class="text-sm text-base-600 dark:text-base-300">
+						{status?.agent?.name} · {status?.agent?.os}
+						{#if status?.agent?.screen}· {status.agent.screen.width}×{status.agent.screen
+								.height}{/if}
+					</span>
+					<button
+						class="ml-auto rounded-lg border border-base-300 px-3 py-1 text-sm hover:bg-base-100 dark:border-base-700 dark:hover:bg-base-900"
+						disabled={busy || running}
+						on:click={() => act(disconnectAgent)}>{$i18n.t('Disconnect')}</button
+					>
+				{:else}
+					<span class="text-sm text-base-600 dark:text-base-300">{$i18n.t('Not connected')}</span>
+					<button
+						class="ml-auto rounded-lg bg-base-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-base-700 dark:bg-white dark:text-base-900"
+						disabled={busy}
+						on:click={pair}>{$i18n.t('Connect this computer')}</button
+					>
+				{/if}
+			</div>
+			{#if !agentOnline && pairingCode}
+				<ol class="mt-4 list-decimal space-y-2 pl-5 text-sm">
+					<li>
+						{$i18n.t('Install Python 3.10 or newer on the computer you want Zea to use (Windows).')}
+					</li>
+					<li>
+						{$i18n.t('Download the agent:')}
+						<a class="underline" href="/static/zea-agent/zea_agent.py" download>zea_agent.py</a>
+						·
+						<a class="underline" href="/static/zea-agent/requirements.txt" download
+							>requirements.txt</a
+						>
+					</li>
+					<li>
+						{$i18n.t('In a terminal, run:')}
+						<pre
+							class="mt-1 overflow-x-auto rounded-lg bg-base-100 p-2 text-xs dark:bg-base-900">pip install -r requirements.txt
+python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
+					</li>
+				</ol>
+				<p class="mt-2 text-xs text-base-500">
+					{$i18n.t('This code works once and expires in {{seconds}} seconds.', {
+						seconds: pairingLeft
+					})}
+				</p>
+			{/if}
+		</section>
+
+		<div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+			<!-- New task -->
+			<section
+				class="flex flex-col gap-3 rounded-2xl border border-base-200 p-4 dark:border-base-800"
+			>
+				<h2 class="font-medium">{$i18n.t('New task')}</h2>
+				<textarea
+					class="min-h-24 w-full resize-y rounded-lg border border-base-300 bg-transparent p-2 text-sm dark:border-base-700"
+					placeholder={$i18n.t('For example: Open Notepad and type a short meeting summary.')}
+					bind:value={goal}
+					maxlength="2000"
+					disabled={running}
+				></textarea>
+
+				<fieldset class="flex flex-col gap-1" disabled={running}>
+					<legend class="mb-1 text-sm font-medium">{$i18n.t('Mode')}</legend>
+					{#each Object.entries(MODE_INFO) as [key, info]}
+						<label class="flex cursor-pointer items-start gap-2 text-sm">
+							<input type="radio" name="mode" value={key} bind:group={mode} class="mt-1" />
+							<span><strong>{$i18n.t(info.label)}</strong> — {$i18n.t(info.help)}</span>
+						</label>
+					{/each}
+					<p class="mt-1 text-xs text-base-500">
+						{$i18n.t(
+							'Background mode (working without using your mouse) is not available yet: it only works inside some applications.'
+						)}
+					</p>
+				</fieldset>
+
+				<label class="flex flex-col gap-1 text-sm">
+					<span class="font-medium">{$i18n.t('Model')}</span>
+					<select
+						class="rounded-lg border border-base-300 bg-transparent p-2 dark:border-base-700 dark:bg-base-900"
+						bind:value={modelId}
+						disabled={running}
+					>
+						{#each modelList as m}
+							<option value={m.id}>{m.name ?? m.id}</option>
+						{/each}
+					</select>
+					{#if visionKnown === false}
+						<span class="text-xs text-amber-700 dark:text-amber-300">
+							{$i18n.t(
+								'This model is not marked as able to read images. Pick a vision model, such as Gemini.'
+							)}
+						</span>
+					{:else}
+						<span class="text-xs text-base-500">
+							{$i18n.t('The screenshot is sent to this model through your existing connection.')}
+						</span>
+					{/if}
+				</label>
+
+				{#if mode === 'drive'}
+					<label class="flex items-center gap-2 text-sm">
+						<input type="checkbox" bind:checked={confirmEvery} disabled={running} />
+						{$i18n.t('Ask me before every step')}
+					</label>
+				{/if}
+
+				<button
+					class="rounded-lg bg-base-900 px-4 py-2 text-sm font-medium text-white hover:bg-base-700 disabled:opacity-40 dark:bg-white dark:text-base-900"
+					disabled={busy || running || !agentOnline || goal.trim().length < 3 || !modelId}
+					on:click={start}
+					>{agentOnline ? $i18n.t('Start') : $i18n.t('Connect your computer first')}</button
+				>
+			</section>
+
+			<!-- Live view -->
+			<section
+				class="flex min-h-64 flex-col gap-3 rounded-2xl border border-base-200 p-4 dark:border-base-800"
+			>
+				{#if shown}
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="rounded-full px-2 py-0.5 text-xs font-medium {tone(shown.status)}"
+							>{$i18n.t(STATE_LABEL[shown.status] ?? shown.status)}</span
+						>
+						<span class="text-xs text-base-500"
+							>{$i18n.t(MODE_INFO[shown.mode]?.label ?? shown.mode)}</span
+						>
+						<span class="truncate text-sm font-medium">{shown.goal}</span>
+						{#if shown === active && running}
+							<div class="ml-auto flex gap-2">
+								{#if shown.live?.paused || shown.status === 'paused'}
+									<button
+										class="rounded-lg border border-base-300 px-3 py-1 text-sm dark:border-base-700"
+										on:click={() => act(() => resumeTask(shown.id))}>{$i18n.t('Resume')}</button
+									>
+								{:else}
+									<button
+										class="rounded-lg border border-base-300 px-3 py-1 text-sm dark:border-base-700"
+										on:click={() => act(() => pauseTask(shown.id))}>{$i18n.t('Pause')}</button
+									>
+								{/if}
+								<button
+									class="rounded-lg bg-red-600 px-3 py-1 text-sm text-white"
+									on:click={() => act(() => stopTask(shown.id))}>{$i18n.t('Stop')}</button
+								>
+							</div>
+						{/if}
+					</div>
+
+					{#if shown.live?.confirmation}
+						<div
+							class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/40"
+						>
+							<p class="font-medium">
+								{$i18n.t('Zea wants to:')}
+								{shown.live.confirmation.description}
+							</p>
+							<p class="mt-1 text-xs">{shown.live.confirmation.reason}</p>
+							<div class="mt-2 flex gap-2">
+								<button
+									class="rounded-lg bg-green-600 px-3 py-1 text-white"
+									on:click={() =>
+										act(() => confirmAction(shown.id, shown.live.confirmation.id, true))}
+									>{$i18n.t('Allow')}</button
+								>
+								<button
+									class="rounded-lg border border-base-300 px-3 py-1 dark:border-base-700"
+									on:click={() =>
+										act(() => confirmAction(shown.id, shown.live.confirmation.id, false))}
+									>{$i18n.t('Decline')}</button
+								>
+							</div>
+						</div>
+					{/if}
+
+					{#if shown.live?.preview?.image_b64}
+						<div
+							class="relative overflow-hidden rounded-xl border border-base-200 dark:border-base-800"
+						>
+							<img
+								class="block w-full"
+								alt={$i18n.t('Current screen')}
+								src={'data:image/jpeg;base64,' + shown.live.preview.image_b64}
+							/>
+							{#each shown.live.guide ?? [] as step (step.seq)}
+								{#if step.point}
+									<div
+										class="pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-red-500 bg-red-500/30 text-[10px] font-bold text-white"
+										style="left:{(step.point.x / step.image_size.width) * 100}%;top:{(step.point.y /
+											step.image_size.height) *
+											100}%"
+									>
+										{step.seq}
+									</div>
+								{/if}
+							{/each}
+						</div>
+						<p class="text-xs text-base-500">
+							{shown.live.preview.active_window} · {$i18n.t(
+								'latest screenshot, kept only in memory'
+							)}
+						</p>
+					{/if}
+
+					{#if shown.summary}
+						<p class="rounded-lg bg-base-100 p-2 text-sm dark:bg-base-900">{shown.summary}</p>
+					{/if}
+
+					{#if shown.live?.guide?.length}
+						<ol class="list-decimal space-y-1 pl-5 text-sm">
+							{#each shown.live.guide as step (step.seq)}
+								<li>
+									{step.instruction}{#if step.target}
+										<em class="text-base-500">({step.target})</em>{/if}
+								</li>
+							{/each}
+						</ol>
+					{/if}
+
+					{#if shown.actions?.length}
+						<ul class="space-y-1 text-sm">
+							{#each shown.actions as action (action.id)}
+								<li class="flex items-start gap-2">
+									<span class="mt-0.5 w-5 shrink-0 text-xs text-base-500">{action.seq}</span>
+									<span class="flex-1">
+										{action.description}
+										{#if action.risk}<span
+												class="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+												>{$i18n.t('sensitive')}</span
+											>{/if}
+										{#if action.error}<span class="block text-xs text-red-600">{action.error}</span
+											>{/if}
+									</span>
+									<span class="text-xs text-base-500">{action.status}</span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+
+					{#if shown.live?.notes?.length}
+						<details class="text-xs text-base-500">
+							<summary class="cursor-pointer">{$i18n.t('Activity notes')}</summary>
+							<ul class="mt-1 space-y-0.5">
+								{#each shown.live.notes as note}<li>{note}</li>{/each}
+							</ul>
+						</details>
+					{/if}
+
+					{#if viewing}
+						<button class="self-start text-sm underline" on:click={() => (viewing = null)}
+							>{$i18n.t('Back')}</button
+						>
+					{/if}
+				{:else}
+					<div class="m-auto text-center text-sm text-base-500">
+						{$i18n.t('Start a task and its progress appears here.')}
+					</div>
+				{/if}
+			</section>
+		</div>
+
+		<!-- History -->
+		<section class="rounded-2xl border border-base-200 p-4 dark:border-base-800">
+			<div class="mb-2 flex items-center">
+				<h2 class="font-medium">{$i18n.t('History')}</h2>
+				{#if history.length}
+					<button class="ml-auto text-sm underline" disabled={busy || running} on:click={clearAll}
+						>{$i18n.t('Clear history')}</button
+					>
+				{/if}
+			</div>
+			<p class="mb-2 text-xs text-base-500">
+				{$i18n.t(
+					'History keeps what was done, not screenshots, and typed text is kept only as a length.'
+				)}
+			</p>
+			{#each history as task (task.id)}
+				<div
+					class="flex items-center gap-2 border-t border-base-200 py-2 text-sm dark:border-base-800"
+				>
+					<span class="rounded-full px-2 py-0.5 text-xs {tone(task.status)}"
+						>{$i18n.t(STATE_LABEL[task.status] ?? task.status)}</span
+					>
+					<button
+						class="min-w-0 flex-1 truncate text-left hover:underline"
+						on:click={() => openTask(task.id)}>{task.goal}</button
+					>
+					<span class="hidden text-xs text-base-500 sm:inline">{when(task.created_at)}</span>
+					<button
+						class="text-xs text-red-600 underline"
+						disabled={busy || (running && active?.id === task.id)}
+						on:click={() => remove(task.id)}>{$i18n.t('Delete')}</button
+					>
+				</div>
+			{:else}
+				<p class="text-sm text-base-500">{$i18n.t('No tasks yet.')}</p>
+			{/each}
+		</section>
+	</div>
+</div>

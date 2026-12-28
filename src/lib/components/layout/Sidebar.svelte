@@ -122,6 +122,7 @@
 	import CalendarIcon from './Sidebar/icons/Calendar.svelte';
 	import ClockIcon from './Sidebar/icons/Clock.svelte';
 	import CodeIcon from './Sidebar/icons/Code.svelte';
+	import ComputerIcon from '$lib/components/icons/Computer.svelte';
 	import EditPencilIcon from './Sidebar/icons/EditPencil.svelte';
 	import NotesIcon from './Sidebar/icons/Notes.svelte';
 	import SearchIcon from './Sidebar/icons/Search.svelte';
@@ -427,11 +428,15 @@
 		folderRegistry[folder.id]?.setFolderItems?.(false, false);
 	};
 
-	$: pinnedItems = [...new Set(['home', ...($settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS)])];
+	$: pinnedItems = [
+		...new Set(['home', 'computer-use', ...($settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS)])
+	];
 
 	$: isMenuItemVisible = (id) => {
 		switch (id) {
 			case 'home':
+				return ['admin', 'user'].includes($user?.role ?? '');
+			case 'computer-use':
 				return ['admin', 'user'].includes($user?.role ?? '');
 			case 'notes':
 				return (
@@ -467,6 +472,11 @@
 	const getMenuItemMeta = (id) => {
 		const items = {
 			home: { label: 'Cowork Home', href: '/home', iconType: 'workspace' },
+			'computer-use': {
+				label: 'Computer Use (Beta)',
+				href: '/computer-use',
+				iconType: 'computer'
+			},
 			notes: { label: $i18n.t('Notes'), href: '/notes', iconType: 'note' },
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
@@ -1420,6 +1430,8 @@
 												<CalendarIcon className="size-4" strokeWidth="1.5" />
 											{:else if itemId === 'playground'}
 												<CodeIcon className="size-4" strokeWidth="1.5" />
+											{:else if itemId === 'computer-use'}
+												<ComputerIcon className="size-4" strokeWidth="1.5" />
 											{/if}
 										</div>
 									</a>
@@ -1662,6 +1674,8 @@
 													<CalendarIcon className="size-4" strokeWidth="1.5" />
 												{:else if itemId === 'playground'}
 													<CodeIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'computer-use'}
+													<ComputerIcon className="size-4" strokeWidth="1.5" />
 												{/if}
 											</div>
 
