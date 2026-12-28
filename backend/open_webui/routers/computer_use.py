@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import time
 from typing import Literal
 from uuid import uuid4
@@ -22,10 +23,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing_extensions import Annotated
 
+from open_webui.env import DATA_DIR, STATIC_DIR
 from open_webui.internal.db import get_async_db, get_async_session
-from open_webui.models.computer_use import ComputerUseAction, ComputerUseTask
+from open_webui.models.computer_use import ComputerUseAction, ComputerUseDevice, ComputerUseTask
 from open_webui.utils.auth import get_verified_user
-from open_webui.utils.computer_use import mcp
+from open_webui.utils.computer_use import devices, mcp
 from open_webui.utils.computer_use.actions import ActionError, assess_risk, redact_action, validate_action
 from open_webui.utils.computer_use.engine import (
     MODES,
@@ -88,6 +90,41 @@ class ConfirmForm(BaseModel):
 # ------------------------------------------------------------------ status and pairing
 
 
+# Where the page sends people to get the Windows app. A copy served by this Zea server wins; otherwise the public
+# release. Set ZEA_AGENT_DOWNLOAD_URL to point somewhere else (for example an internal file share).
+DEFAULT_AGENT_DOWNLOAD = 'https://github.com/yeswanthurl36/zea-cowork/releases/download/zea-agent-latest/ZeaAgent.exe'
+
+
+def _local_agent_app():
+    """The Windows app if this server has a copy: shipped with it, or placed in the data folder by the owner."""
+    for folder in (STATIC_DIR / 'zea-agent', DATA_DIR / 'zea-agent'):
+        if (folder / 'ZeaAgent.exe').is_file():
+            return folder / 'ZeaAgent.exe'
+    return None
+
+
+def agent_download_url() -> str:
+    if _local_agent_app() is not None:
+        return '/api/v1/computer-use/agent/download'
+    return os.environ.get('ZEA_AGENT_DOWNLOAD_URL') or DEFAULT_AGENT_DOWNLOAD
+
+
+@router.get('/agent/download')
+async def download_agent_app():
+    """The Windows app. Public on purpose: it is the same program for everyone and contains no secrets."""
+    from fastapi.responses import FileResponse
+
+    path = _local_agent_app()
+    if path is None:
+        raise HTTPException(404, 'This server does not have a copy of the app.')
+    return FileResponse(
+        path,
+        filename='ZeaAgent.exe',
+        media_type='application/vnd.microsoft.portable-executable',
+        headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'},
+    )
+
+
 @router.get('/status')
 async def status(user=Depends(get_verified_user)):
     agent = hub.agent_for(user.id)
@@ -112,6 +149,7 @@ async def status(user=Depends(get_verified_user)):
             else {'connected': False}
         ),
         'active_task_id': run.task_id if run and not run.finished else None,
+        'agent_download_url': agent_download_url(),
     }
 
 
@@ -136,6 +174,94 @@ async def disconnect_agent(user=Depends(get_verified_user)):
     return {'ok': True}
 
 
+# ------------------------------------------------------------------ paired computers
+
+
+async def _issue_device(user_id: str, name: str):
+    """Remember a newly paired computer. Returns (device_id, token); only a hash of the token is stored."""
+    now = int(time.time())
+    token = devices.new_token()
+    device_id = str(uuid4())
+    async with get_async_db() as db:
+        existing = (
+            await db.execute(
+                select(ComputerUseDevice.id, ComputerUseDevice.created_at).where(ComputerUseDevice.owner_id == user_id)
+            )
+        ).all()
+        drop = devices.devices_to_drop([(row[0], row[1]) for row in existing])
+        if drop:
+            await db.execute(delete(ComputerUseDevice).where(ComputerUseDevice.id.in_(drop)))
+        db.add(
+            ComputerUseDevice(
+                id=device_id,
+                owner_id=user_id,
+                name=name,
+                token_hash=devices.hash_token(token),
+                created_at=now,
+                last_seen=now,
+            )
+        )
+        await db.commit()
+    return device_id, token
+
+
+async def _device_owner(token: str):
+    """(user_id, device_id) for a device token that is still valid, else (None, None)."""
+    async with get_async_db() as db:
+        device = (
+            await db.scalars(select(ComputerUseDevice).where(ComputerUseDevice.token_hash == devices.hash_token(token)))
+        ).first()
+        if device is None:
+            return None, None
+        device.last_seen = int(time.time())
+        await db.commit()
+        return device.owner_id, device.id
+
+
+@router.get('/devices')
+async def list_devices(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    rows = (
+        await db.scalars(
+            select(ComputerUseDevice)
+            .where(ComputerUseDevice.owner_id == user.id)
+            .order_by(ComputerUseDevice.created_at.desc())
+        )
+    ).all()
+    online = hub.agent_for(user.id)
+    online_id = online.info.get('device_id') if online else None
+    return [
+        {
+            'id': d.id,
+            'name': d.name,
+            'created_at': d.created_at,
+            'last_seen': d.last_seen,
+            'connected': d.id == online_id,
+        }
+        for d in rows
+    ]
+
+
+@router.delete('/devices/{device_id}', status_code=204)
+async def forget_device(device_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    """Forget a computer: its token stops working immediately and it is disconnected if it is online."""
+    device = (
+        await db.scalars(
+            select(ComputerUseDevice).where(ComputerUseDevice.id == device_id, ComputerUseDevice.owner_id == user.id)
+        )
+    ).first()
+    if device is None:
+        raise HTTPException(404, 'Computer not found.')
+    await db.delete(device)
+    await db.commit()
+    agent = hub.connections.get(user.id)
+    if agent and agent.info.get('device_id') == device_id:
+        hub.detach(agent)
+        try:
+            await agent.ws.close(code=4401)
+        except Exception:
+            pass
+
+
 # ------------------------------------------------------------------ the desktop agent's websocket
 
 
@@ -152,10 +278,18 @@ async def agent_connect(ws: WebSocket):
         hello = json.loads(await asyncio.wait_for(ws.receive_text(), 10))
         if hello.get('type') != 'hello' or hello.get('version') != 1:
             raise ValueError('Unsupported agent handshake')
-        user_id = hub.claim(hello.get('code'))
+        user_id, device_id, new_token = None, None, None
+        if hello.get('code'):
+            user_id = hub.claim(hello.get('code'))
+            if user_id:
+                device_id, new_token = await _issue_device(user_id, str(hello.get('name') or 'Desktop')[:100])
+        elif devices.valid_token_shape(hello.get('device_token')):
+            user_id, device_id = await _device_owner(hello['device_token'])
         if not user_id:
             await asyncio.sleep(1)  # slows guessing
-            await ws.send_json({'type': 'error', 'error': 'Invalid or expired pairing code'})
+            await ws.send_json(
+                {'type': 'error', 'error': 'Invalid or expired pairing code, or this computer was removed in Zea'}
+            )
             await ws.close(code=4401)
             return
         from open_webui.models.users import Users
@@ -168,10 +302,12 @@ async def agent_connect(ws: WebSocket):
             'name': str(hello.get('name') or 'Desktop')[:100],
             'os': str(hello.get('os') or '')[:60],
             'screen': hello.get('screen') if isinstance(hello.get('screen'), dict) else None,
+            'device_id': device_id,
         }
         connection = AgentConnection(ws, user_id, info)
         hub.attach(connection)
-        await ws.send_json({'type': 'ready'})
+        # A new device token is sent once, only on the connection that was just paired.
+        await ws.send_json({'type': 'ready', **({'device_token': new_token} if new_token else {})})
         while True:
             # The agent sends a heartbeat every 15 seconds; silence means it is gone.
             text = await asyncio.wait_for(ws.receive_text(), 60)

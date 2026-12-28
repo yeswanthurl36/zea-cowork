@@ -12,3 +12,7 @@
 - **Screenshots** are held in memory only and not stored. History keeps action descriptions; typed text is kept only as a character count.
 - **Emergency stops:** Stop button, "Stop everything", the mouse in the top-left corner, Ctrl+C in the agent window, or moving the mouse yourself during a task. There is no global hotkey yet.
 - **Not built yet:** voice and Live mode, MCP server, OCR and UI Automation element finding (the model currently works from the screenshot and window titles), diagnostics dashboard, macOS and Linux.
+- **The Windows app is not code-signed yet.** Windows SmartScreen shows a notice on first run ("More info", then "Run anyway"), and some antivirus programs are suspicious of any program that can control the mouse and keyboard, including this one. Signing needs a code-signing certificate.
+- **The saved device token is a file on the PC** (`%USERPROFILE%\\.zea-agent\\device.json`). It is not encrypted. Anyone who can read the user's files can connect as that computer until it is removed in Zea.
+- **The packaged app has been tested on one Windows PC**, against a fake Zea server and by its own self-check. It has not yet been run against your real server end to end, or on other Windows versions.
+- **Up to 5 computers per account.** Pairing a sixth removes the oldest.

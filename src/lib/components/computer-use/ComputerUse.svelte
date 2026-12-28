@@ -7,6 +7,9 @@
 		clearHistory,
 		confirmAction,
 		createPairingCode,
+		forgetDevice,
+		listDevices,
+		type Device,
 		deleteTask,
 		disconnectAgent,
 		getStatus,
@@ -68,6 +71,9 @@
 	let busy = false;
 
 	let pairingCode = '';
+	let devices: Device[] = [];
+	let waitingForApp = false;
+	let waitingTimer: ReturnType<typeof setTimeout> | undefined;
 	let pairingLeft = 0;
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let countdown: ReturnType<typeof setInterval> | undefined;
@@ -119,6 +125,31 @@
 		}
 	}
 
+	async function loadDevices() {
+		try {
+			devices = await listDevices();
+		} catch {
+			devices = [];
+		}
+	}
+
+	async function removeDevice(device: Device) {
+		if (
+			!window.confirm(
+				$i18n.t('Remove "{{name}}"? It will disconnect and must be connected again.', {
+					name: device.name
+				})
+			)
+		)
+			return;
+		await act(async () => {
+			await forgetDevice(device.id);
+			await loadDevices();
+			await refresh();
+		});
+	}
+
+	/** One click: make a one-time code and open the Zea Desktop Agent app with it. */
 	async function pair() {
 		await act(async () => {
 			const { code, expires_in } = await createPairingCode();
@@ -132,7 +163,20 @@
 					clearInterval(countdown);
 				}
 			}, 1000);
+			waitingForApp = true;
+			clearTimeout(waitingTimer);
+			waitingTimer = setTimeout(() => (waitingForApp = false), 60000);
+			// The installed app registers this link with Windows; the browser asks once before opening it.
+			const link = document.createElement('a');
+			link.href = `zea-agent://pair?server=${encodeURIComponent(window.location.origin)}&code=${code}`;
+			link.click();
 		});
+	}
+
+	$: if (agentOnline) {
+		waitingForApp = false;
+		pairingCode = '';
+		loadDevices();
 	}
 
 	async function start() {
@@ -336,6 +380,7 @@
 
 	onMount(async () => {
 		await refresh();
+		await loadDevices();
 		await loadHistory().catch(() => {});
 		schedule();
 	});
@@ -344,6 +389,7 @@
 		if (voiceSupported) window.speechSynthesis.cancel();
 		clearInterval(timer);
 		clearInterval(countdown);
+		clearTimeout(waitingTimer);
 	});
 
 	$: shown = viewing ?? active;
@@ -438,13 +484,61 @@
 					>
 				{/if}
 			</div>
-			{#if !agentOnline && pairingCode}
-				<ol class="mt-4 list-decimal space-y-2 pl-5 text-sm">
+			{#if !agentOnline && waitingForApp}
+				<div class="mt-4 rounded-xl bg-base-100 p-3 text-sm dark:bg-base-900">
+					<p class="font-medium">{$i18n.t('Waiting for the Zea Desktop Agent app…')}</p>
+					<p class="mt-1 text-xs text-base-600 dark:text-base-300">
+						{$i18n.t(
+							'Your browser may ask to open "Zea Desktop Agent": choose Open. The app then asks you once to confirm and connects by itself.'
+						)}
+					</p>
+					<p class="mt-2 text-xs">
+						{$i18n.t('Nothing opened? The app is not installed on this computer yet.')}
+						<a
+							class="ml-1 rounded-lg bg-base-900 px-2 py-1 font-medium text-white dark:bg-white dark:text-base-900"
+							href={status?.agent_download_url ?? '/api/v1/computer-use/agent/download'}
+							download>{$i18n.t('Download Zea Desktop Agent (Windows)')}</a
+						>
+					</p>
+					<p class="mt-2 text-xs text-base-500">
+						{$i18n.t(
+							'After installing, double-click it once, then press Connect this computer again. Windows may show a SmartScreen notice because the app is new: choose More info, then Run anyway.'
+						)}
+					</p>
+				</div>
+			{/if}
+			{#if devices.length}
+				<div class="mt-4">
+					<p class="text-xs font-medium text-base-500">
+						{$i18n.t('Computers connected to your account')}
+					</p>
+					<ul class="mt-1 space-y-1">
+						{#each devices as device (device.id)}
+							<li class="flex items-center gap-2 text-sm">
+								<span
+									class="size-2 rounded-full {device.connected ? 'bg-green-500' : 'bg-base-400'}"
+								></span>
+								<span class="min-w-0 flex-1 truncate">{device.name}</span>
+								<span class="hidden text-xs text-base-500 sm:inline"
+									>{$i18n.t('last seen')} {when(device.last_seen)}</span
+								>
+								<button
+									class="text-xs text-red-600 underline"
+									disabled={busy || running}
+									on:click={() => removeDevice(device)}>{$i18n.t('Remove')}</button
+								>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+			<details class="mt-3 text-xs text-base-500">
+				<summary class="cursor-pointer"
+					>{$i18n.t('Advanced: run the agent from a terminal instead')}</summary
+				>
+				<ol class="mt-2 list-decimal space-y-1 pl-5">
 					<li>
-						{$i18n.t('Install Python 3.10 or newer on the computer you want Zea to use (Windows).')}
-					</li>
-					<li>
-						{$i18n.t('Download the agent:')}
+						{$i18n.t('Download')}
 						<a class="underline" href="/static/zea-agent/zea_agent.py" download>zea_agent.py</a>
 						·
 						<a class="underline" href="/static/zea-agent/requirements.txt" download
@@ -452,18 +546,11 @@
 						>
 					</li>
 					<li>
-						{$i18n.t('In a terminal, run:')}
-						<pre
-							class="mt-1 overflow-x-auto rounded-lg bg-base-100 p-2 text-xs dark:bg-base-900">pip install -r requirements.txt
-python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
+						<code>pip install -r requirements.txt</code>, {$i18n.t('then')}
+						<code>python zea_agent.py --server {serverUrl} --code {pairingCode || 'CODE'}</code>
 					</li>
 				</ol>
-				<p class="mt-2 text-xs text-base-500">
-					{$i18n.t('This code works once and expires in {{seconds}} seconds.', {
-						seconds: pairingLeft
-					})}
-				</p>
-			{/if}
+			</details>
 		</section>
 
 		<div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

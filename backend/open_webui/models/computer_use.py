@@ -37,3 +37,19 @@ class ComputerUseAction(Base):
     error = Column(Text, nullable=True)
     created_at = Column(BigInteger, nullable=False)
     __table_args__ = (Index('ix_computer_use_action_task', 'task_id'),)
+
+
+class ComputerUseDevice(Base):
+    """A computer the user has paired. Only a hash of its token is kept."""
+
+    __tablename__ = 'computer_use_device'
+    id = Column(String(36), primary_key=True)
+    owner_id = Column(String, nullable=False)
+    name = Column(String(100), nullable=False)
+    token_hash = Column(String(64), nullable=False)
+    created_at = Column(BigInteger, nullable=False)
+    last_seen = Column(BigInteger, nullable=False)
+    __table_args__ = (
+        Index('ix_computer_use_device_owner', 'owner_id'),
+        Index('uq_computer_use_device_token', 'token_hash', unique=True),
+    )

@@ -106,17 +106,32 @@ Type YES to accept, or anything else to quit.
 """
 
 
-def ensure_consent(server: str, accept: bool) -> None:
-    """The user must accept the disclosure once per server before any frame is sent."""
+def _consent_path():
     import pathlib
 
-    folder = pathlib.Path.home() / '.zea-agent'
-    path = folder / 'consent.json'
+    return pathlib.Path.home() / '.zea-agent' / 'consent.json'
+
+
+def consent_given(server: str) -> bool:
+    try:
+        return server in json.loads(_consent_path().read_text()).get('servers', [])
+    except Exception:
+        return False
+
+
+def record_consent(server: str) -> None:
+    path = _consent_path()
     try:
         accepted = json.loads(path.read_text()).get('servers', [])
     except Exception:
         accepted = []
-    if server in accepted:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({'servers': accepted + [server], 'accepted_at': int(time.time())}))
+
+
+def ensure_consent(server: str, accept: bool) -> None:
+    """The user must accept the disclosure once per server before any frame is sent (terminal version)."""
+    if consent_given(server):
         return
     if not accept:
         if not sys.stdin or not sys.stdin.isatty():
@@ -124,8 +139,7 @@ def ensure_consent(server: str, accept: bool) -> None:
         print(CONSENT_TEXT)
         if input('> ').strip().upper() != 'YES':
             raise SystemExit('Not accepted. Nothing was captured or sent.')
-    folder.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({'servers': accepted + [server], 'accepted_at': int(time.time())}))
+    record_consent(server)
 
 
 class Desktop:
@@ -597,8 +611,27 @@ class Desktop:
         time.sleep(1.5)
 
 
-async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | None):
+class AgentRefused(Exception):
+    """The server answered but would not accept this computer (bad code, expired, or removed in Zea)."""
+
+
+async def run(
+    server: str,
+    code: str | None,
+    name: str,
+    insecure: bool,
+    ca_file: str | None,
+    device_token: str | None = None,
+    on_status=None,
+    on_token=None,
+    stop: threading.Event | None = None,
+):
+    """Connect once and serve commands until the connection ends or `stop` is set.
+
+    Pair with a one-time `code`, or reconnect with the `device_token` the server handed out when pairing."""
     import websockets
+
+    say = on_status or log
 
     base = server.rstrip('/')
     if base.startswith('http://localhost'):
@@ -624,14 +657,14 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
             asyncio.run_coroutine_threadsafe(emergency['ws'].send(json.dumps({'type': 'emergency_stop'})), loop)
 
     threading.Thread(target=watch_escape, args=(esc_twice, stop_watch), daemon=True).start()
-    log(f'Connecting to {base} ...')
+    say(f'Connecting to {base} ...')
     async with websockets.connect(url, ssl=context, max_size=8 * 1024 * 1024, ping_interval=20) as ws:
         await ws.send(
             json.dumps(
                 {
                     'type': 'hello',
                     'version': VERSION,
-                    'code': code,
+                    **({'code': code} if code else {'device_token': device_token}),
                     'name': name,
                     'os': platform.platform(),
                     'screen': {'width': desktop.width, 'height': desktop.height},
@@ -640,9 +673,17 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
         )
         first = json.loads(await ws.recv())
         if first.get('type') != 'ready':
-            raise SystemExit(f'The server refused the connection: {first.get("error", "unknown error")}')
+            raise AgentRefused(first.get('error', 'unknown error'))
+        if first.get('device_token') and on_token:
+            on_token(first['device_token'])
         emergency['ws'] = ws
-        log('Connected. Zea can now see this screen when you start a task. Press Esc twice or Ctrl+C to stop.')
+        say('Connected. Zea can use this computer while a task runs. Press Esc twice to stop everything.')
+
+        async def watch_stop():
+            while stop is not None and not stop.is_set():
+                await asyncio.sleep(0.3)
+            if stop is not None:
+                await ws.close()
 
         async def heartbeat():
             while True:
@@ -650,6 +691,7 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
                 await ws.send(json.dumps({'type': 'heartbeat'}))
 
         beat = asyncio.create_task(heartbeat())
+        stopper = asyncio.create_task(watch_stop()) if stop is not None else None
         try:
             async for raw in ws:
                 message = json.loads(raw)
@@ -683,8 +725,10 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
                 await ws.send(json.dumps({'type': 'reply', 'id': message.get('id'), **reply}))
         finally:
             beat.cancel()
+            if stopper:
+                stopper.cancel()
             stop_watch.set()
-    log('Disconnected.')
+    say('Disconnected.')
 
 
 def main():
@@ -703,6 +747,8 @@ def main():
         asyncio.run(run(args.server, args.code.strip().upper(), args.name, args.insecure, args.ca_file))
     except KeyboardInterrupt:
         log('Stopped.')
+    except AgentRefused as exc:
+        raise SystemExit(f'The server refused this computer: {exc}')
     except Exception as exc:
         raise SystemExit(f'Could not connect: {type(exc).__name__}: {exc}')
 

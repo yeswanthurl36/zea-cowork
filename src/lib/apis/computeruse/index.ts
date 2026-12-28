@@ -23,6 +23,14 @@ export type Status = {
 	unsupported_modes: Record<string, string>;
 	agent: AgentStatus;
 	active_task_id: string | null;
+	agent_download_url?: string;
+};
+export type Device = {
+	id: string;
+	name: string;
+	created_at: number;
+	last_seen: number;
+	connected: boolean;
 };
 export type TaskSummary = {
 	id: string;
@@ -131,6 +139,8 @@ export const checkModel = (model_id: string) =>
 export const getDiagnostics = () => request<Diagnostics>('/diagnostics');
 
 export const getStatus = () => request<Status>('/status');
+export const listDevices = () => request<Device[]>('/devices');
+export const forgetDevice = (id: string) => request<void>(`/devices/${id}`, 'DELETE');
 export const createPairingCode = () =>
 	request<{ code: string; expires_in: number }>('/pair', 'POST');
 export const disconnectAgent = () => request<{ ok: boolean }>('/agent/disconnect', 'POST');

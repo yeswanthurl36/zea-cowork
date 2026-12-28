@@ -1,0 +1,66 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Zea Desktop Agent: builds the Windows app (ZeaAgent.exe) and publishes it as a release asset.
+# The Computer Use page links to it, so people can install with a double-click and no Python or terminal.
+# ─────────────────────────────────────────────────────────────────────────────
+name: Windows agent
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/open_webui/static/zea-agent/**'
+      - 'scripts/zea-agent/**'
+      - '.github/workflows/agent.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: agent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ZeaAgent.exe
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5.1.0
+
+      - uses: actions/setup-python@v6.3.0
+        with:
+          python-version: '3.12'
+
+      - name: Build the app
+        shell: pwsh
+        run: ./scripts/zea-agent/build.ps1
+
+      # The runner has no real desktop, so this is informational: it shows whether the packaged app starts.
+      - name: Start-up check
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $p = Start-Process dist\ZeaAgent.exe -ArgumentList '--selftest' -Wait -PassThru
+          "exit code: $($p.ExitCode)"
+          if (Test-Path "$env:USERPROFILE\.zea-agent\selftest.json") { Get-Content "$env:USERPROFILE\.zea-agent\selftest.json" }
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ZeaAgent
+          path: dist/ZeaAgent.exe
+          if-no-files-found: error
+
+      - name: Publish to the zea-agent-latest release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view zea-agent-latest *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create zea-agent-latest --prerelease --title "Zea Desktop Agent (latest build)" --notes "The Windows app for Zea Computer Use. Double-click it, then press Connect this computer in Zea. Built from ${{ github.sha }}. Windows may show a SmartScreen notice because the app is new: choose More info, then Run anyway."
+          } else {
+            gh release edit zea-agent-latest --notes "The Windows app for Zea Computer Use. Double-click it, then press Connect this computer in Zea. Built from ${{ github.sha }}. Windows may show a SmartScreen notice because the app is new: choose More info, then Run anyway."
+          }
+          gh release upload zea-agent-latest dist\ZeaAgent.exe --clobber
