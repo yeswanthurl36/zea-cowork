@@ -198,6 +198,7 @@ class TaskRunner:
         verify_call=None,
         ocr=None,
         excluded_apps=(),
+        confirm_window=False,
     ):
         """model_call plans and reads the screen; verify_call (the "decision" role) checks results and defaults to
         model_call; ocr is an optional `await ocr(image_b64) -> [{'text','x','y'}]` for windows without UI data."""
@@ -209,6 +210,8 @@ class TaskRunner:
         self._text_only: list = []  # model callers that refused an image
         self.ocr = ocr
         self.excluded = [str(a).lower() for a in excluded_apps if str(a).strip()]
+        # When one application is chosen, show the user which window was found and ask before anything is sent on.
+        self.confirm_window = confirm_window
         self.confirm_every, self.max_steps = confirm_every, max_steps
         self.max_seconds, self._started = max_seconds, None
         self.state = 'queued'
@@ -355,6 +358,8 @@ class TaskRunner:
             await self._set('running')
             self._started = time.monotonic()
             obs = await self._observe()
+            if self.confirm_window and not await self._approve_window(obs):
+                return {'status': self.state, 'summary': self.summary}
             instant = parse_instant(self.goal) if self.mode in ('dry_run', 'drive') else None
             if instant:
                 await self._instant(instant, obs)
@@ -518,7 +523,23 @@ class TaskRunner:
         ) + ' (Guide mode: nothing was done for you.)'
         await self._set('completed', summary=self.summary)
 
-    async def _confirm(self, action_id, action, reason) -> bool:
+    async def _approve_window(self, obs) -> bool:
+        """The window that was matched may already hold the user's own content (notes, mail, keys). Before any model
+        sees it, say which window it is and let the user decide."""
+        title = str(obs.get('active_window') or 'the chosen window')[:120]
+        approved = await self._confirm(
+            str(uuid4()),
+            {'kind': 'wait', 'seconds': 1},
+            'It may already contain your own content. Its picture will be sent to the AI model you chose. '
+            'Approve only if this is the window you meant.',
+            description=f'work inside the window "{title}"',
+        )
+        if not approved:
+            self.summary = 'Stopped: you did not approve using that window, so nothing was sent to any model.'
+            await self._set('stopped', summary=self.summary)
+        return approved
+
+    async def _confirm(self, action_id, action, reason, description=None) -> bool:
         future = asyncio.get_running_loop().create_future()
         self._confirmations[action_id] = future
         await self._set('waiting_confirmation', action_id=action_id, reason=reason)
@@ -527,7 +548,7 @@ class TaskRunner:
                 'type': 'confirmation',
                 'id': action_id,
                 'action': redact_action(action),
-                'description': _describe(action),
+                'description': description or _describe(action),
                 'reason': reason,
             }
         )

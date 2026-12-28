@@ -4791,7 +4791,7 @@
 	"The screenshot is sent to this model through your existing connection.": "",
 	"The URL appears once saved.": "URL akan muncul setelah disimpan.",
 	"The voice model chooses when to play a gesture using its name and description.": "Model suara memilih kapan memutar gestur berdasarkan nama dan deskripsinya.",
-	"The window must be open and not minimized. Only that window is captured, even if other windows cover it.": "",
+	"The window must be open and not minimized. Only that window is captured, even if other windows cover it. If it already holds your own content, Zea shows you the window and asks before anything is sent to the AI model.": "",
 	"There was an error syncing your stats. Please try again.": "Terjadi kesalahan saat menyinkronkan statistik Anda. Silakan coba lagi.",
 	"These settings are read from environment variables and cannot be edited here while {{ENV_VAR}} is disabled.": "Pengaturan ini dibaca dari variabel lingkungan dan tidak dapat diedit di sini selama {{ENV_VAR}} dinonaktifkan.",
 	"thinking, output_config": "thinking, output_config",

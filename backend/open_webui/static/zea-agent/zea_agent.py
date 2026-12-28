@@ -59,6 +59,17 @@ def log(message: str) -> None:
     print(time.strftime('%H:%M:%S'), message, flush=True)
 
 
+def texts_match(actual: str, wanted: str, typed: str) -> bool:
+    """Did the control keep the text? Apps return text with different line endings and trailing blanks than were
+    set (Windows 11 Notepad does), so compare the way a person would: same words, ignoring line-ending style."""
+
+    def norm(value: str) -> str:
+        return (value or '').replace('\r\n', '\n').replace('\r', '\n').rstrip()
+
+    actual, wanted, typed = norm(actual), norm(wanted), norm(typed)
+    return actual == wanted or (bool(typed) and actual.endswith(typed))
+
+
 class DoublePress:
     """Detects a key pressed twice within a window of time. Fed the key state every few milliseconds."""
 
@@ -521,7 +532,7 @@ class Desktop:
             wanted = (pattern.Value or '') + text
             pattern.SetValue(wanted)
             time.sleep(0.2)
-            if (pattern.Value or '') != wanted:
+            if not texts_match(pattern.Value or '', wanted, text):
                 return {'ok': False, 'error': 'background_unsupported: the control ignored the text'}
             return {'ok': True}
         except Exception as exc:

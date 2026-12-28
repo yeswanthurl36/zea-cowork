@@ -462,6 +462,53 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('"Notepad" is not open', result['summary'])
         self.assertNotIn('RuntimeError', result['summary'])
 
+    async def test_a_chosen_window_is_shown_and_approved_before_any_model_sees_it(self):
+        agent = FakeAgent(window='*Demo access key - Notepad')
+        model = ScriptedModel(act(kind='finish', success=True, summary='done'), VERIFIED)
+        events, seen = [], {}
+
+        async def emit(event):
+            events.append(event)
+            if event['type'] == 'confirmation':
+                seen['calls_when_asked'] = len(model.calls)
+                seen['description'] = event['description']
+                holder['r'].confirm(event['id'], True)
+
+        holder = {}
+        runner = holder['r'] = TaskRunner('x', 'background', agent, model, emit, confirm_window=True)
+        self.assertEqual((await runner.run())['status'], 'completed')
+        self.assertEqual(seen['calls_when_asked'], 0, 'the picture must not reach a model before the user approves')
+        self.assertIn('Demo access key', seen['description'])
+        self.assertTrue(
+            any('already contain your own content' in e['reason'] for e in events if e['type'] == 'confirmation')
+        )
+
+    async def test_declining_the_window_sends_nothing_anywhere(self):
+        agent = FakeAgent(window='*Notes - Notepad')
+        model = ScriptedModel(act(kind='finish', success=True, summary='done'))
+        holder = {}
+
+        async def emit(event):
+            if event['type'] == 'confirmation':
+                holder['r'].confirm(event['id'], False)
+
+        runner = holder['r'] = TaskRunner('x', 'drive', agent, model, emit, confirm_window=True)
+        result = await runner.run()
+        self.assertEqual(result['status'], 'stopped')
+        self.assertIn('nothing was sent to any model', result['summary'])
+        self.assertEqual((model.calls, agent.executed), ([], []))
+
+    async def test_no_window_question_when_no_application_was_chosen(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='finish', success=True, summary='done'), VERIFIED)
+        events = []
+
+        async def emit(event):
+            events.append(event)
+
+        await TaskRunner('x', 'drive', agent, model, emit).run()
+        self.assertFalse(any(e['type'] == 'confirmation' for e in events))
+
     async def test_unknown_modes_are_still_refused(self):
         with self.assertRaises(ValueError):
             TaskRunner('x', 'telepathy', FakeAgent(), ScriptedModel('{}'), lambda e: asyncio.sleep(0))

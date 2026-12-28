@@ -16,3 +16,4 @@
 - **The saved device token is a file on the PC** (`%USERPROFILE%\\.zea-agent\\device.json`). It is not encrypted. Anyone who can read the user's files can connect as that computer until it is removed in Zea.
 - **The packaged app has been tested on one Windows PC**, against a fake Zea server and by its own self-check. It has not yet been run against your real server end to end, or on other Windows versions.
 - **Up to 5 computers per account.** Pairing a sixth removes the oldest.
+- **Choosing an application does not make a window private by itself.** Zea uses the first open window whose title contains the text you typed. If that window already holds your content, the picture of it goes to the AI model you chose once you approve. Use a specific title (for example the document name), close windows you do not want matched, or add the application to the never-capture list.

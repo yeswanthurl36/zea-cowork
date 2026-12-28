@@ -4804,7 +4804,7 @@
 	"The screenshot is sent to this model through your existing connection.": "",
 	"The URL appears once saved.": "URL-ið verður víst, tá tað er goymt.",
 	"The voice model chooses when to play a gesture using its name and description.": "Røddarmodellið velur, nær ein rørsla skal spælast, út frá navni og lýsing hennara.",
-	"The window must be open and not minimized. Only that window is captured, even if other windows cover it.": "",
+	"The window must be open and not minimized. Only that window is captured, even if other windows cover it. If it already holds your own content, Zea shows you the window and asks before anything is sent to the AI model.": "",
 	"There was an error syncing your stats. Please try again.": "Ein villa kom fyri undir samstilling av hagtølunum. Royn aftur.",
 	"These settings are read from environment variables and cannot be edited here while {{ENV_VAR}} is disabled.": "Hesar stillingarnar verða lisnar úr umhvørvisvariablum og kunnu ikki redigerast her, meðan {{ENV_VAR}} er óvirkið.",
 	"thinking, output_config": "thinking, output_config",

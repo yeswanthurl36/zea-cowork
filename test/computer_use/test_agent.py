@@ -40,6 +40,23 @@ class DoublePressTests(unittest.TestCase):
         self.assertEqual(self.feed_sequence(events), [False, False, True, False, False, False])
 
 
+class ReadBackTests(unittest.TestCase):
+    def test_line_ending_differences_are_not_a_failure(self):
+        self.assertTrue(agent.texts_match('a\r\nb', 'a\nb', 'b'))
+        self.assertTrue(agent.texts_match('Dear Sir,\r\n\r\nThanks\r\n', 'Dear Sir,\n\nThanks', 'Thanks'))
+        self.assertTrue(agent.texts_match('old notes\rnew text  ', 'old notes\nnew text', 'new text'))
+
+    def test_the_typed_text_at_the_end_is_enough_when_the_app_reformats_the_rest(self):
+        self.assertTrue(agent.texts_match('Notes (reformatted)\nHello', 'Notes\nHello', 'Hello'))
+
+    def test_text_that_did_not_arrive_is_still_a_failure(self):
+        self.assertFalse(agent.texts_match('old notes', 'old notes\nHello', 'Hello'))
+        self.assertFalse(agent.texts_match('', 'Hello', 'Hello'))
+        self.assertFalse(agent.texts_match('Hello wor', 'Hello world', 'Hello world'))
+        self.assertFalse(agent.texts_match('something else entirely', 'a\nb', 'b'))
+        self.assertFalse(agent.texts_match('x', 'y', ''))
+
+
 class ConsentTests(unittest.TestCase):
     def test_consent_is_needed_once_per_server_and_remembered(self):
         with (

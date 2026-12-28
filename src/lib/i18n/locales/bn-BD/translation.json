@@ -4804,7 +4804,7 @@
 	"The screenshot is sent to this model through your existing connection.": "",
 	"The URL appears once saved.": "সংরক্ষণ করলে URL দেখা যাবে।",
 	"The voice model chooses when to play a gesture using its name and description.": "ভয়েস মডেল অঙ্গভঙ্গির নাম ও বিবরণ দেখে ঠিক করে কখন সেটি চালাবে।",
-	"The window must be open and not minimized. Only that window is captured, even if other windows cover it.": "",
+	"The window must be open and not minimized. Only that window is captured, even if other windows cover it. If it already holds your own content, Zea shows you the window and asks before anything is sent to the AI model.": "",
 	"There was an error syncing your stats. Please try again.": "আপনার পরিসংখ্যান সিঙ্ক করতে ত্রুটি হয়েছে। আবার চেষ্টা করুন।",
 	"These settings are read from environment variables and cannot be edited here while {{ENV_VAR}} is disabled.": "এই সেটিংসমূহ এনভায়রনমেন্ট ভেরিয়েবল থেকে পড়া হয় এবং {{ENV_VAR}} বন্ধ থাকলে এখানে পরিবর্তন করা যায় না।",
 	"thinking, output_config": "thinking, output_config",

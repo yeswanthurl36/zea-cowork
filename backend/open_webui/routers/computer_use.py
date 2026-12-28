@@ -664,6 +664,7 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
         verify_call=caller_for(decision_chain) if decision_chain else None,
         ocr=ocr if settings['use_ocr'] else None,
         excluded_apps=settings['excluded_apps'],
+        confirm_window=bool(target_app),
     )
     run = holder['run'] = ActiveRun(task_id, runner)
     run.metrics = metrics

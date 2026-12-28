@@ -4775,7 +4775,7 @@
 	"The screenshot is sent to this model through your existing connection.": "",
 	"The URL appears once saved.": "",
 	"The voice model chooses when to play a gesture using its name and description.": "語音模型會根據手勢的名稱與說明來決定播放時機。",
-	"The window must be open and not minimized. Only that window is captured, even if other windows cover it.": "",
+	"The window must be open and not minimized. Only that window is captured, even if other windows cover it. If it already holds your own content, Zea shows you the window and asks before anything is sent to the AI model.": "",
 	"There was an error syncing your stats. Please try again.": "同步使用統計資料時發生錯誤。請稍後重試。",
 	"These settings are read from environment variables and cannot be edited here while {{ENV_VAR}} is disabled.": "這些設定值由環境變數讀取；當 {{ENV_VAR}} 停用時，無法在此處編輯。",
 	"thinking, output_config": "thinking, output_config",

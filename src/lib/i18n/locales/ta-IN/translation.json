@@ -4804,7 +4804,7 @@
 	"The screenshot is sent to this model through your existing connection.": "",
 	"The URL appears once saved.": "சேமித்ததும் URL தோன்றும்.",
 	"The voice model chooses when to play a gesture using its name and description.": "சைகையின் பெயரையும் விளக்கத்தையும் பயன்படுத்தி அதை எப்போது இயக்க வேண்டும் என்பதைக் குரல் மாதிரி தேர்ந்தெடுக்கிறது.",
-	"The window must be open and not minimized. Only that window is captured, even if other windows cover it.": "",
+	"The window must be open and not minimized. Only that window is captured, even if other windows cover it. If it already holds your own content, Zea shows you the window and asks before anything is sent to the AI model.": "",
 	"There was an error syncing your stats. Please try again.": "உங்கள் புள்ளிவிவரங்களை ஒத்திசைப்பதில் பிழை. மீண்டும் முயற்சிக்கவும்.",
 	"These settings are read from environment variables and cannot be edited here while {{ENV_VAR}} is disabled.": "இந்த அமைப்புகள் சூழல் மாறிகளிலிருந்து படிக்கப்படுகின்றன, மேலும் {{ENV_VAR}} முடக்கப்பட்டிருக்கும்போது இங்கே திருத்த முடியாது.",
 	"thinking, output_config": "thinking, output_config",

@@ -4804,7 +4804,7 @@
 	"The screenshot is sent to this model through your existing connection.": "",
 	"The URL appears once saved.": "सहेजने के बाद URL दिखता है.",
 	"The voice model chooses when to play a gesture using its name and description.": "वॉइस मॉडल जेस्चर के नाम और विवरण के आधार पर तय करता है कि उसे कब चलाना है.",
-	"The window must be open and not minimized. Only that window is captured, even if other windows cover it.": "",
+	"The window must be open and not minimized. Only that window is captured, even if other windows cover it. If it already holds your own content, Zea shows you the window and asks before anything is sent to the AI model.": "",
 	"There was an error syncing your stats. Please try again.": "आपके आँकड़े सिंक करते समय त्रुटि हुई. कृपया फिर प्रयास करें.",
 	"These settings are read from environment variables and cannot be edited here while {{ENV_VAR}} is disabled.": "ये सेटिंग्स परिवेश वेरिएबल से पढ़ी जाती हैं और {{ENV_VAR}} अक्षम होने पर यहाँ संपादित नहीं की जा सकतीं.",
 	"thinking, output_config": "thinking, output_config",

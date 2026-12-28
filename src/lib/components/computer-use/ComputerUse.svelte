@@ -683,7 +683,7 @@
 							<span class="text-xs text-base-500">
 								{mode === 'background'
 									? $i18n.t(
-											'The window must be open and not minimized. Only that window is captured, even if other windows cover it.'
+											'The window must be open and not minimized. Only that window is captured, even if other windows cover it. If it already holds your own content, Zea shows you the window and asks before anything is sent to the AI model.'
 										)
 									: $i18n.t(
 											'Private mode: only that window is captured, and input is refused if it is not the window in front.'
