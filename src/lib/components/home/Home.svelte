@@ -23,6 +23,7 @@
 		exportReport,
 		deleteArtifact,
 		downloadArtifact,
+		copyArtifactForEmail,
 		type Task,
 		type TaskForm,
 		type TaskStatus,
@@ -961,7 +962,16 @@
 							>
 						</div>
 						<div class="actions">
-							<button
+							{#if ['xlsx', 'csv', 'docx'].includes(item.format)}<button
+									class="secondary"
+									disabled={busy}
+									title="Copy as a formatted table you can paste into an email"
+									on:click={() =>
+										action(async () => {
+											await copyArtifactForEmail(item);
+											toast.success('Copied. Paste it into your email.');
+										})}>Copy for email</button
+								>{/if}<button
 								class="secondary"
 								disabled={busy}
 								on:click={() => action(() => downloadArtifact(item))}>Download</button

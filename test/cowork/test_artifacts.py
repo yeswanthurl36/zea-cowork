@@ -287,6 +287,52 @@ class EodTemplateTests(unittest.TestCase):
             self.assertIsNone(parse_duration_minutes(text), text)
 
 
+class EmailCopyTests(unittest.TestCase):
+    def setUp(self):
+        from open_webui.utils.cowork_email import artifact_to_email
+
+        self.to_email = artifact_to_email
+        self.context = {'date': datetime.date(2026, 9, 23), 'name': 'Suriya M', 'id': 'URL 013', 'team': 'ZEA'}
+        self.schedule = {'start': datetime.time(10, 0), 'total_minutes': 480}
+
+    def eod(self):
+        return generate_artifact(
+            'EOD', EOD_CONTENT, 'xlsx', template=_eod_template(), context=self.context, schedule=self.schedule
+        )
+
+    def test_keeps_template_colours_and_values(self):
+        result = self.to_email(self.eod(), 'xlsx')
+        self.assertIn('background-color:#002060', result['html'])
+        self.assertIn('color:#ffffff', result['html'])
+        self.assertIn('23-09-2026', result['text'])
+        self.assertIn('Wednesday', result['text'])
+        self.assertIn('Login bug', result['html'])
+
+    def test_formula_columns_show_a_value(self):
+        # Working Hours is =End-Start in the template; a pasted email has no formulas.
+        lines = self.to_email(self.eod(), 'xlsx')['text'].splitlines()
+        header, first = lines[0].split('\t'), lines[1].split('\t')
+        hours = first[header.index('Working Hours')]
+        self.assertRegex(hours, r'^\d+:\d{2}$')
+        self.assertNotIn('=', hours)
+
+    def test_untrusted_text_is_escaped(self):
+        data = generate_artifact('x', 'Name\n<script>alert(1)</script>', 'xlsx')
+        html = self.to_email(data, 'xlsx')['html']
+        self.assertNotIn('<script>', html)
+        self.assertIn('&lt;script&gt;', html)
+
+    def test_csv_and_word(self):
+        csv_html = self.to_email(generate_artifact('x', 'A,B\n1,2', 'csv'), 'csv')['html']
+        self.assertIn('<table', csv_html)
+        doc = self.to_email(generate_artifact('Report', '# Findings\nSome text\n\nA | B\n1 | 2', 'docx'), 'docx')
+        self.assertIn('Some text', doc['text'])
+
+    def test_unsupported_format_is_a_clear_error(self):
+        with self.assertRaises(ValueError):
+            self.to_email(generate_artifact('x', 'A,B\n1,2', 'pdf'), 'pdf')
+
+
 class TemplateTests(unittest.TestCase):
     def build(self, content, template):
         return load_workbook(io.BytesIO(generate_artifact('Invoice', content, 'xlsx', template=template)))

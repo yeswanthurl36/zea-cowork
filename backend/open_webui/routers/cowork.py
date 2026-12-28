@@ -20,6 +20,7 @@ from open_webui.models.cowork import CoworkArtifact, CoworkReport, CoworkTask
 from open_webui.models.users import User
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.cowork_artifacts import MIME_TYPES, filename_for, generate_artifact
+from open_webui.utils.cowork_email import artifact_to_email
 
 router = APIRouter()
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -368,6 +369,20 @@ async def download_artifact(
             'X-Content-Type-Options': 'nosniff',
         },
     )
+
+
+@router.get('/artifacts/{artifact_id}/email')
+async def email_artifact(
+    artifact_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
+    """The file as email-ready HTML, so it can be pasted into Outlook or Gmail as a formatted table."""
+    item = await owned_artifact(db, user, artifact_id)
+    try:
+        return await run_in_threadpool(artifact_to_email, item.content, item.format)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(400, 'This file could not be prepared for email. Download it instead.') from exc
 
 
 @router.delete('/artifacts/{artifact_id}', status_code=204)

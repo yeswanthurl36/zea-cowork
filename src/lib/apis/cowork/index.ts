@@ -73,6 +73,48 @@ export const exportReport = (id: string, format: FileFormat) =>
 	request<Artifact>(`/reports/${id}/export`, 'POST', { format });
 export const deleteArtifact = (id: string) => request<void>(`/artifacts/${id}`, 'DELETE');
 
+/** Copy a generated file to the clipboard as a formatted table, ready to paste into an email. */
+export async function copyArtifactForEmail(item: Artifact) {
+	const response = await fetch(`${WEBUI_API_BASE_URL}/cowork/artifacts/${item.id}/email`, {
+		headers: { Authorization: `Bearer ${localStorage.token}` }
+	});
+	if (!response.ok) {
+		const detail = await response.json().catch(() => null);
+		throw new Error(detail?.detail || 'Unable to prepare this file for email.');
+	}
+	const { html, text } = (await response.json()) as { html: string; text: string };
+
+	if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+		try {
+			await navigator.clipboard.write([
+				new ClipboardItem({
+					'text/html': new Blob([html], { type: 'text/html' }),
+					'text/plain': new Blob([text], { type: 'text/plain' })
+				})
+			]);
+			return;
+		} catch {
+			// fall through to the selection-based copy below
+		}
+	}
+
+	// Plain-HTTP (LAN) pages have no async clipboard: copy a selected, rendered copy instead.
+	const holder = document.createElement('div');
+	holder.contentEditable = 'true';
+	holder.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+	holder.innerHTML = html;
+	document.body.appendChild(holder);
+	const range = document.createRange();
+	range.selectNodeContents(holder);
+	const selection = window.getSelection();
+	selection?.removeAllRanges();
+	selection?.addRange(range);
+	const copied = document.execCommand('copy');
+	selection?.removeAllRanges();
+	holder.remove();
+	if (!copied) throw new Error('Your browser blocked copying. Download the file instead.');
+}
+
 export async function downloadArtifact(item: Artifact) {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/cowork/artifacts/${item.id}/download`, {
 		headers: { Authorization: `Bearer ${localStorage.token}` }
