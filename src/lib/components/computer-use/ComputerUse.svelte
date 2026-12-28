@@ -542,7 +542,7 @@ python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
 					{#if visionKnown === false}
 						<span class="text-xs text-amber-700 dark:text-amber-300">
 							{$i18n.t(
-								'This model is not marked as able to read images. Pick a vision model, such as Gemini.'
+								'This model is not marked as able to read images. It will work from the list of controls and on-screen text only, which is less reliable. A vision model, such as Gemini, works best.'
 							)}
 						</span>
 					{:else}

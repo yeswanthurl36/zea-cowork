@@ -27,7 +27,13 @@ from open_webui.models.computer_use import ComputerUseAction, ComputerUseTask
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.computer_use import mcp
 from open_webui.utils.computer_use.actions import ActionError, assess_risk, redact_action, validate_action
-from open_webui.utils.computer_use.engine import MODES, TaskRunner, element_line, resolve_element
+from open_webui.utils.computer_use.engine import (
+    MODES,
+    ImageNotSupported,
+    TaskRunner,
+    element_line,
+    resolve_element,
+)
 from open_webui.utils.computer_use.mcp import ToolError
 from open_webui.utils.computer_use.hub import (
     MAX_REPLY_BYTES,
@@ -261,9 +267,7 @@ def _model_call_for(request: Request, user, model_id: str, metrics: Metrics | No
         except HTTPException as exc:
             detail = str(exc.detail)
             if 'image' in detail.lower():
-                raise RuntimeError(
-                    'This model cannot read images. Choose a vision-capable model, for example a Gemini model.'
-                ) from exc
+                raise ImageNotSupported('This model cannot read images.') from exc
             raise RuntimeError(f'The model request failed: {detail[:200]}') from exc
         if not isinstance(response, dict):
             raise RuntimeError('The model returned an unexpected response')

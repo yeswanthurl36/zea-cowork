@@ -4810,7 +4810,7 @@
 	"This knowledge base retrieves from a connected source. Open WebUI can query it, but cannot upload, sync, edit, delete, reset, or reindex its source data.": "Bu bilim bazasy baglanan çeşmeden maglumat alýar. Zea Cowork oňa sorag iberip bilýär, ýöne çeşmäniň maglumatlaryny ýükläp, sinhronlap, redaktirläp, öçürip, täzeden gurup ýa-da täzeden indeksläp bilmeýär.",
 	"This machine is deleted.": "Bu kompýuter öçüriler.",
 	"This machine is offline or not shared with you": "Bu kompýuter tora birikmedik ýa-da siziň bilen paýlaşylmadyk",
-	"This model is not marked as able to read images. Pick a vision model, such as Gemini.": "",
+	"This model is not marked as able to read images. It will work from the list of controls and on-screen text only, which is less reliable. A vision model, such as Gemini, works best.": "",
 	"This model is not publicly available. Please select another model.": "Bu model köpçülige elýeterli däl. Başga model saýlaň.",
 	"This option controls how long the model will stay loaded into memory following the request (default: 5m)": "Bu opsiýa haýyşdan soň modeliň ýatda näçe wagt ýüklenen ýagdaýda galjakdygyny dolandyrýar (nokatlaýyn: 5m)",
 	"This option controls how many tokens are preserved when refreshing the context. For example, if set to 2, the last 2 tokens of the conversation context will be retained. Preserving context can help maintain the continuity of a conversation, but it may reduce the ability to respond to new topics.": "Bu opsiýa kontekst täzelenende näçe tokeniň saklanýandygyny dolandyrýar. Mysal üçin, 2 bellenen bolsa, söhbet kontekstiniň soňky 2 tokeni saklanar. Konteksti saklamak söhbetiň dowamlylygyny saklamaga kömek edip biler, emma täze mowzuklara jogap bermek ukybyny peseldip biler.",

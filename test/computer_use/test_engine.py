@@ -382,6 +382,51 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([e for e in events if e['type'] == 'observation'], [], 'and must not be previewed')
         self.assertEqual(agent.executed, [])
 
+    async def test_a_model_without_vision_still_works_from_elements_and_text(self):
+        from open_webui.utils.computer_use.engine import ImageNotSupported
+
+        class TextOnly(ScriptedModel):
+            async def __call__(self, messages):
+                if isinstance(messages[-1]['content'], list):
+                    self.calls.append(messages)
+                    raise ImageNotSupported('no images')
+                return await super().__call__(messages)
+
+        elements = [{'id': 1, 'role': 'Button', 'name': 'Save', 'x': 300, 'y': 400, 'password': False}]
+        agent = FakeAgent(elements=elements)
+        model = TextOnly(act(kind='click', element=1), FINISH, VERIFIED)
+        events = []
+
+        async def emit(event):
+            events.append(event)
+
+        runner = TaskRunner('save', 'drive', agent, model, emit)
+        result = await runner.run()
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual((agent.executed[0]['x'], agent.executed[0]['y']), (300, 400))
+        notes = [e['text'] for e in events if e['type'] == 'note' and 'cannot read images' in e['text']]
+        self.assertEqual(len(notes), 1, 'the user is told once, not on every step')
+        image_attempts = [c for c in model.calls if isinstance(c[-1]['content'], list)]
+        self.assertEqual(len(image_attempts), 1, 'after the first refusal no more images are sent')
+        text_calls = [c for c in model.calls if isinstance(c[-1]['content'], str)]
+        self.assertIn('Button "Save"', text_calls[0][-1]['content'])
+        self.assertIn('cannot see the screen', text_calls[0][-1]['content'])
+
+    async def test_each_model_role_falls_back_on_its_own(self):
+        from open_webui.utils.computer_use.engine import ImageNotSupported
+
+        class NoVision(ScriptedModel):
+            async def __call__(self, messages):
+                if isinstance(messages[-1]['content'], list):
+                    raise ImageNotSupported('no images')
+                return await super().__call__(messages)
+
+        planner = NoVision(act(kind='finish', success=True, summary='done'))
+        decider = ScriptedModel(VERIFIED)
+        runner = TaskRunner('x', 'drive', FakeAgent(), planner, _noop, verify_call=decider)
+        self.assertEqual((await runner.run())['status'], 'completed')
+        self.assertIsInstance(decider.calls[0][-1]['content'], list, 'a vision decision model still gets the image')
+
     async def test_background_mode_is_refused_not_faked(self):
         with self.assertRaises(ValueError):
             TaskRunner('x', 'background', FakeAgent(), ScriptedModel('{}'), lambda e: asyncio.sleep(0))

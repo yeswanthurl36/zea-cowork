@@ -4810,7 +4810,7 @@
 	"This knowledge base retrieves from a connected source. Open WebUI can query it, but cannot upload, sync, edit, delete, reset, or reindex its source data.": "بۇ بىلىم ئاساسى ئۇلانغان مەنبەدىن ئۇچۇر قايتۇرىدۇ. Zea Cowork ئۇنىڭدىن سۇئال سورىيالايدۇ، ئەمما ئۇنىڭ مەنبە سانلىق مەلۇماتلىرىنى يۈكلىيەلمەيدۇ، ماس-قەدەملىيەلمەيدۇ، تەھرىرلىيەلمەيدۇ، ئۆچۈرەلمەيدۇ، قايتا تەڭشىيەلمەيدۇ ياكى قايتا ئىندېكسلىيەلمەيدۇ.",
 	"This machine is deleted.": "بۇ كومپيۇتېر ئۆچۈرۈلىدۇ.",
 	"This machine is offline or not shared with you": "بۇ كومپيۇتېرغا ئۇلانغىلى بولمايدۇ ياكى ئۇ سىز بىلەن ھەمبەھىرلەنمىگەن",
-	"This model is not marked as able to read images. Pick a vision model, such as Gemini.": "",
+	"This model is not marked as able to read images. It will work from the list of controls and on-screen text only, which is less reliable. A vision model, such as Gemini, works best.": "",
 	"This model is not publicly available. Please select another model.": "بۇ مودېل ئاممىغا ئېلان قىلىنمىغان. باشقا مودېل تاللاڭ.",
 	"This option controls how long the model will stay loaded into memory following the request (default: 5m)": "بۇ تاللاش مودېل تەلەپتىن كېيىن ئەسلەتكۈچتە قانچىلىك ساقلىنىدىغانلىقىنى باشقۇرىدۇ (كۆڭۈلدىكى: 5 مىنۇت)",
 	"This option controls how many tokens are preserved when refreshing the context. For example, if set to 2, the last 2 tokens of the conversation context will be retained. Preserving context can help maintain the continuity of a conversation, but it may reduce the ability to respond to new topics.": "بۇ تاللاش مەزمۇن يېڭىلانغاندا قانچە ئىم ساقلىنىدىغانلىقىنى بەلگىلەيدۇ. مەسىلەن، 2 بولسا، سۆھبەتنىڭ ئاخىرقى 2 ئىمىنى ساقلايدۇ. مۇھىت ساقلىش سۆھبەتنىڭ ئۇلاشقىلىقلىقىغا پايدىلىق، بىراق يېڭى تېمىغا ئىنكاس كۈچىنى ئازايتىدۇ.",

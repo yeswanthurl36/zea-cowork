@@ -4810,7 +4810,7 @@
 	"This knowledge base retrieves from a connected source. Open WebUI can query it, but cannot upload, sync, edit, delete, reset, or reindex its source data.": "Dieser Wissensspeicher ruft Daten aus einer verbundenen Quelle ab. Zea Cowork kann ihn abfragen, dessen Quelldaten aber nicht hochladen, synchronisieren, bearbeiten, löschen, zurücksetzen oder neu indizieren.",
 	"This machine is deleted.": "Dieser Rechner wird gelöscht.",
 	"This machine is offline or not shared with you": "Dieser Rechner ist offline oder nicht für Sie freigegeben",
-	"This model is not marked as able to read images. Pick a vision model, such as Gemini.": "",
+	"This model is not marked as able to read images. It will work from the list of controls and on-screen text only, which is less reliable. A vision model, such as Gemini, works best.": "",
 	"This model is not publicly available. Please select another model.": "Dieses Modell ist nicht öffentlich verfügbar. Bitte wählen Sie ein anderes Modell.",
 	"This option controls how long the model will stay loaded into memory following the request (default: 5m)": "Diese Option steuert, wie lange das Modell nach der Anfrage im Speicher bleibt (Standard: 5m).",
 	"This option controls how many tokens are preserved when refreshing the context. For example, if set to 2, the last 2 tokens of the conversation context will be retained. Preserving context can help maintain the continuity of a conversation, but it may reduce the ability to respond to new topics.": "Diese Option steuert, wie viele Token beim Aktualisieren des Kontexts behalten werden. Bei 2 werden z. B. die letzten 2 Token des Gesprächskontexts beibehalten. Dies hilft, die Kontinuität zu wahren, kann aber die Reaktion auf neue Themen einschränken.",

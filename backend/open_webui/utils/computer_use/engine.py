@@ -83,6 +83,10 @@ class TaskStopped(Exception):
     pass
 
 
+class ImageNotSupported(RuntimeError):
+    """The chosen model refused an image. The engine then carries on from text alone."""
+
+
 class ExcludedWindow(Exception):
     """The active window is on the user's excluded list: it must not be captured or shown to any model."""
 
@@ -156,6 +160,7 @@ class TaskRunner:
         self.goal, self.mode, self.agent = goal, mode, agent
         self.model_call, self.emit = model_call, emit
         self.verify_call = verify_call or model_call
+        self._text_only: list = []  # model callers that refused an image
         self.ocr = ocr
         self.excluded = [str(a).lower() for a in excluded_apps if str(a).strip()]
         self.confirm_every, self.max_steps = confirm_every, max_steps
@@ -207,12 +212,35 @@ class TaskRunner:
 
     async def _ask(self, system, text, obs, caller=None):
         caller = caller or self.model_call
-        content = [{'type': 'text', 'text': text}]
-        if obs.get('image_b64'):
-            content.append({'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + obs['image_b64']}})
         started = time.monotonic()
+        if obs.get('image_b64') and caller not in self._text_only:
+            content = [
+                {'type': 'text', 'text': text},
+                {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + obs['image_b64']}},
+            ]
+            try:
+                reply = await asyncio.wait_for(
+                    caller([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}]),
+                    MODEL_TIMEOUT,
+                )
+                return parse_model_reply(reply), int((time.monotonic() - started) * 1000)
+            except ImageNotSupported:
+                self._text_only.append(caller)
+                note = 'This model cannot read images, so it works from the list of controls and on-screen text only.'
+                if not obs.get('elements'):
+                    note += ' No controls or text were found on this screen, so it may struggle.'
+                await self.emit({'type': 'note', 'text': note})
         reply = await asyncio.wait_for(
-            caller([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}]),
+            caller(
+                [
+                    {'role': 'system', 'content': system},
+                    {
+                        'role': 'user',
+                        'content': text
+                        + '\n(You cannot see the screen: rely on the numbered elements and text above.)',
+                    },
+                ]
+            ),
             MODEL_TIMEOUT,
         )
         return parse_model_reply(reply), int((time.monotonic() - started) * 1000)
