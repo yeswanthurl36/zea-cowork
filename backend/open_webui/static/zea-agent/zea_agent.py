@@ -601,6 +601,10 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
     import websockets
 
     base = server.rstrip('/')
+    if base.startswith('http://localhost'):
+        base = base.replace(
+            'http://localhost', 'http://127.0.0.1', 1
+        )  # avoids a ~2 second IPv6 lookup delay on Windows
     url = re.sub(r'^http', 'ws', base) + '/api/v1/computer-use/agent/connect'
     context = None
     if url.startswith('wss://'):

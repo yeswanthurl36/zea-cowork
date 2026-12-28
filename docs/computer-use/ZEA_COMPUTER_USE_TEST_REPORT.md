@@ -38,3 +38,19 @@ Run with the repo's own stubs: the tests import `open_webui.utils.*` and need `p
 - A real model call with a screenshot through the Zea gateway, and the provider health check.
 - The 12 end-to-end scenarios in the brief. Scenario 1 to 7 need a real desktop; 8 (switching providers), 9 (vision model), 10 (MCP client), 11 (sensitive action) and 12 (history after restart) need the live API.
 - macOS and Linux, and real background control.
+
+## First live run (2026-12-28, owner's machine, synthetic desktop, `test/computer_use/live_check.py`)
+
+22 of 26 checks passed against the real running app: access control (no login refused, browser-origin WebSocket refused, wrong and reused pairing codes refused), pairing and connection, instant commands, the closing-asks-first rule, the password-manager window stop, dangerous typed text blocked, Background requiring a target app, MCP initialize, tool list, refusals, model list, "free models only" refusing a paid model, settings, diagnostics, history.
+
+The four failures were three bugs, found only because this was run live:
+
+| Failure                                                        | Cause                                                                                                                                                                                                                                                   | Fix                                                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| MCP screen and click, and then dry run, found no desktop agent | The test script blocked its own event loop while the server waited for the desktop to answer, so the connection timed out. A bug in the script, not the app.                                                                                            | The synthetic desktop now runs in its own thread.                                                        |
+| Model vision check: "unexpected response"                      | Zea's gateway returns provider errors as response objects, not exceptions. My code treated them all as unexpected, so the text-only fallback and the "free usage used up, try the next model" fallback would not have triggered. A real bug in the app. | Errors are read from the response body and classified (`error_detail`, `classify_failure`); 2 new tests. |
+| "History never stores typed text"                              | The check looked at the task's goal, which is what the user wrote.                                                                                                                                                                                      | The check now looks only at recorded actions.                                                            |
+
+Also found: Python on Windows spent about 2 seconds per request resolving `localhost` (IPv6 first). The script and the desktop agent now use 127.0.0.1.
+
+**Not yet verified:** the model tests (dry run, guide, drive with verification, Background with a model, stop, second task refused) have not completed, because they ran after the failure above. A second run is needed.

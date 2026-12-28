@@ -6,6 +6,8 @@ so a paid model can never be used by accident. OpenRouter marks free models with
 
 from __future__ import annotations
 
+import json
+
 FREE_SUFFIX = ':free'
 MAX_CHAIN = 6
 
@@ -46,6 +48,42 @@ def is_unavailable_error(status_code, detail) -> bool:
     if isinstance(status_code, int) and status_code in (402, 408, 425, 429, 500, 502, 503, 504):
         return True
     return any(hint in text for hint in UNAVAILABLE_HINTS)
+
+
+def error_detail(payload) -> str:
+    """Readable text from an upstream error body, in the shapes providers use: OpenAI style {"error": {"message"}},
+    {"detail": ...}, Google's list of errors, or plain text. Never raises."""
+    try:
+        if isinstance(payload, (bytes, bytearray)):
+            payload = payload.decode('utf-8', 'replace')
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except ValueError:
+                return payload[:300]
+        if isinstance(payload, list):
+            return ' | '.join(filter(None, (error_detail(item) for item in payload[:3])))[:300]
+        if isinstance(payload, dict):
+            error = payload.get('error', payload)
+            if isinstance(error, dict):
+                text = str(error.get('message') or error.get('detail') or '')
+                raw = (error.get('metadata') or {}).get('raw') if isinstance(error.get('metadata'), dict) else None
+                return (text + (f' ({str(raw)[:120]})' if raw else '')).strip()[:300] or json.dumps(error)[:300]
+            return str(error or payload.get('detail') or payload.get('message') or '')[:300]
+        return str(payload)[:300]
+    except Exception:
+        return ''
+
+
+def classify_failure(status_code, detail) -> str:
+    """'unavailable' (try another model), 'image' (this model cannot read images) or 'other'."""
+    if is_unavailable_error(status_code, detail):
+        return 'unavailable'
+    text = str(detail or '').lower()
+    mentions_images = any(word in text for word in ('image', 'vision', 'multimodal', 'modalit'))
+    if mentions_images and any(word in text for word in ('support', 'input', 'accept', 'vision', 'modalit')):
+        return 'image'
+    return 'other'
 
 
 def build_chain(primary: str, fallbacks, free_only: bool, known: set | None = None) -> list[str]:

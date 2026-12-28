@@ -21,6 +21,7 @@ import getpass
 import io
 import json
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -36,7 +37,8 @@ def record(name: str, ok: bool, detail: str = ''):
 
 class Api:
     def __init__(self, base: str):
-        self.base, self.token = base.rstrip('/'), ''
+        # Python on Windows spends about 2 seconds per request resolving "localhost" (IPv6 first).
+        self.base, self.token = base.rstrip('/').replace('//localhost', '//127.0.0.1'), ''
 
     def call(self, method: str, path: str, body=None, token=True, root='/api/v1/computer-use', timeout=180):
         headers = {'Content-Type': 'application/json'}
@@ -114,7 +116,7 @@ class SyntheticDesktop:
         return [c[3] for c in self.commands if c[0] == 'act']
 
 
-async def run_agent(server_ws: str, desktop: SyntheticDesktop, code: str, stop: asyncio.Event):
+async def run_agent(server_ws: str, desktop: SyntheticDesktop, code: str, stop: threading.Event):
     import websockets
 
     async with websockets.connect(server_ws, max_size=8 * 1024 * 1024) as ws:
@@ -165,20 +167,30 @@ async def main(args):
     import websockets
 
     api = Api(args.server)
-    ws_url = args.server.replace('http', 'ws', 1).rstrip('/') + '/api/v1/computer-use/agent/connect'
+    ws_url = api.base.replace('http', 'ws', 1) + '/api/v1/computer-use/agent/connect'
     created: list[str] = []
 
     # ---- sign in
-    email = args.email or input('Test account email: ').strip()
-    password = getpass.getpass('Test account password (hidden): ')
-    status, data = api.call(
-        'POST', '/signin', {'email': email, 'password': password}, token=False, root='/api/v1/auths'
-    )
-    password = None
-    if status != 200 or not data.get('token'):
-        print('Sign-in failed. Check the email and password.')
-        return 2
-    api.token = data['token']
+    import os
+
+    if os.environ.get('ZEA_TEST_TOKEN'):
+        # A short-lived token for the test account, supplied by whoever runs this (never printed or stored here).
+        api.token = os.environ['ZEA_TEST_TOKEN']
+        status, data = api.call('GET', '/', root='/api/v1/auths')
+        if status != 200:
+            print('The supplied test token was not accepted.')
+            return 2
+    else:
+        email = args.email or input('Test account email: ').strip()
+        password = getpass.getpass('Test account password (hidden): ')
+        status, data = api.call(
+            'POST', '/signin', {'email': email, 'password': password}, token=False, root='/api/v1/auths'
+        )
+        password = None
+        if status != 200 or not data.get('token'):
+            print('Sign-in failed. Check the email and password.')
+            return 2
+        api.token = data['token']
     print(f'Signed in as {data.get("name", "?")} ({data.get("role", "?")}).\n')
     if data.get('role') == 'admin':
         print('Note: this is an admin account; a throwaway user account is safer for testing.\n')
@@ -209,8 +221,13 @@ async def main(args):
 
     # ---- pair the synthetic desktop
     status, pair = api.call('POST', '/pair')
-    desktop, stop = SyntheticDesktop(), asyncio.Event()
-    agent_task = asyncio.create_task(run_agent(ws_url, desktop, pair['code'], stop))
+    desktop, stop = SyntheticDesktop(), threading.Event()
+    # The desktop runs in its own thread with its own event loop. This script makes blocking HTTP calls, and some of
+    # them (MCP screen, MCP click) make the server wait for the desktop to answer: on one thread they would deadlock.
+    agent_thread = threading.Thread(
+        target=lambda: asyncio.run(run_agent(ws_url, desktop, pair['code'], stop)), daemon=True
+    )
+    agent_thread.start()
     connected = False
     for _ in range(30):
         _, state = api.call('GET', '/status')
@@ -220,7 +237,7 @@ async def main(args):
         await asyncio.sleep(0.5)
     record('Synthetic desktop agent pairs and connects', connected)
     if not connected:
-        return finish(api, created, original_settings, stop, agent_task)
+        return finish(api, created, original_settings, stop, agent_thread)
     async with websockets.connect(ws_url) as ws:
         await ws.send(json.dumps({'type': 'hello', 'version': 1, 'code': pair['code'], 'name': 'again'}))
         reply = json.loads(await ws.recv())
@@ -357,7 +374,11 @@ async def main(args):
 
     # ---- scenarios that use a model
     model_id = args.model
-    if not model_id and not args.skip_model and models:
+    if args.list_models:
+        print('\nModels this account can use:')
+        for m in models or []:
+            print(f'  {m["id"]}   {"[reads images]" if m["vision"] else ""}')
+    if not model_id and not args.skip_model and not args.list_models and models:
         print('\nModels you can use:')
         for index, m in enumerate(models, 1):
             print(f'  {index}. {m["id"]}   {"[reads images]" if m["vision"] else ""}')
@@ -466,16 +487,18 @@ async def main(args):
     # ---- history
     status, history = api.call('GET', '/tasks')
     record('History is saved', status == 200 and len(history) >= 1, f'{len(history or [])} tasks')
-    typed_ok = True
+    leaked = []
     for task in (history or [])[:20]:
         _, detail = api.call('GET', f'/tasks/{task["id"]}')
-        if 'rm -rf' in json.dumps(detail):
-            typed_ok = False
-    record('History never stores typed text', typed_ok)
-    return finish(api, created, original_settings, stop, agent_task)
+        # The goal is what the user wrote. The recorded actions must never contain text that was typed.
+        for action in detail.get('actions', []):
+            if 'rm -rf' in json.dumps(action) or 'hello' in json.dumps(action).lower() and action['kind'] == 'type':
+                leaked.append(action['description'])
+    record('History stores no typed text in its actions', not leaked, '; '.join(leaked)[:80])
+    return finish(api, created, original_settings, stop, agent_thread)
 
 
-def finish(api, created, original_settings, stop, agent_task):
+def finish(api, created, original_settings, stop, agent_thread):
     stop.set()
     api.call('PUT', '/settings', original_settings or {})
     for task_id in created:
@@ -496,5 +519,6 @@ if __name__ == '__main__':
     parser.add_argument('--server', default='http://localhost:3000')
     parser.add_argument('--email', help='Test account email (asked if omitted)')
     parser.add_argument('--model', help='Model id for the model tests (asked if omitted)')
+    parser.add_argument('--list-models', action='store_true', help='Print the usable models and skip model tests')
     parser.add_argument('--skip-model', action='store_true', help='Run only the checks that need no model')
     sys.exit(asyncio.run(main(parser.parse_args())))

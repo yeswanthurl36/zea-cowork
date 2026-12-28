@@ -38,7 +38,8 @@ from open_webui.utils.computer_use.fallback import (
     FallbackCaller,
     ModelUnavailable,
     build_chain,
-    is_unavailable_error,
+    classify_failure,
+    error_detail,
 )
 from open_webui.utils.computer_use.mcp import ToolError
 from open_webui.utils.computer_use.hub import (
@@ -274,22 +275,34 @@ def _model_call_for(request: Request, user, model_id: str, metrics: Metrics | No
             'metadata': {'task': 'computer_use'},
         }
         started = time.monotonic()
+
+        def fail(status_code, detail):
+            kind = classify_failure(status_code, detail)
+            if kind == 'unavailable':
+                raise ModelUnavailable(f'{model_id}: {status_code} {detail[:160]}')
+            if kind == 'image':
+                raise ImageNotSupported('This model cannot read images.')
+            raise RuntimeError(f'The model request failed ({status_code}): {detail[:200]}')
+
         try:
             response = await generate_chat_completion(request, form_data=form, user=user)
-            if metrics is not None and isinstance(response, dict):
-                metrics.model_call(int((time.monotonic() - started) * 1000), response.get('usage'))
         except HTTPException as exc:
-            detail = str(exc.detail)
-            if is_unavailable_error(exc.status_code, detail):
-                raise ModelUnavailable(f'{model_id}: {exc.status_code} {detail[:160]}') from exc
-            if 'image' in detail.lower():
-                raise ImageNotSupported('This model cannot read images.') from exc
-            raise RuntimeError(f'The model request failed: {detail[:200]}') from exc
+            fail(exc.status_code, str(exc.detail))
         if not isinstance(response, dict):
-            raise RuntimeError('The model returned an unexpected response')
+            # Zea's gateway returns provider errors as a response object, not an exception: read the real reason.
+            status_code = getattr(response, 'status_code', None)
+            detail = error_detail(getattr(response, 'body', b''))
+            if isinstance(status_code, int) and status_code >= 400:
+                fail(status_code, detail)
+            raise RuntimeError(f'The model returned an unexpected response ({type(response).__name__})')
+        if metrics is not None:
+            metrics.model_call(int((time.monotonic() - started) * 1000), response.get('usage'))
         try:
             return response['choices'][0]['message']['content'] or ''
         except (KeyError, IndexError, TypeError) as exc:
+            error = error_detail(response)
+            if error:
+                fail(response.get('status_code') or response.get('code'), error)
             raise RuntimeError('The model returned an empty response') from exc
 
     return call

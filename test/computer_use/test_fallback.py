@@ -1,6 +1,8 @@
 import unittest
 
 from open_webui.utils.computer_use.fallback import (
+    classify_failure,
+    error_detail,
     FallbackCaller,
     ModelUnavailable,
     build_chain,
@@ -66,6 +68,40 @@ class ChainTests(unittest.TestCase):
             build_chain('a', ['zzz'], False, known={'a'})
         with self.assertRaises(ValueError):
             build_chain('m0', [f'm{i}' for i in range(1, 9)], False)
+
+
+class ErrorReadingTests(unittest.TestCase):
+    def test_reads_the_common_error_shapes(self):
+        self.assertEqual(
+            error_detail(b'{"error": {"message": "Rate limit exceeded: free-models-per-day"}}'),
+            'Rate limit exceeded: free-models-per-day',
+        )
+        self.assertIn(
+            'upstream said no',
+            error_detail({'error': {'message': 'Provider returned error', 'metadata': {'raw': 'upstream said no'}}}),
+        )
+        self.assertEqual(error_detail({'detail': 'Not allowed'}), 'Not allowed')
+        self.assertEqual(error_detail('plain text failure'), 'plain text failure')
+        self.assertIn(
+            'thought_signature', error_detail([{'error': {'code': 400, 'message': 'missing a thought_signature'}}])
+        )
+        self.assertEqual(error_detail(None), 'None')
+        self.assertEqual(error_detail(b'\xff\xfe not json'), '\ufffd\ufffd not json')
+
+    def test_classifies_what_to_do_about_a_failure(self):
+        cases = [
+            (429, 'Rate limit exceeded: free-models-per-day', 'unavailable'),
+            (402, 'Insufficient credits', 'unavailable'),
+            (404, 'No endpoints found that support image input', 'image'),
+            (400, 'This model does not support image input', 'image'),
+            (400, 'The model does not accept vision content', 'image'),
+            (400, 'invalid api key', 'other'),
+            (401, 'Not authenticated', 'other'),
+            (None, 'Provider returned error', 'unavailable'),
+        ]
+        for status, detail, expected in cases:
+            with self.subTest(detail=detail):
+                self.assertEqual(classify_failure(status, detail), expected)
 
 
 class FallbackTests(unittest.IsolatedAsyncioTestCase):
