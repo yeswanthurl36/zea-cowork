@@ -24,6 +24,8 @@
 		enabled: true,
 		planner_model: '',
 		decision_model: '',
+		fallback_models: [],
+		free_models_only: false,
 		confirm_every: false,
 		use_ocr: true,
 		retention_days: 30,
@@ -40,6 +42,27 @@
 	$: modelList = ($models ?? []).filter((m: any) => !m?.info?.meta?.hidden);
 	$: mcpUrl =
 		(typeof window !== 'undefined' ? window.location.origin : '') + '/api/v1/computer-use/mcp';
+	$: freeModels = modelList.filter((m: any) => String(m.id).toLowerCase().endsWith(':free'));
+
+	function useFreeModels() {
+		// Every free OpenRouter model you already have, after the planner, in the order they are listed.
+		settings.fallback_models = freeModels
+			.map((m: any) => m.id)
+			.filter((id: string) => id !== settings.planner_model)
+			.slice(0, 5);
+		settings.free_models_only = true;
+		if (!settings.planner_model && freeModels.length) settings.planner_model = freeModels[0].id;
+		settings.fallback_models = settings.fallback_models.filter(
+			(id) => id !== settings.planner_model
+		);
+	}
+
+	function toggleFallback(id: string, on: boolean) {
+		settings.fallback_models = on
+			? [...settings.fallback_models, id].slice(0, 5)
+			: settings.fallback_models.filter((x) => x !== id);
+	}
+
 	$: healthModel = settings.planner_model || modelList[0]?.id || '';
 
 	async function load() {
@@ -166,6 +189,58 @@
 						)}</span
 					>
 				</label>
+
+				<div class="rounded-xl border border-base-200 p-3 dark:border-base-800">
+					<p class="font-medium">{$i18n.t('If a model runs out of free usage')}</p>
+					<p class="mt-1 text-xs text-base-500">
+						{$i18n.t(
+							'Zea tries the models you tick below, in order, when one is rate limited or its free usage is used up. It never uses a model you did not choose.'
+						)}
+					</p>
+					<label class="mt-2 flex items-center gap-2">
+						<input type="checkbox" bind:checked={settings.free_models_only} />
+						{$i18n.t('Free models only (refuse any model whose id does not end in :free)')}
+					</label>
+					<button
+						class="mt-2 rounded-lg border border-base-300 px-3 py-1 text-xs dark:border-base-700"
+						disabled={!freeModels.length}
+						on:click={useFreeModels}
+						>{$i18n.t('Use my free OpenRouter models')} ({freeModels.length})</button
+					>
+					<div class="mt-2 max-h-40 overflow-y-auto text-xs">
+						{#each modelList as m}
+							<label class="flex items-center gap-2 py-0.5">
+								<input
+									type="checkbox"
+									checked={settings.fallback_models.includes(m.id)}
+									disabled={m.id === settings.planner_model}
+									on:change={(e) => toggleFallback(m.id, e.currentTarget.checked)}
+								/>
+								<span>{m.name ?? m.id}</span>
+								{#if String(m.id).toLowerCase().endsWith(':free')}
+									<span
+										class="rounded bg-green-100 px-1 text-green-800 dark:bg-green-900/40 dark:text-green-300"
+										>{$i18n.t('free')}</span
+									>
+								{/if}
+							</label>
+						{/each}
+					</div>
+					{#if settings.fallback_models.length}
+						<p class="mt-2 text-xs text-base-500">
+							{$i18n.t('Order:')}
+							{[
+								settings.planner_model || $i18n.t('the model chosen for the task'),
+								...settings.fallback_models
+							].join(' → ')}
+						</p>
+					{/if}
+					<p class="mt-2 text-xs text-base-500">
+						{$i18n.t(
+							'Free models have their own limits, can be slower and are often weaker at following steps. Models that cannot read images work from the controls and on-screen text.'
+						)}
+					</p>
+				</div>
 
 				<label class="flex items-center gap-2">
 					<input type="checkbox" bind:checked={settings.confirm_every} />

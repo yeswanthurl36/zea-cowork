@@ -18,6 +18,7 @@
 | Retention                      | `retention_days` (default 30, 0 = keep) deletes finished tasks when the user starts a new one. Users can delete one task or all.                                                       | code review; not yet run against the DB |
 | Rate limits                    | MCP: 120 calls a minute per user. One running task per user.                                                                                                                           | code review                             |
 | Beta switch                    | `enabled` is checked by the server for tasks and by MCP, not only by the page.                                                                                                         | unit test (setting); live not yet run   |
+| No surprise paid models        | The fallback chain contains only models the user listed; with "free models only" any model whose id does not end in `:free` is refused when settings are saved and when a task starts. | unit tests                              |
 | Secrets                        | Model keys stay in Zea's existing configuration and are never sent to the agent or to MCP callers.                                                                                     | design                                  |
 
 ## Known gaps

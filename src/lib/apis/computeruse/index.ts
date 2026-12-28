@@ -86,6 +86,8 @@ export type Settings = {
 	enabled: boolean;
 	planner_model: string;
 	decision_model: string;
+	fallback_models: string[];
+	free_models_only: boolean;
 	confirm_every: boolean;
 	use_ocr: boolean;
 	retention_days: number;

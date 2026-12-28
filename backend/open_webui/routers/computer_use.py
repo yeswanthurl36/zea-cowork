@@ -34,6 +34,12 @@ from open_webui.utils.computer_use.engine import (
     element_line,
     resolve_element,
 )
+from open_webui.utils.computer_use.fallback import (
+    FallbackCaller,
+    ModelUnavailable,
+    build_chain,
+    is_unavailable_error,
+)
 from open_webui.utils.computer_use.mcp import ToolError
 from open_webui.utils.computer_use.hub import (
     MAX_REPLY_BYTES,
@@ -266,6 +272,8 @@ def _model_call_for(request: Request, user, model_id: str, metrics: Metrics | No
                 metrics.model_call(int((time.monotonic() - started) * 1000), response.get('usage'))
         except HTTPException as exc:
             detail = str(exc.detail)
+            if is_unavailable_error(exc.status_code, detail):
+                raise ModelUnavailable(f'{model_id}: {exc.status_code} {detail[:160]}') from exc
             if 'image' in detail.lower():
                 raise ImageNotSupported('This model cannot read images.') from exc
             raise RuntimeError(f'The model request failed: {detail[:200]}') from exc
@@ -430,6 +438,17 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
         raise HTTPException(403, 'Computer Use is switched off in your settings.')
     decision_id = form.decision_model_id or settings['decision_model'] or None
     confirm_every = form.confirm_every or settings['confirm_every']
+    # The models this task may use, in order. A paid model is refused here when "free models only" is on.
+    known = set((getattr(request.app.state, 'MODELS', None) or {}).keys()) or None
+    try:
+        chain = build_chain(form.model_id, settings['fallback_models'], settings['free_models_only'], known)
+        decision_chain = (
+            build_chain(decision_id, settings['fallback_models'], settings['free_models_only'], known)
+            if decision_id
+            else None
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
     task_id = str(uuid4())
     now = int(time.time())
@@ -462,14 +481,20 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
 
         return await run_in_threadpool(ocr_regions, image_b64)
 
+    async def switched(old, new, why):
+        await emit({'type': 'note', 'text': f'{old} is not available ({why[:120]}). Continuing with {new}.'})
+
+    def caller_for(models):
+        return FallbackCaller([(m, _model_call_for(request, user, m, metrics)) for m in models], switched)
+
     runner = TaskRunner(
         form.goal,
         form.mode,
         RemoteAgent(agent),
-        _model_call_for(request, user, form.model_id, metrics),
+        caller_for(chain),
         emit,
         confirm_every=confirm_every,
-        verify_call=_model_call_for(request, user, decision_id, metrics) if decision_id else None,
+        verify_call=caller_for(decision_chain) if decision_chain else None,
         ocr=ocr if settings['use_ocr'] else None,
         excluded_apps=settings['excluded_apps'],
     )

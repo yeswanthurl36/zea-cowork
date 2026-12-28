@@ -5,10 +5,14 @@ from __future__ import annotations
 import json
 import time
 
+from open_webui.utils.computer_use.fallback import MAX_CHAIN, is_free_model
+
 DEFAULTS = {
     'enabled': True,  # the Beta switch: when off, the server refuses tasks and external-agent actions
     'planner_model': '',  # drives the steps and reads the screen; empty = the model chosen for the task
     'decision_model': '',  # checks results; empty = same as the planner
+    'fallback_models': [],  # tried in this order when a model is rate limited or its free usage is used up
+    'free_models_only': False,  # refuse any model whose id does not end in :free (OpenRouter's free models)
     'confirm_every': False,
     'use_ocr': True,
     'retention_days': 30,  # 0 keeps history until the user deletes it
@@ -32,11 +36,34 @@ def clean_settings(raw, known_models: set | None = None) -> dict:
         if value and known_models is not None and value not in known_models:
             raise SettingsError(f'Unknown model "{value[:60]}"')
         out[key] = value
-    for key in ('enabled', 'confirm_every', 'use_ocr'):
+    for key in ('enabled', 'confirm_every', 'use_ocr', 'free_models_only'):
         if key in raw:
             if not isinstance(raw[key], bool):
                 raise SettingsError(f'{key} must be true or false')
             out[key] = raw[key]
+    if 'fallback_models' in raw:
+        models = raw['fallback_models']
+        if not isinstance(models, list) or len(models) > MAX_CHAIN - 1:
+            raise SettingsError(f'fallback_models must be a list of at most {MAX_CHAIN - 1} model ids')
+        cleaned_models = []
+        for item in models:
+            if not isinstance(item, str) or not 1 <= len(item) <= 200:
+                raise SettingsError('Each fallback model must be a model id')
+            if known_models is not None and item not in known_models:
+                raise SettingsError(f'Unknown model "{item[:60]}"')
+            cleaned_models.append(item)
+        out['fallback_models'] = list(dict.fromkeys(cleaned_models))
+    if out['free_models_only']:
+        paid = [
+            m
+            for m in (out['planner_model'], out['decision_model'], *out['fallback_models'])
+            if m and not is_free_model(m)
+        ]
+        if paid:
+            raise SettingsError(
+                f'"{paid[0][:60]}" is not a free model, and "free models only" is on. '
+                'Choose models whose id ends in :free, or turn that setting off.'
+            )
     if 'retention_days' in raw:
         days = raw['retention_days']
         if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= 365:

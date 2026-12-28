@@ -26,6 +26,27 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((out['planner_model'], out['confirm_every'], out['retention_days']), ('gemini', True, 7))
         self.assertEqual(out['excluded_apps'], ['Bank'])
 
+    def test_fallback_models_and_free_only(self):
+        known = {'a:free', 'b:free', 'paid/x'}
+        out = clean_settings(
+            {'planner_model': 'a:free', 'fallback_models': ['b:free', 'b:free'], 'free_models_only': True}, known
+        )
+        self.assertEqual(out['fallback_models'], ['b:free'])
+        self.assertTrue(out['free_models_only'])
+        for bad in (
+            {'free_models_only': True, 'fallback_models': ['paid/x']},
+            {'free_models_only': True, 'planner_model': 'paid/x'},
+            {'free_models_only': True, 'decision_model': 'paid/x'},
+            {'fallback_models': ['nope']},
+            {'fallback_models': 'a:free'},
+            {'fallback_models': ['a:free'] * 9 + ['b:free'] * 9},
+            {'free_models_only': 'yes'},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(SettingsError):
+                clean_settings(bad, known)
+        # paid models are fine when the switch is off
+        self.assertEqual(clean_settings({'fallback_models': ['paid/x']}, known)['fallback_models'], ['paid/x'])
+
     def test_beta_switch(self):
         self.assertTrue(DEFAULTS['enabled'])
         self.assertFalse(clean_settings({'enabled': False})['enabled'])
