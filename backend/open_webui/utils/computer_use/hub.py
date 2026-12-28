@@ -60,17 +60,24 @@ class AgentConnection:
 class RemoteAgent:
     """What the engine drives: the user's desktop, over the agent connection."""
 
-    def __init__(self, connection: AgentConnection):
+    def __init__(self, connection: AgentConnection, mode: str = 'drive', target: str | None = None):
         self.connection = connection
+        self.mode, self.target = mode, (target or None)
 
     async def observe(self) -> dict:
-        reply = await self.connection.call({'cmd': 'observe'})
+        command = {'cmd': 'observe', 'mode': self.mode}
+        if self.target:
+            command['target'] = self.target  # look at one window only (Background and Private)
+        reply = await self.connection.call(command)
         if not reply.get('ok'):
             raise AgentGone(reply.get('error') or 'The desktop agent could not capture the screen')
         return reply['observation']
 
     async def execute(self, action: dict, space) -> dict:
-        reply = await self.connection.call({'cmd': 'act', 'action': action, 'space': list(space)}, timeout=60)
+        command = {'cmd': 'act', 'action': action, 'space': list(space), 'mode': self.mode}
+        if self.target:
+            command['target'] = self.target
+        reply = await self.connection.call(command, timeout=60)
         return {k: reply.get(k) for k in ('ok', 'error', 'takeover')}
 
 

@@ -66,7 +66,10 @@ Goal = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max
 
 class TaskForm(BaseModel):
     goal: Goal
-    mode: Literal['dry_run', 'guide', 'drive'] = 'dry_run'
+    mode: Literal['dry_run', 'guide', 'drive', 'background'] = 'dry_run'
+    # One application to work inside: required for background, and in the other modes it limits capture and input to
+    # that single window (private mode). A part of the window title.
+    target_app: str | None = Field(default=None, max_length=120)
     model_id: str = Field(min_length=1, max_length=200)
     decision_model_id: str | None = Field(default=None, max_length=200)
     confirm_every: bool = False
@@ -90,7 +93,12 @@ async def status(user=Depends(get_verified_user)):
     run = hub.runs.get(user.id)
     return {
         'modes': list(MODES),
-        'unsupported_modes': {'background': 'Background control is only possible per application; not available yet.'},
+        'unsupported_modes': {},
+        'background_note': (
+            'Background mode works inside one chosen app by operating its controls, without your mouse or keyboard. '
+            'It only works with apps that expose those controls to Windows (most standard apps do; games, canvases '
+            'and some custom-drawn apps do not).'
+        ),
         'agent': (
             {
                 'connected': True,
@@ -433,6 +441,9 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
     if current and not current.finished:
         raise HTTPException(409, 'A task is already running. Stop it first.')
 
+    target_app = (form.target_app or '').strip() or None
+    if form.mode == 'background' and not target_app:
+        raise HTTPException(400, 'Background mode needs the application to work in: give part of its window title.')
     settings = _user_settings(user)
     if not settings['enabled']:
         raise HTTPException(403, 'Computer Use is switched off in your settings.')
@@ -490,7 +501,7 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
     runner = TaskRunner(
         form.goal,
         form.mode,
-        RemoteAgent(agent),
+        RemoteAgent(agent, form.mode, target_app),
         caller_for(chain),
         emit,
         confirm_every=confirm_every,
@@ -728,12 +739,12 @@ class McpBackend:
             raise ToolError(f'The action failed: {result.get("error")}')
         return {'ok': True, 'did': redact_action(action)}
 
-    async def execute_task(self, goal, mode, model_id):
+    async def execute_task(self, goal, mode, model_id, target_app=None):
         model = model_id or self.settings['planner_model']
         if not model:
             raise ToolError('model_id is required (or set a planner model in Zea settings).')
         try:
-            form = TaskForm(goal=goal or '', mode=mode, model_id=model)
+            form = TaskForm(goal=goal or '', mode=mode, model_id=model, target_app=target_app)
         except Exception as exc:
             raise ToolError('Invalid task: a goal of 3 to 2000 characters and a valid mode are required.') from exc
         try:

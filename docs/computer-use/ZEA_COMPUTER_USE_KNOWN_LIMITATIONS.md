@@ -1,7 +1,8 @@
 # Zea Computer Use: known limitations (slice 1)
 
 - **Windows only.** The agent is written for Windows; other systems get capture and clicks through the same library but no window listing, and are untested.
-- **Drive mode moves your real mouse and uses your keyboard.** It is not background control. Background mode is refused by the API, because it only works inside particular applications.
+- **Drive mode moves your real mouse and uses your keyboard.** Use Background mode to work inside one app without that.
+- **Background mode only works with apps that expose their controls to Windows** (UI Automation Invoke, Toggle, Selection, Expand and Value patterns). Games, canvases, some Electron and custom-drawn apps do not. It cannot press keys or scroll. The window must be open and not minimized, and elevated (administrator) windows cannot be operated by a normal agent.
 - **Sensitive-step detection is a heuristic.** It looks at the step's own description, the model's `risk` flag and the active window title for words like send, pay, delete, password. It can miss things. Turn on "Ask me before every step" for certainty.
 - **The agent cannot see inside fields.** It cannot tell that a text box is a password field unless the model says so, in which case typing is refused. It never types a password the model flags.
 - **One computer and one task per user**, held in memory by one Zea process. Running several Zea workers needs the agent and the browser to reach the same worker (planned: Redis).

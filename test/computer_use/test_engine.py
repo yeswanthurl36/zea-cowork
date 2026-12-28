@@ -126,7 +126,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         model = ScriptedModel(
             {'summary': 'open the browser', 'plan': [{'kind': 'open_app', 'name': 'chrome'}, {'kind': 'bogus'}]}
         )
-        _, result, events = await run('open chrome', 'dry_run', agent, model)
+        _, result, events = await run('open chrome and look for the pricing page', 'dry_run', agent, model)
         self.assertEqual(result['status'], 'completed')
         self.assertEqual(agent.executed, [])
         planned = [e for e in events if e['type'] == 'action']
@@ -286,7 +286,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         ]
         agent = FakeAgent(elements=elements)
         model = ScriptedModel(act(kind='click', element=1), FINISH, VERIFIED)
-        _, result, events = await run('save', 'drive', agent, model)
+        _, result, events = await run('save the document under its current name', 'drive', agent, model)
         self.assertEqual(result['status'], 'completed')
         self.assertEqual((agent.executed[0]['x'], agent.executed[0]['y']), (300, 400))
         self.assertEqual(agent.executed[0]['target'], 'Button "Save"')
@@ -400,7 +400,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         async def emit(event):
             events.append(event)
 
-        runner = TaskRunner('save', 'drive', agent, model, emit)
+        runner = TaskRunner('save the document under its current name', 'drive', agent, model, emit)
         result = await runner.run()
         self.assertEqual(result['status'], 'completed')
         self.assertEqual((agent.executed[0]['x'], agent.executed[0]['y']), (300, 400))
@@ -427,9 +427,67 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await runner.run())['status'], 'completed')
         self.assertIsInstance(decider.calls[0][-1]['content'], list, 'a vision decision model still gets the image')
 
-    async def test_background_mode_is_refused_not_faked(self):
+    async def test_a_task_that_runs_too_long_is_stopped(self):
+        agent = FakeAgent()
+        model = ScriptedModel(act(kind='wait', seconds=0.01))
+        _, result, _ = await run('keep waiting', 'drive', agent, model, max_seconds=0.15)
+        self.assertEqual(result['status'], 'failed')
+        self.assertIn('without finishing', result['summary'])
+
+    async def test_unknown_modes_are_still_refused(self):
         with self.assertRaises(ValueError):
-            TaskRunner('x', 'background', FakeAgent(), ScriptedModel('{}'), lambda e: asyncio.sleep(0))
+            TaskRunner('x', 'telepathy', FakeAgent(), ScriptedModel('{}'), lambda e: asyncio.sleep(0))
+
+    async def test_background_mode_operates_controls_by_element_id(self):
+        elements = [
+            {'id': 1, 'role': 'Edit', 'name': 'Search', 'x': 100, 'y': 50, 'password': False},
+            {'id': 2, 'role': 'Button', 'name': 'Go', 'x': 300, 'y': 50, 'password': False},
+        ]
+        agent = FakeAgent(elements=elements)
+        model = ScriptedModel(act(kind='type', element=1, text='zea'), act(kind='click', element=2), FINISH, VERIFIED)
+        _, result, _ = await run('search for zea', 'background', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual([(a['kind'], a['element']) for a in agent.executed], [('type', 1), ('click', 2)])
+        system = model.calls[0][0]['content']
+        self.assertIn('ONE application', system)
+        self.assertIn('never', system.lower())
+
+    async def test_background_mode_refuses_anything_that_needs_the_mouse_or_keyboard(self):
+        for bad in (
+            act(kind='key', keys=['ctrl+l']),
+            act(kind='scroll', dy=5),
+            act(kind='click', x=10, y=10),
+            act(kind='type', text='no element given'),
+            act(kind='open_app', name='notepad'),
+            act(kind='move', x=1, y=1),
+        ):
+            with self.subTest(action=bad['action']['kind']):
+                agent = FakeAgent(
+                    elements=[{'id': 1, 'role': 'Button', 'name': 'Ok', 'x': 5, 'y': 5, 'password': False}]
+                )
+                _, result, events = await run('x', 'background', agent, ScriptedModel(bad))
+                self.assertEqual(result['status'], 'failed')
+                self.assertEqual(agent.executed, [], 'nothing may reach the desktop')
+                self.assertTrue(any(e['type'] == 'note' and 'Background' in e['text'] for e in events))
+
+    async def test_background_sensitive_steps_still_need_approval_and_instant_commands_are_not_used(self):
+        agent = FakeAgent(elements=[{'id': 1, 'role': 'Button', 'name': 'Send', 'x': 5, 'y': 5, 'password': False}])
+        model = ScriptedModel(act(kind='click', element=1))
+        holder = {}
+
+        async def emit(event):
+            if event['type'] == 'confirmation':
+                holder['r'].confirm(event['id'], False)
+
+        runner = holder['r'] = TaskRunner('send it', 'background', agent, model, emit)
+        self.assertEqual((await runner.run())['status'], 'stopped')
+        self.assertEqual(agent.executed, [])
+        # "scroll down" is an instant command in drive mode, but background must never use the keyboard or mouse
+        agent2 = FakeAgent()
+        model2 = ScriptedModel(act(kind='ask_user', question='which control?'))
+        _, result, _ = await run('scroll down', 'background', agent2, model2)
+        self.assertEqual((result['status'], agent2.executed), ('needs_input', []))
+        self.assertEqual(len(model2.calls), 1, 'the model was asked: instant commands are not used here')
 
     async def test_model_timeout_ends_the_task_cleanly(self):
         import open_webui.utils.computer_use.engine as engine

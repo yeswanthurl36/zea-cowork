@@ -25,8 +25,8 @@ class FakeBackend:
             raise RuntimeError('secret internal detail /etc/passwd')
         return {'ok': True}
 
-    async def execute_task(self, goal, mode, model_id):
-        self.calls.append(('execute_task', goal, mode, model_id))
+    async def execute_task(self, goal, mode, model_id, target_app=None):
+        self.calls.append(('execute_task', goal, mode, model_id, target_app))
         return {'id': 't1'}
 
     async def task_status(self, task_id):
@@ -139,7 +139,7 @@ class McpTests(unittest.IsolatedAsyncioTestCase):
             backend,
         )
         self.assertIn('t1', started['result']['content'][0]['text'])
-        self.assertEqual(backend.calls[-1], ('execute_task', 'open notepad', 'drive', None))
+        self.assertEqual(backend.calls[-1], ('execute_task', 'open notepad', 'drive', None, None))
         for name in ('computer_get_task_status', 'computer_cancel_task'):
             reply = await mcp.handle(rpc('tools/call', {'name': name, 'arguments': {'task_id': 't1'}}), backend)
             self.assertFalse(reply['result']['isError'])

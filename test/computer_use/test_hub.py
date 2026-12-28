@@ -1,5 +1,4 @@
 import asyncio
-import re
 import time
 import unittest
 
@@ -117,6 +116,32 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(hub.agent_for('u1'), second)
         self.assertIs(hub.agent_for('u2'), other)
         self.assertIsNone(hub.agent_for('u3'))
+
+    async def test_remote_agent_sends_the_mode_and_target_window(self):
+        ws = FakeSocket()
+        connection = AgentConnection(ws, 'u1', {})
+        remote = RemoteAgent(connection, 'background', 'Notepad')
+
+        async def answer():
+            await asyncio.sleep(0.01)
+            connection.reply({'id': ws.sent[-1]['id'], 'ok': True, 'observation': {'width': 1}})
+
+        asyncio.create_task(answer())
+        await remote.observe()
+        self.assertEqual((ws.sent[-1]['mode'], ws.sent[-1]['target']), ('background', 'Notepad'))
+
+        async def act_reply():
+            await asyncio.sleep(0.01)
+            connection.reply({'id': ws.sent[-1]['id'], 'ok': True})
+
+        asyncio.create_task(act_reply())
+        await remote.execute({'kind': 'click', 'element': 2}, (100, 100))
+        self.assertEqual((ws.sent[-1]['mode'], ws.sent[-1]['target']), ('background', 'Notepad'))
+        # with no target the field is simply absent
+        plain = RemoteAgent(connection)
+        asyncio.create_task(answer())
+        await plain.observe()
+        self.assertNotIn('target', ws.sent[-1])
 
     async def test_remote_agent_maps_replies(self):
         ws = FakeSocket()

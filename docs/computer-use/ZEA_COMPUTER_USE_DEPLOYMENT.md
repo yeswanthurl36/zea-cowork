@@ -18,7 +18,10 @@ The agent must run on the computer it controls, not in Docker, because a Linux c
 2. In Zea open **Computer Use**, press **Connect this computer**, download `zea_agent.py` and `requirements.txt`.
 3. `pip install -r requirements.txt`
 4. `python zea_agent.py --server http://localhost:3000 --code ABCD-EFGH` (use the code shown; it works once and expires in 10 minutes).
-5. To stop: Ctrl+C, the Stop button, or move the mouse into the top-left corner.
+5. The first run shows a privacy notice and asks you to type YES (or pass `--yes`). It is remembered per server.
+6. To stop: press **Esc twice**, Ctrl+C, the Stop button, or move the mouse into the top-left corner.
+
+**MCP over stdio** (for tools that start MCP servers as programs): `claude mcp add zea-computer-use -e ZEA_API_KEY=YOUR_KEY -- python zea_mcp_stdio.py --server http://localhost:3000`. The key is read from the environment variable, never from the command line.
 
 Options: `--name`, `--ca-file` for a self-signed LAN certificate, `--insecure` to skip certificate checks (not recommended).
 

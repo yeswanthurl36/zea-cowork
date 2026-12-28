@@ -7,6 +7,18 @@ import time
 
 from open_webui.utils.computer_use.fallback import MAX_CHAIN, is_free_model
 
+# Password managers and credential prompts are never captured unless the user removes them from the list.
+DEFAULT_EXCLUDED = [
+    '1Password',
+    'Bitwarden',
+    'KeePass',
+    'Dashlane',
+    'LastPass',
+    'Proton Pass',
+    'Credential Manager',
+    'Windows Security',
+]
+
 DEFAULTS = {
     'enabled': True,  # the Beta switch: when off, the server refuses tasks and external-agent actions
     'planner_model': '',  # drives the steps and reads the screen; empty = the model chosen for the task
@@ -16,7 +28,9 @@ DEFAULTS = {
     'confirm_every': False,
     'use_ocr': True,
     'retention_days': 30,  # 0 keeps history until the user deletes it
-    'excluded_apps': [],  # a window whose title contains any of these is never captured and stops the task
+    'excluded_apps': list(
+        DEFAULT_EXCLUDED
+    ),  # a window whose title contains any of these is never captured and stops the task
 }
 MAX_EXCLUDED = 30
 

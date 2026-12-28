@@ -31,7 +31,41 @@ SENSITIVE_WORDS = re.compile(
     r'security|privacy|permissions?|admin|regedit|registry|firewall)\b',
     re.IGNORECASE,
 )
-DANGEROUS_KEYS = {'delete', 'shift+delete', 'ctrl+shift+delete', 'alt+f4', 'ctrl+alt+delete', 'win+r', 'win+x'}
+DANGEROUS_KEYS = {
+    'delete',
+    'shift+delete',
+    'ctrl+shift+delete',
+    'alt+f4',
+    'ctrl+alt+delete',
+    'win+r',
+    'win+x',
+    # Closing things and sending things always ask, as in Freefall's gate.
+    'ctrl+w',
+    'ctrl+q',
+    'ctrl+f4',
+    'ctrl+enter',
+    'alt+s',
+}
+
+# Text that is never typed, even if the user would approve it: it destroys data or runs downloaded code.
+# This is a floor under the confirmation step, not a substitute for it.
+DENY_TEXT = re.compile(
+    r'(\brm\s+-[a-z]*[rf][a-z]*\b|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{|\bchmod\s+-R\s+[0-7]*\s*[/~]'
+    r'|\bformat\s+[a-z]:|\bdel\s+/[sfq]|\brd\s+/s|\brmdir\s+/s|\bdiskpart\b|\breg\s+delete\b|\bbcdedit\b'
+    r'|\bRemove-Item\b.*-Recurse|\bInvoke-Expression\b|\biex\b\s|-EncodedCommand|-enc\s+[A-Za-z0-9+/=]{20,}'
+    r'|\b(curl|wget|Invoke-WebRequest|iwr)\b[^|\n]*\|\s*(sh|bash|zsh|powershell|pwsh|iex|python)\b'
+    r'|\bshutdown\s+[/-][a-z]|\bnet\s+user\b.*\s/add|\bcertutil\b.*-urlcache|\bbitsadmin\b.*/transfer)',
+    re.IGNORECASE,
+)
+
+
+def deny_reason(action: dict) -> str | None:
+    """Why this action is refused outright (not even offered for approval), or None."""
+    if action.get('kind') == 'type':
+        match = DENY_TEXT.search(action.get('text', ''))
+        if match:
+            return f'Blocked: typing "{match.group(0).strip()[:40]}" could destroy data or run downloaded code'
+    return None
 
 
 class ActionError(ValueError):
@@ -69,6 +103,9 @@ def validate_action(raw, width: int, height: int) -> dict:
         out['target'] = raw['target'][:200]
     if raw.get('risk') in ('low', 'high'):
         out['risk'] = raw['risk']
+    if raw.get('element') is not None and kind in ('click', 'type'):
+        # Kept for Background mode, where the agent operates the control itself instead of moving the mouse.
+        out['element'] = _int(raw['element'], 'element', 1, 500)
     if kind in ('click', 'move'):
         out['x'] = _int(raw.get('x'), 'x', 0, max(0, width - 1))
         out['y'] = _int(raw.get('y'), 'y', 0, max(0, height - 1))
@@ -82,6 +119,9 @@ def validate_action(raw, width: int, height: int) -> dict:
         if raw.get('is_password') is True:
             raise ActionError('Passwords are never typed by the agent. Ask the user to type it themselves.')
         out['text'] = _text(raw.get('text'), 'text')
+        refused = deny_reason(out)
+        if refused:
+            raise ActionError(refused)
     elif kind == 'key':
         keys = raw.get('keys')
         if isinstance(keys, str):
@@ -131,6 +171,23 @@ def redact_action(action: dict) -> dict:
     if 'text' in safe:
         safe['text'] = f'<{len(safe["text"])} characters>'
     return safe
+
+
+# Background mode never moves the user's mouse or sends system-wide keys: it operates numbered controls of one app.
+BACKGROUND_ALLOWED = ('click', 'type', 'wait', 'finish', 'ask_user')
+
+
+def background_violation(action: dict) -> str | None:
+    """Why an action may not run in Background mode, or None."""
+    kind = action.get('kind')
+    if kind not in BACKGROUND_ALLOWED:
+        return (
+            f'Background mode cannot use "{kind}": it works only by clicking or typing into numbered elements '
+            'of the chosen app, so your mouse and keyboard are never used'
+        )
+    if kind in ('click', 'type') and action.get('element') is None:
+        return 'Background mode needs an element id from the list, not screen coordinates'
+    return None
 
 
 def is_desktop_action(action: dict) -> bool:

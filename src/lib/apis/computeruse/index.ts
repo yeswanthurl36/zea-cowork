@@ -1,6 +1,6 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
-export type Mode = 'dry_run' | 'guide' | 'drive';
+export type Mode = 'dry_run' | 'guide' | 'drive' | 'background';
 export type TaskState =
 	| 'queued'
 	| 'running'
@@ -65,6 +65,7 @@ export type TaskForm = {
 	mode: Mode;
 	model_id: string;
 	confirm_every: boolean;
+	target_app?: string;
 };
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {

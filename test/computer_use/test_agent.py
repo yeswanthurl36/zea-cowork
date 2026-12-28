@@ -1,0 +1,174 @@
+import importlib.util
+import json
+import pathlib
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+AGENT = ROOT / 'backend' / 'open_webui' / 'static' / 'zea-agent' / 'zea_agent.py'
+
+
+def load_agent():
+    spec = importlib.util.spec_from_file_location('zea_agent_under_test', AGENT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+agent = load_agent()
+
+
+class DoublePressTests(unittest.TestCase):
+    def feed_sequence(self, events):
+        detector = agent.DoublePress(1.0)
+        return [detector.feed(down, now) for down, now in events]
+
+    def test_two_presses_within_a_second_trigger(self):
+        result = self.feed_sequence([(True, 0.0), (False, 0.05), (True, 0.4), (False, 0.45)])
+        self.assertEqual(result, [False, False, True, False])
+
+    def test_slow_second_press_does_not_trigger(self):
+        self.assertNotIn(True, self.feed_sequence([(True, 0.0), (False, 0.1), (True, 1.6), (False, 1.7)]))
+
+    def test_holding_the_key_is_one_press(self):
+        self.assertNotIn(True, self.feed_sequence([(True, 0.0), (True, 0.1), (True, 0.2), (True, 0.5)]))
+
+    def test_three_quick_presses_trigger_once_then_start_over(self):
+        events = [(True, 0.0), (False, 0.05), (True, 0.2), (False, 0.25), (True, 0.4), (False, 0.45)]
+        self.assertEqual(self.feed_sequence(events), [False, False, True, False, False, False])
+
+
+class ConsentTests(unittest.TestCase):
+    def test_consent_is_needed_once_per_server_and_remembered(self):
+        with (
+            tempfile.TemporaryDirectory() as home,
+            mock.patch.object(pathlib.Path, 'home', return_value=pathlib.Path(home)),
+        ):
+            with self.assertRaises(SystemExit):
+                with mock.patch('sys.stdin', None):
+                    agent.ensure_consent('http://localhost:3000', False)
+            agent.ensure_consent('http://localhost:3000', True)
+            saved = json.loads((pathlib.Path(home) / '.zea-agent' / 'consent.json').read_text())
+            self.assertEqual(saved['servers'], ['http://localhost:3000'])
+            agent.ensure_consent('http://localhost:3000', False)  # remembered: no prompt, no error
+            with self.assertRaises(SystemExit):
+                with mock.patch('sys.stdin', None):
+                    agent.ensure_consent('http://other.example', False)
+
+    def test_typing_anything_but_yes_declines(self):
+        with (
+            tempfile.TemporaryDirectory() as home,
+            mock.patch.object(pathlib.Path, 'home', return_value=pathlib.Path(home)),
+        ):
+            tty = mock.Mock()
+            tty.isatty.return_value = True
+            with mock.patch('sys.stdin', tty), mock.patch('builtins.input', return_value='no'):
+                with self.assertRaises(SystemExit):
+                    agent.ensure_consent('http://localhost:3000', False)
+            self.assertFalse((pathlib.Path(home) / '.zea-agent' / 'consent.json').exists())
+            with mock.patch('sys.stdin', tty), mock.patch('builtins.input', return_value=' yes '):
+                agent.ensure_consent('http://localhost:3000', False)
+            self.assertTrue((pathlib.Path(home) / '.zea-agent' / 'consent.json').exists())
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec('mss') and importlib.util.find_spec('pyautogui'), 'needs mss and pyautogui'
+)
+class DesktopRuleTests(unittest.TestCase):
+    """Rules that must hold without touching a real screen: the mouse and windows are replaced by fakes."""
+
+    def setUp(self):
+        class FakeMouse:
+            FailSafeException = type('FailSafe', (Exception,), {})
+
+            def __init__(self):
+                self.calls, self.pos = [], (500, 500)
+
+            def position(self):
+                return self.pos
+
+            def click(self, x, y, **kwargs):
+                self.calls.append(('click', x, y))
+                self.pos = (x, y)
+
+            def moveTo(self, x, y, **kwargs):
+                self.pos = (x, y)
+
+            def hotkey(self, *keys):
+                self.calls.append(('hotkey', keys))
+
+            def press(self, key):
+                self.calls.append(('press', key))
+
+            def write(self, text, **kwargs):
+                self.calls.append(('write', text))
+
+        self.desktop = agent.Desktop()
+        self.desktop.pg = FakeMouse()
+
+    def test_escape_twice_stops_every_further_action(self):
+        self.desktop.abort = True
+        result = self.desktop.act({'kind': 'click', 'x': 1, 'y': 1}, (1280, 720))
+        self.assertEqual((result['ok'], result.get('takeover')), (False, True))
+        self.assertEqual(self.desktop.pg.calls, [])
+
+    def test_unknown_actions_are_refused(self):
+        self.assertFalse(self.desktop.act({'kind': 'shell'}, (1, 1))['ok'])
+
+    def test_background_mode_never_touches_the_mouse_or_keyboard(self):
+        for action in (
+            {'kind': 'key', 'keys': ['ctrl+l']},
+            {'kind': 'scroll', 'dy': 3},
+            {'kind': 'click', 'x': 5, 'y': 5},
+            {'kind': 'open_app', 'name': 'notepad'},
+        ):
+            with self.subTest(kind=action['kind']):
+                result = self.desktop.act(action, (1280, 720), 'background', 'Notepad')
+                self.assertFalse(result['ok'])
+        self.assertEqual(self.desktop.pg.calls, [])
+
+    def test_background_actions_need_a_known_element(self):
+        result = self.desktop.act({'kind': 'click', 'element': 9}, (1, 1), 'background', 'Notepad')
+        self.assertIn('stale_target', result['error'])
+
+    def test_background_ignores_user_mouse_movement(self):
+        # In Background mode the user keeps working: moving the mouse must not stop the agent.
+        self.desktop.expected = (10, 10)
+        self.desktop.pg.pos = (900, 900)
+        result = self.desktop.act({'kind': 'wait', 'seconds': 0.01}, (1, 1), 'background', 'Notepad')
+        self.assertTrue(result['ok'])
+
+    def test_private_mode_refuses_leaving_the_chosen_app(self):
+        with mock.patch.object(self.desktop, 'find_window', return_value=1234):
+            for action in (
+                {'kind': 'open_app', 'name': 'calc'},
+                {'kind': 'focus_window', 'title': 'Other'},
+                {'kind': 'key', 'keys': ['win+r']},
+                {'kind': 'key', 'keys': ['alt+tab']},
+                {'kind': 'key', 'keys': ['ctrl+alt+delete']},
+            ):
+                with self.subTest(kind=action['kind'], keys=action.get('keys')):
+                    result = self.desktop.act(action, (1280, 720), 'drive', 'Notepad')
+                    self.assertFalse(result['ok'])
+                    self.assertIn('private_refused', result['error'])
+        self.assertEqual(self.desktop.pg.calls, [])
+
+    def test_private_mode_refuses_when_the_window_is_gone(self):
+        with mock.patch.object(self.desktop, 'find_window', return_value=None):
+            result = self.desktop.act({'kind': 'click', 'x': 1, 'y': 1}, (1280, 720), 'drive', 'Notepad')
+        self.assertIn('off_target_window', result['error'])
+        self.assertEqual(self.desktop.pg.calls, [])
+
+    def test_coordinates_map_into_the_chosen_window_not_the_whole_screen(self):
+        self.desktop.region = (200, 100, 800, 400)
+        self.assertEqual(self.desktop._real(0, 0, (800, 400)), (200, 100))
+        self.assertEqual(self.desktop._real(400, 200, (800, 400)), (600, 300))
+        self.desktop.region = None
+        self.assertEqual(
+            self.desktop._real(0, 0, (self.desktop.width, self.desktop.height)), (self.desktop.left, self.desktop.top)
+        )
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -24,6 +24,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import threading
 import time
 
 VERSION = 1
@@ -58,6 +59,75 @@ def log(message: str) -> None:
     print(time.strftime('%H:%M:%S'), message, flush=True)
 
 
+class DoublePress:
+    """Detects a key pressed twice within a window of time. Fed the key state every few milliseconds."""
+
+    def __init__(self, window: float = 1.0):
+        self.window, self.was_down, self.last_press = window, False, None
+
+    def feed(self, down: bool, now: float) -> bool:
+        pressed = down and not self.was_down  # only the moment the key goes down counts, not holding it
+        self.was_down = down
+        if not pressed:
+            return False
+        if self.last_press is not None and now - self.last_press <= self.window:
+            self.last_press = None
+            return True
+        self.last_press = now
+        return False
+
+
+def watch_escape(on_double, stop_event):
+    """Calls on_double() when Esc is pressed twice within a second, from any application. Windows only; it reads
+    the key state and never blocks or changes anyone's input."""
+    if sys.platform != 'win32':
+        return
+    import ctypes
+
+    detector = DoublePress(1.0)
+    while not stop_event.is_set():
+        down = bool(ctypes.windll.user32.GetAsyncKeyState(0x1B) & 0x8000)
+        if detector.feed(down, time.monotonic()):
+            on_double()
+        time.sleep(0.02)
+
+
+CONSENT_TEXT = """
+Zea desktop agent: what leaves this computer
+
+  * While a task runs, screenshots of your screen (or of the one app you choose) are sent to your Zea server and
+    from there to the AI model you picked, over the connection you configured there.
+  * The list of open window titles and the names of on-screen controls are sent with them.
+  * Nothing is captured when no task is running. Passwords typed into password fields are never read or typed.
+  * You can stop at any time: press Esc twice, press Ctrl+C here, press Stop in Zea, or move the mouse to the
+    top-left corner.
+
+Type YES to accept, or anything else to quit.
+"""
+
+
+def ensure_consent(server: str, accept: bool) -> None:
+    """The user must accept the disclosure once per server before any frame is sent."""
+    import pathlib
+
+    folder = pathlib.Path.home() / '.zea-agent'
+    path = folder / 'consent.json'
+    try:
+        accepted = json.loads(path.read_text()).get('servers', [])
+    except Exception:
+        accepted = []
+    if server in accepted:
+        return
+    if not accept:
+        if not sys.stdin or not sys.stdin.isatty():
+            raise SystemExit('Consent is required. Run once in a terminal, or pass --yes to accept the notice.')
+        print(CONSENT_TEXT)
+        if input('> ').strip().upper() != 'YES':
+            raise SystemExit('Not accepted. Nothing was captured or sent.')
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({'servers': accepted + [server], 'accepted_at': int(time.time())}))
+
+
 class Desktop:
     def __init__(self):
         import mss
@@ -69,7 +139,10 @@ class Desktop:
         self.sct = None
         self.expected = None
         self.last_thumb = None
-        with mss.mss() as sct:
+        self.region = None  # (left, top, width, height) of the target window when one app is chosen
+        self.controls = {}  # element id -> UI Automation control, from the latest observation
+        self.abort = False  # set by the Esc-twice kill switch
+        with (getattr(mss, 'MSS', None) or mss.mss)() as sct:
             monitor = sct.monitors[1]
         self.left, self.top, self.width, self.height = (
             monitor['left'],
@@ -144,22 +217,108 @@ class Desktop:
         'DocumentControl',
     }
 
-    def elements(self, scale: float, budget: float = 1.5, limit: int = 70):
-        """Clickable controls of the foreground window as numbered elements, in screenshot coordinates.
-        Returns (elements, focused_password). Empty when UI Automation is unavailable."""
+    def find_window(self, title: str):
+        """The visible top-level window whose title contains `title` (case-insensitive), or None."""
+        needle = (title or '').strip().lower()
+        if not needle:
+            return None
+        for hwnd, text in self._windows():
+            if needle in text.lower():
+                return hwnd
+        return None
+
+    def _capture_window(self, hwnd):
+        """A picture of one window even when other windows cover it, using PrintWindow. Returns (image, rect)."""
+        import ctypes
+        from ctypes import wintypes
+
+        from PIL import Image
+
+        user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
+        for fn, res, args in (
+            (user32.GetWindowDC, ctypes.c_void_p, [ctypes.c_void_p]),
+            (user32.ReleaseDC, ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p]),
+            (user32.PrintWindow, wintypes.BOOL, [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]),
+            (gdi32.CreateCompatibleDC, ctypes.c_void_p, [ctypes.c_void_p]),
+            (gdi32.CreateCompatibleBitmap, ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]),
+            (gdi32.SelectObject, ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_void_p]),
+            (gdi32.DeleteObject, wintypes.BOOL, [ctypes.c_void_p]),
+            (gdi32.DeleteDC, wintypes.BOOL, [ctypes.c_void_p]),
+            (
+                gdi32.GetDIBits,
+                ctypes.c_int,
+                [
+                    ctypes.c_void_p,
+                    ctypes.c_void_p,
+                    wintypes.UINT,
+                    wintypes.UINT,
+                    ctypes.c_void_p,
+                    ctypes.c_void_p,
+                    wintypes.UINT,
+                ],
+            ),
+        ):
+            fn.restype, fn.argtypes = res, args
+
+        class BITMAPINFOHEADER(ctypes.Structure):
+            _fields_ = [
+                ('biSize', wintypes.DWORD),
+                ('biWidth', ctypes.c_long),
+                ('biHeight', ctypes.c_long),
+                ('biPlanes', wintypes.WORD),
+                ('biBitCount', wintypes.WORD),
+                ('biCompression', wintypes.DWORD),
+                ('biSizeImage', wintypes.DWORD),
+                ('biXPelsPerMeter', ctypes.c_long),
+                ('biYPelsPerMeter', ctypes.c_long),
+                ('biClrUsed', wintypes.DWORD),
+                ('biClrImportant', wintypes.DWORD),
+            ]
+
+        rect = wintypes.RECT()
+        user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(rect))
+        width, height = rect.right - rect.left, rect.bottom - rect.top
+        if user32.IsIconic(ctypes.c_void_p(hwnd)) or width < 8 or height < 8:
+            raise RuntimeError('The window is minimized or too small to capture. Restore it first.')
+        handle = ctypes.c_void_p(hwnd)
+        hdc = user32.GetWindowDC(handle)
+        memory = gdi32.CreateCompatibleDC(hdc)
+        bitmap = gdi32.CreateCompatibleBitmap(hdc, width, height)
+        previous = gdi32.SelectObject(memory, bitmap)
+        try:
+            user32.PrintWindow(handle, memory, 2)  # PW_RENDERFULLCONTENT
+            header = BITMAPINFOHEADER(40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0)
+            buffer = ctypes.create_string_buffer(width * height * 4)
+            gdi32.GetDIBits(memory, bitmap, 0, height, buffer, ctypes.byref(header), 0)
+        finally:
+            gdi32.SelectObject(memory, previous)
+            gdi32.DeleteObject(bitmap)
+            gdi32.DeleteDC(memory)
+            user32.ReleaseDC(handle, hdc)
+        image = Image.frombuffer('RGBA', (width, height), buffer, 'raw', 'BGRA', 0, 1).convert('RGB')
+        return image, (rect.left, rect.top, width, height)
+
+    def elements(self, scale: float, hwnd=None, budget: float = 1.5, limit: int = 70):
+        """Clickable controls of one window (the foreground one, or `hwnd`) as numbered elements in screenshot
+        coordinates. Returns (elements, focused_password). Empty when UI Automation is unavailable."""
+        self.controls = {}
         if sys.platform != 'win32':
             return [], False
         try:
             import uiautomation as auto
         except Exception:
             return [], False
+        left, top, width, height = self.region or (self.left, self.top, self.width, self.height)
         found, started = [], time.monotonic()
         focused_password = False
         try:
             focused = auto.GetFocusedControl()
             focused_password = bool(focused is not None and getattr(focused, 'IsPassword', False))
-            top = auto.GetForegroundControl()
-            top = (top.GetTopLevelControl() if top else None) or top
+            if hwnd is not None:
+                top_control = auto.ControlFromHandle(hwnd)
+            else:
+                top_control = auto.GetForegroundControl()
+                top_control = (top_control.GetTopLevelControl() if top_control else None) or top_control
 
             def walk(control, depth):
                 if depth > 14 or len(found) >= limit or time.monotonic() - started > budget:
@@ -171,35 +330,45 @@ class Desktop:
                         rect = child.BoundingRectangle
                         if rect.width() > 2 and rect.height() > 2:
                             cx, cy = (rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2
-                            if self.left <= cx < self.left + self.width and self.top <= cy < self.top + self.height:
+                            if left <= cx < left + width and top <= cy < top + height:
                                 is_password = bool(getattr(child, 'IsPassword', False))
+                                element_id = len(found) + 1
+                                self.controls[element_id] = child
                                 found.append(
                                     {
-                                        'id': len(found) + 1,
+                                        'id': element_id,
                                         'role': child.ControlTypeName.replace('Control', ''),
                                         # Never read what is typed into a password box.
                                         'name': '' if is_password else (child.Name or '')[:60],
-                                        'x': round((cx - self.left) * scale),
-                                        'y': round((cy - self.top) * scale),
+                                        'x': round((cx - left) * scale),
+                                        'y': round((cy - top) * scale),
                                         'password': is_password,
                                     }
                                 )
                     walk(child, depth + 1)
 
-            if top is not None:
-                walk(top, 0)
+            if top_control is not None:
+                walk(top_control, 0)
         except Exception:
             pass
         return found, focused_password
 
     # ------------------------------------------------------------- observe
 
-    def observe(self) -> dict:
+    def observe(self, mode: str = 'drive', target: str | None = None) -> dict:
         from PIL import Image
 
-        with self.mss.mss() as sct:
-            shot = sct.grab({'left': self.left, 'top': self.top, 'width': self.width, 'height': self.height})
-        image = Image.frombytes('RGB', shot.size, shot.rgb)
+        hwnd = None
+        self.region = None
+        if target:
+            hwnd = self.find_window(target)
+            if hwnd is None:
+                raise RuntimeError(f'No open window has "{target}" in its title')
+            image, self.region = self._capture_window(hwnd)
+        else:
+            with (getattr(self.mss, 'MSS', None) or self.mss.mss)() as sct:
+                shot = sct.grab({'left': self.left, 'top': self.top, 'width': self.width, 'height': self.height})
+            image = Image.frombytes('RGB', shot.size, shot.rgb)
         scale = min(1.0, MAX_WIDTH / image.width)
         if scale < 1.0:
             image = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
@@ -211,14 +380,17 @@ class Desktop:
         out = io.BytesIO()
         image.save(out, format='JPEG', quality=JPEG_QUALITY)
         windows = [text for _, text in self._windows()][:15]
-        elements, focused_password = self.elements(scale)
+        elements, focused_password = self.elements(scale, hwnd)
+        title = ''
+        if hwnd is not None:
+            title = next((text for h, text in self._windows() if h == hwnd), target or '')
         return {
             'elements': elements,
             'focused_password': focused_password,
             'image_b64': base64.b64encode(out.getvalue()).decode(),
             'width': image.width,
             'height': image.height,
-            'active_window': self.active_window(),
+            'active_window': title or self.active_window(),
             'windows': windows,
             'change': round(change, 4),
         }
@@ -227,7 +399,8 @@ class Desktop:
 
     def _real(self, x, y, space):
         sw, sh = space
-        return self.left + round(x * self.width / sw), self.top + round(y * self.height / sh)
+        left, top, width, height = self.region or (self.left, self.top, self.width, self.height)
+        return left + round(x * width / sw), top + round(y * height / sh)
 
     def _taken_over(self) -> bool:
         if self.expected is None:
@@ -265,10 +438,94 @@ class Desktop:
                 ctypes.windll.user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(INPUT))
             time.sleep(0.01)
 
-    def act(self, action: dict, space) -> dict:
+    BLOCKED_IN_PRIVATE = ('win', 'meta', 'cmd', 'super')
+
+    def _act_background(self, action: dict) -> dict:
+        """Operate a control of the chosen app through UI Automation. The mouse and keyboard are never used and the
+        app does not need to be in front."""
         kind = action.get('kind')
+        if kind == 'wait':
+            time.sleep(min(float(action['seconds']), 10))
+            return {'ok': True}
+        if kind not in ('click', 'type'):
+            return {'ok': False, 'error': f'background_refused: "{kind}" needs the mouse or keyboard'}
+        control = self.controls.get(action.get('element'))
+        if control is None:
+            return {'ok': False, 'error': 'stale_target: that element is not on the latest screen'}
+        try:
+            if kind == 'click':
+                for getter, method in (
+                    ('GetInvokePattern', 'Invoke'),
+                    ('GetTogglePattern', 'Toggle'),
+                    ('GetSelectionItemPattern', 'Select'),
+                    ('GetExpandCollapsePattern', 'Expand'),
+                ):
+                    pattern = getattr(control, getter)()
+                    if pattern:
+                        getattr(pattern, method)()
+                        time.sleep(0.3)
+                        return {'ok': True}
+                return {
+                    'ok': False,
+                    'error': 'background_unsupported: this control cannot be operated without the mouse',
+                }
+            if getattr(control, 'IsPassword', False):
+                return {'ok': False, 'error': 'secure_field: passwords are never typed'}
+            pattern = control.GetValuePattern()
+            if not pattern or pattern.IsReadOnly:
+                return {
+                    'ok': False,
+                    'error': 'background_unsupported: this control does not accept text without a keyboard',
+                }
+            text = action['text']
+            if not isinstance(text, str) or len(text) > 2000:
+                return {'ok': False, 'error': 'Invalid text'}
+            wanted = (pattern.Value or '') + text
+            pattern.SetValue(wanted)
+            time.sleep(0.2)
+            if (pattern.Value or '') != wanted:
+                return {'ok': False, 'error': 'background_unsupported: the control ignored the text'}
+            return {'ok': True}
+        except Exception as exc:
+            return {'ok': False, 'error': f'{type(exc).__name__}: {str(exc)[:160]}'}
+
+    def _private_refusal(self, action: dict, target: str):
+        """Single-app (private) Drive: nothing may leave the chosen window."""
+        kind = action.get('kind')
+        if kind in ('open_app', 'focus_window'):
+            return f'private_refused: "{kind}" would leave the chosen app'
+        if kind == 'key':
+            for combo in action.get('keys', []):
+                parts = set(combo.split('+'))
+                if parts & set(self.BLOCKED_IN_PRIVATE) or combo in ('alt+tab', 'ctrl+alt+delete', 'ctrl+shift+escape'):
+                    return f'private_refused: {combo} is a system-wide shortcut'
+        hwnd = self.find_window(target)
+        if hwnd is None:
+            return f'off_target_window: no window with "{target}" in its title'
+        if sys.platform == 'win32':
+            import ctypes
+
+            user32 = ctypes.windll.user32
+            if user32.GetForegroundWindow() != hwnd:
+                user32.ShowWindow(hwnd, 9)
+                user32.SetForegroundWindow(hwnd)
+                time.sleep(0.2)
+                if user32.GetForegroundWindow() != hwnd:
+                    return 'off_target_window: the chosen app is not in front, so input would go elsewhere'
+        return None
+
+    def act(self, action: dict, space, mode: str = 'drive', target: str | None = None) -> dict:
+        kind = action.get('kind')
+        if self.abort:
+            return {'ok': False, 'takeover': True, 'error': 'Stopped with Esc twice'}
         if kind not in ALLOWED:
             return {'ok': False, 'error': f'The agent refuses the action "{kind}"'}
+        if mode == 'background':
+            return self._act_background(action)
+        if target:
+            refusal = self._private_refusal(action, target)
+            if refusal:
+                return {'ok': False, 'error': refusal}
         if self._taken_over():
             return {'ok': False, 'takeover': True, 'error': 'You moved the mouse, so the task was stopped'}
         try:
@@ -353,6 +610,16 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
             context.verify_mode = ssl.CERT_NONE
     desktop = Desktop()
     loop = asyncio.get_running_loop()
+    stop_watch = threading.Event()
+    emergency = {'ws': None}
+
+    def esc_twice():
+        desktop.abort = True
+        log('Esc twice: stopping everything.')
+        if emergency['ws'] is not None:
+            asyncio.run_coroutine_threadsafe(emergency['ws'].send(json.dumps({'type': 'emergency_stop'})), loop)
+
+    threading.Thread(target=watch_escape, args=(esc_twice, stop_watch), daemon=True).start()
     log(f'Connecting to {base} ...')
     async with websockets.connect(url, ssl=context, max_size=8 * 1024 * 1024, ping_interval=20) as ws:
         await ws.send(
@@ -370,7 +637,8 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
         first = json.loads(await ws.recv())
         if first.get('type') != 'ready':
             raise SystemExit(f'The server refused the connection: {first.get("error", "unknown error")}')
-        log('Connected. Zea can now see this screen when you start a task. Press Ctrl+C to disconnect.')
+        emergency['ws'] = ws
+        log('Connected. Zea can now see this screen when you start a task. Press Esc twice or Ctrl+C to stop.')
 
         async def heartbeat():
             while True:
@@ -384,15 +652,25 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
                 if message.get('type') != 'cmd':
                     continue
                 if message.get('cmd') == 'observe':
+                    desktop.abort = False if message.get('mode') else desktop.abort
                     try:
-                        observation = await loop.run_in_executor(None, desktop.observe)
+                        observation = await loop.run_in_executor(
+                            None, desktop.observe, message.get('mode', 'drive'), message.get('target')
+                        )
                         reply = {'ok': True, 'observation': observation}
                     except Exception as exc:
                         reply = {'ok': False, 'error': f'{type(exc).__name__}: {str(exc)[:160]}'}
                 elif message.get('cmd') == 'act':
                     action = message.get('action') or {}
                     log(f'action: {action.get("kind")} {action.get("target") or action.get("name") or ""}')
-                    reply = await loop.run_in_executor(None, desktop.act, action, message.get('space') or (1, 1))
+                    reply = await loop.run_in_executor(
+                        None,
+                        desktop.act,
+                        action,
+                        message.get('space') or (1, 1),
+                        message.get('mode', 'drive'),
+                        message.get('target'),
+                    )
                     if reply.get('takeover'):
                         await ws.send(json.dumps({'type': 'emergency_stop'}))
                         log('Stopped: ' + str(reply.get('error')))
@@ -401,6 +679,7 @@ async def run(server: str, code: str, name: str, insecure: bool, ca_file: str | 
                 await ws.send(json.dumps({'type': 'reply', 'id': message.get('id'), **reply}))
         finally:
             beat.cancel()
+            stop_watch.set()
     log('Disconnected.')
 
 
@@ -410,10 +689,12 @@ def main():
     parser.add_argument('--code', required=True, help='The pairing code shown in Zea > Computer Use')
     parser.add_argument('--name', default=socket.gethostname(), help='A name for this computer')
     parser.add_argument('--ca-file', help='A certificate file to trust (for a self-signed LAN server)')
+    parser.add_argument('--yes', action='store_true', help='Accept the privacy notice without asking')
     parser.add_argument('--insecure', action='store_true', help='Skip HTTPS certificate checks (not recommended)')
     args = parser.parse_args()
     if sys.platform != 'win32':
         print('Note: this beta is built and tested on Windows. Window listing is unavailable on other systems.')
+    ensure_consent(args.server.rstrip('/'), args.yes)
     try:
         asyncio.run(run(args.server, args.code.strip().upper(), args.name, args.insecure, args.ca_file))
     except KeyboardInterrupt:

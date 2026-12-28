@@ -37,6 +37,10 @@
 		drive: {
 			label: 'Drive',
 			help: 'Zea controls your mouse and keyboard to do the task. Sensitive steps ask you first.'
+		},
+		background: {
+			label: 'Background',
+			help: 'Zea works inside one app you choose without using your mouse or keyboard, so you can keep working. Only works with apps whose controls Windows can operate.'
 		}
 	};
 	const STATE_LABEL: Record<string, string> = {
@@ -60,6 +64,7 @@
 	let mode: Mode = 'dry_run';
 	let modelId = '';
 	let confirmEvery = false;
+	let targetApp = '';
 	let busy = false;
 
 	let pairingCode = '';
@@ -136,7 +141,8 @@
 				goal,
 				mode,
 				model_id: modelId,
-				confirm_every: confirmEvery
+				confirm_every: confirmEvery,
+				target_app: targetApp.trim() || undefined
 			});
 			viewing = null;
 			active = await getTask(id);
@@ -521,11 +527,42 @@ python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
 							<span><strong>{$i18n.t(info.label)}</strong> — {$i18n.t(info.help)}</span>
 						</label>
 					{/each}
-					<p class="mt-1 text-xs text-base-500">
-						{$i18n.t(
-							'Background mode (working without using your mouse) is not available yet: it only works inside some applications.'
-						)}
-					</p>
+					{#if mode === 'background' || targetApp.trim()}
+						<label class="mt-1 flex flex-col gap-1 text-sm">
+							<span class="font-medium">
+								{mode === 'background'
+									? $i18n.t('Application to work in (part of its window title)')
+									: $i18n.t('Only this application (optional, part of its window title)')}
+							</span>
+							<input
+								class="rounded-lg border border-base-300 bg-transparent p-2 dark:border-base-700"
+								placeholder={$i18n.t('For example: Notepad')}
+								bind:value={targetApp}
+								maxlength="120"
+							/>
+							<span class="text-xs text-base-500">
+								{mode === 'background'
+									? $i18n.t(
+											'The window must be open and not minimized. Only that window is captured, even if other windows cover it.'
+										)
+									: $i18n.t(
+											'Private mode: only that window is captured, and input is refused if it is not the window in front.'
+										)}
+							</span>
+						</label>
+					{:else}
+						<p class="mt-1 text-xs text-base-500">
+							{$i18n.t(
+								'Tip: type an application name below to capture only that window (private mode).'
+							)}
+						</p>
+						<input
+							class="rounded-lg border border-base-300 bg-transparent p-2 text-sm dark:border-base-700"
+							placeholder={$i18n.t('Only this application (optional)')}
+							bind:value={targetApp}
+							maxlength="120"
+						/>
+					{/if}
 				</fieldset>
 
 				<label class="flex flex-col gap-1 text-sm">
@@ -561,7 +598,12 @@ python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
 
 				<button
 					class="rounded-lg bg-base-900 px-4 py-2 text-sm font-medium text-white hover:bg-base-700 disabled:opacity-40 dark:bg-white dark:text-base-900"
-					disabled={busy || running || !agentOnline || goal.trim().length < 3 || !modelId}
+					disabled={busy ||
+						running ||
+						!agentOnline ||
+						goal.trim().length < 3 ||
+						!modelId ||
+						(mode === 'background' && !targetApp.trim())}
 					on:click={start}
 					>{agentOnline ? $i18n.t('Start') : $i18n.t('Connect your computer first')}</button
 				>

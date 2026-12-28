@@ -68,12 +68,13 @@ TOOLS = [
     },
     {
         'name': 'computer_execute_task',
-        'description': 'Start a Zea task in plain language. mode is dry_run (plan only), guide (explain) or drive (act). Returns a task id.',
+        'description': 'Start a Zea task in plain language. mode is dry_run (plan only), guide (explain), drive (act with the mouse and keyboard) or background (work inside target_app without using the mouse or keyboard). Returns a task id.',
         'inputSchema': _schema(
             {
                 'goal': {'type': 'string', 'maxLength': 2000},
-                'mode': {'type': 'string', 'enum': ['dry_run', 'guide', 'drive']},
+                'mode': {'type': 'string', 'enum': ['dry_run', 'guide', 'drive', 'background']},
                 'model_id': {'type': 'string'},
+                'target_app': {'type': 'string', 'maxLength': 120},
             },
             ['goal'],
         ),
@@ -131,7 +132,11 @@ async def _call_tool(name: str, args: dict, backend) -> list[dict]:
         return [_text(await backend.act(name, action))]
     if name == 'computer_execute_task':
         return [
-            _text(await backend.execute_task(args.get('goal'), args.get('mode') or 'dry_run', args.get('model_id')))
+            _text(
+                await backend.execute_task(
+                    args.get('goal'), args.get('mode') or 'dry_run', args.get('model_id'), args.get('target_app')
+                )
+            )
         ]
     if name == 'computer_get_task_status':
         return [_text(await backend.task_status(args.get('task_id')))]
