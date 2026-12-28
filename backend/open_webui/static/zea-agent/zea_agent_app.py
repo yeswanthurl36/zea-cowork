@@ -82,6 +82,39 @@ def parse_pair_uri(uri: str):
     return {'server': normalize_server(server), 'code': code, 'name': name}
 
 
+def pairing_from_download_urls(urls):
+    """Pair using the address this program was downloaded from. The Zea page downloads the app from
+    <server>/api/v1/computer-use/agent/download?code=XXXX-XXXX, and Windows remembers that address with the file."""
+    for url in urls:
+        try:
+            parsed = urllib.parse.urlparse(url.strip())
+            code = ((urllib.parse.parse_qs(parsed.query).get('code') or [''])[0]).strip().upper()
+        except ValueError:
+            continue
+        server = f'{parsed.scheme}://{parsed.netloc}'
+        if (
+            parsed.path.rstrip('/').endswith('/api/v1/computer-use/agent/download')
+            and CODE_RE.match(code)
+            and server_allowed(server)
+        ):
+            return {'server': normalize_server(server), 'code': code, 'name': socket.gethostname()[:100]}
+    return None
+
+
+def download_origin_urls(exe_path: str):
+    """The addresses Windows recorded for a downloaded file (its Zone.Identifier stream). Empty if there are none."""
+    try:
+        with open(f'{exe_path}:Zone.Identifier', encoding='utf-8', errors='replace') as stream:
+            text = stream.read(4000)
+    except OSError:
+        return []
+    return [
+        line.split('=', 1)[1].strip()
+        for line in text.splitlines()
+        if line.startswith(('HostUrl=', 'ReferrerUrl=')) and '=' in line
+    ]
+
+
 def load_store() -> dict:
     try:
         data = json.loads(STORE.read_text())
@@ -412,8 +445,16 @@ class App:
 
     def run(self, uri: str | None):
         saved = saved_target()
+        downloaded = None
+        if not uri and not saved and getattr(sys, 'frozen', False) and sys.platform == 'win32':
+            downloaded = pairing_from_download_urls(download_origin_urls(sys.executable))
         if uri:
             self.handle_uri(uri)
+        elif downloaded:
+            # The page downloaded this app with a one-time code: connect with it, after the usual confirmation.
+            self.handle_uri(
+                f'{SCHEME}://pair?server={urllib.parse.quote(downloaded["server"], safe="")}&code={downloaded["code"]}'
+            )
         elif saved:
             self.server_var.set(saved['server'])
             self.status('Reconnecting to Zea...')

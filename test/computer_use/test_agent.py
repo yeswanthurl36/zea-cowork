@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -159,6 +160,60 @@ class DesktopRuleTests(unittest.TestCase):
             result = self.desktop.act({'kind': 'click', 'x': 1, 'y': 1}, (1280, 720), 'drive', 'Notepad')
         self.assertIn('off_target_window', result['error'])
         self.assertEqual(self.desktop.pg.calls, [])
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows only')
+    def test_background_opens_a_common_app_that_is_not_open_and_nothing_else(self):
+        launched = []
+        sequence = iter([None, None, 777])  # not found twice, then the new window appears
+        with (
+            mock.patch.object(agent.subprocess, 'Popen', side_effect=lambda cmd, **kw: launched.append(cmd)),
+            mock.patch.object(self.desktop, 'find_window', side_effect=lambda title: next(sequence, 777)),
+            mock.patch.object(agent.time, 'sleep'),
+        ):
+            hwnd = self.desktop._open_for_background('notepad')
+        self.assertEqual(hwnd, 777)
+        self.assertEqual(launched, [['cmd', '/c', 'start', '', 'notepad.exe']])
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows only')
+    def test_background_never_launches_anything_outside_the_built_in_list(self):
+        with (
+            mock.patch.object(agent.subprocess, 'Popen') as popen,
+            mock.patch.object(self.desktop, 'find_window', return_value=None),
+        ):
+            for name in (
+                'Spotify',
+                'powershell',
+                'cmd /c calc',
+                'notepad && calc',
+                '',
+                'C:\\Windows\\System32\\cmd.exe',
+            ):
+                self.assertIsNone(self.desktop._open_for_background(name), name)
+        popen.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows only')
+    def test_only_background_mode_opens_apps(self):
+        with (
+            mock.patch.object(agent.subprocess, 'Popen') as popen,
+            mock.patch.object(self.desktop, 'find_window', return_value=None),
+        ):
+            for mode in ('drive', 'dry_run', 'guide'):
+                with self.assertRaises(RuntimeError):
+                    self.desktop.observe(mode, 'notepad')
+        popen.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows only')
+    def test_a_window_that_never_appears_gives_up_and_says_so(self):
+        with (
+            mock.patch.object(agent.subprocess, 'Popen') as popen,
+            mock.patch.object(self.desktop, 'find_window', return_value=None),
+        ):
+            self.assertIsNone(self.desktop._open_for_background('notepad', wait=0))
+            with mock.patch.object(self.desktop, '_open_for_background', return_value=None):
+                with self.assertRaises(RuntimeError) as ctx:
+                    self.desktop.observe('background', 'notepad')
+        popen.assert_called_once()  # it did try to open it once
+        self.assertIn('No open window has "notepad"', str(ctx.exception))
 
     def test_coordinates_map_into_the_chosen_window_not_the_whole_screen(self):
         self.desktop.region = (200, 100, 800, 400)

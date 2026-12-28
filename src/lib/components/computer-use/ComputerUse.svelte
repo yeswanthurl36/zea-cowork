@@ -73,6 +73,7 @@
 	let pairingCode = '';
 	let devices: Device[] = [];
 	let waitingForApp = false;
+	let installing = false; // the app is being downloaded because it does not seem to be installed
 	let waitingTimer: ReturnType<typeof setTimeout> | undefined;
 	let pairingLeft = 0;
 	let timer: ReturnType<typeof setInterval> | undefined;
@@ -149,7 +150,40 @@
 		});
 	}
 
-	/** One click: make a one-time code and open the Zea Desktop Agent app with it. */
+	/** Where the app is downloaded from. A local copy carries the one-time code so a first install connects by itself:
+	 * the browser records this address with the file and the app reads the code from it. */
+	function agentDownloadHref(code: string) {
+		const base = status?.agent_download_url ?? '/api/v1/computer-use/agent/download';
+		return base.startsWith('/') ? `${base}?code=${encodeURIComponent(code)}` : base;
+	}
+
+	function startDownload(code: string) {
+		installing = true;
+		const link = document.createElement('a');
+		link.href = agentDownloadHref(code);
+		link.download = 'ZeaAgent.exe';
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+	}
+
+	/** Open the installed app. If nothing reacts (no window blur or tab change in a moment), it is not installed. */
+	function openInstalledApp(code: string) {
+		let reacted = false;
+		const mark = () => (reacted = true);
+		window.addEventListener('blur', mark, { once: true });
+		document.addEventListener('visibilitychange', mark, { once: true });
+		const link = document.createElement('a');
+		link.href = `zea-agent://pair?server=${encodeURIComponent(window.location.origin)}&code=${code}`;
+		link.click();
+		setTimeout(() => {
+			window.removeEventListener('blur', mark);
+			document.removeEventListener('visibilitychange', mark);
+			if (!reacted && !agentOnline && pairingCode === code) startDownload(code);
+		}, 2500);
+	}
+
+	/** One click. First time: download the app (it connects by itself when opened). Otherwise: open the app. */
 	async function pair() {
 		await act(async () => {
 			const { code, expires_in } = await createPairingCode();
@@ -163,17 +197,20 @@
 					clearInterval(countdown);
 				}
 			}, 1000);
+			installing = false;
 			waitingForApp = true;
 			clearTimeout(waitingTimer);
-			waitingTimer = setTimeout(() => (waitingForApp = false), 60000);
-			// The installed app registers this link with Windows; the browser asks once before opening it.
-			const link = document.createElement('a');
-			link.href = `zea-agent://pair?server=${encodeURIComponent(window.location.origin)}&code=${code}`;
-			link.click();
+			waitingTimer = setTimeout(() => (waitingForApp = false), 120000);
+			const installedBefore =
+				devices.length > 0 || localStorage.getItem('zea_agent_installed') === '1';
+			if (installedBefore) openInstalledApp(code);
+			else startDownload(code);
 		});
 	}
 
 	$: if (agentOnline) {
+		localStorage.setItem('zea_agent_installed', '1');
+		installing = false;
 		waitingForApp = false;
 		pairingCode = '';
 		loadDevices();
@@ -486,24 +523,40 @@
 			</div>
 			{#if !agentOnline && waitingForApp}
 				<div class="mt-4 rounded-xl bg-base-100 p-3 text-sm dark:bg-base-900">
-					<p class="font-medium">{$i18n.t('Waiting for the Zea Desktop Agent app…')}</p>
-					<p class="mt-1 text-xs text-base-600 dark:text-base-300">
-						{$i18n.t(
-							'Your browser may ask to open "Zea Desktop Agent": choose Open. The app then asks you once to confirm and connects by itself.'
-						)}
-					</p>
-					<p class="mt-2 text-xs">
-						{$i18n.t('Nothing opened? The app is not installed on this computer yet.')}
-						<a
-							class="ml-1 rounded-lg bg-base-900 px-2 py-1 font-medium text-white dark:bg-white dark:text-base-900"
-							href={status?.agent_download_url ?? '/api/v1/computer-use/agent/download'}
-							download>{$i18n.t('Download Zea Desktop Agent (Windows)')}</a
-						>
-					</p>
+					{#if installing}
+						<p class="font-medium">{$i18n.t('Downloading Zea Desktop Agent…')}</p>
+						<ol class="mt-1 list-decimal space-y-1 pl-5 text-xs text-base-600 dark:text-base-300">
+							<li>
+								{$i18n.t(
+									'Open the downloaded file "ZeaAgent.exe" (your browser shows it in its downloads list).'
+								)}
+							</li>
+							<li>
+								{$i18n.t(
+									'If Windows shows a blue "protected your PC" notice, choose "More info", then "Run anyway". The app is new and not code-signed yet.'
+								)}
+							</li>
+							<li>
+								{$i18n.t(
+									'The app asks you once to confirm your Zea address. Press Yes: it connects by itself.'
+								)}
+							</li>
+						</ol>
+					{:else}
+						<p class="font-medium">{$i18n.t('Waiting for the Zea Desktop Agent app…')}</p>
+						<p class="mt-1 text-xs text-base-600 dark:text-base-300">
+							{$i18n.t(
+								'Your browser may ask to open "Zea Desktop Agent": choose Open. The app then asks you once to confirm and connects by itself.'
+							)}
+						</p>
+					{/if}
 					<p class="mt-2 text-xs text-base-500">
-						{$i18n.t(
-							'After installing, double-click it once, then press Connect this computer again. Windows may show a SmartScreen notice because the app is new: choose More info, then Run anyway.'
-						)}
+						{$i18n.t('Download did not start, or you need it again?')}
+						<a
+							class="ml-1 underline"
+							href={agentDownloadHref(pairingCode || 'AAAA-AAAA')}
+							download="ZeaAgent.exe">{$i18n.t('Download Zea Desktop Agent (Windows)')}</a
+						>
 					</p>
 				</div>
 			{/if}

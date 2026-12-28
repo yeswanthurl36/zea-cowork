@@ -434,6 +434,34 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['status'], 'failed')
         self.assertIn('without finishing', result['summary'])
 
+    async def test_failures_are_explained_in_plain_words(self):
+        from open_webui.utils.computer_use.engine import describe_failure
+
+        class AgentGone(ConnectionError):
+            pass
+
+        window = AgentGone('RuntimeError: No open window has "notepad" in its title')
+        text = describe_failure(window)
+        self.assertIn('"notepad" is not open', text)
+        self.assertIn('Drive mode can open any app', text)
+        self.assertNotIn('RuntimeError', text)
+        self.assertNotIn('AgentGone', text)
+        self.assertIn('minimized', describe_failure(RuntimeError('The window is minimized or too small to capture')))
+        self.assertIn('still running', describe_failure(AgentGone('The desktop agent did not answer in time')))
+        self.assertIn('disconnected', describe_failure(AgentGone('The desktop agent disconnected')))
+        # anything unrecognised keeps its technical name so it can be reported
+        self.assertEqual(describe_failure(ValueError('odd')), 'ValueError: odd')
+
+    async def test_a_missing_app_ends_the_task_with_a_message_a_person_can_act_on(self):
+        class NoWindow(FakeAgent):
+            async def observe(self):
+                raise RuntimeError('RuntimeError: No open window has "Notepad" in its title')
+
+        _, result, _ = await run('write hello', 'background', NoWindow(), ScriptedModel('{}'))
+        self.assertEqual(result['status'], 'failed')
+        self.assertIn('"Notepad" is not open', result['summary'])
+        self.assertNotIn('RuntimeError', result['summary'])
+
     async def test_unknown_modes_are_still_refused(self):
         with self.assertRaises(ValueError):
             TaskRunner('x', 'telepathy', FakeAgent(), ScriptedModel('{}'), lambda e: asyncio.sleep(0))

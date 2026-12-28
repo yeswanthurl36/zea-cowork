@@ -241,6 +241,28 @@ class Desktop:
                 return hwnd
         return None
 
+    def _open_for_background(self, target: str, wait: float = 8.0):
+        """Background mode works inside an app that is already open. For a common app from the built-in list
+        (Notepad, Calculator, Edge...) that is not open yet, open it, then give the user's own window back its focus.
+        Anything else is never launched: the user must open it."""
+        name = (target or '').strip().lower()
+        executable = APPS.get(name)
+        if not executable or sys.platform != 'win32':
+            return None
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        previous = user32.GetForegroundWindow()
+        subprocess.Popen(['cmd', '/c', 'start', '', executable], shell=False)
+        deadline = time.monotonic() + wait
+        hwnd = None
+        while time.monotonic() < deadline and hwnd is None:
+            time.sleep(0.25)
+            hwnd = self.find_window(target)
+        if previous and user32.GetForegroundWindow() != previous:
+            user32.SetForegroundWindow(previous)  # best effort: Windows may refuse, then the new window stays in front
+        return hwnd
+
     def _capture_window(self, hwnd):
         """A picture of one window even when other windows cover it, using PrintWindow. Returns (image, rect)."""
         import ctypes
@@ -376,6 +398,8 @@ class Desktop:
         self.region = None
         if target:
             hwnd = self.find_window(target)
+            if hwnd is None and mode == 'background':
+                hwnd = self._open_for_background(target)
             if hwnd is None:
                 raise RuntimeError(f'No open window has "{target}" in its title')
             image, self.region = self._capture_window(hwnd)

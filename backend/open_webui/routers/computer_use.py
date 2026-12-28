@@ -110,8 +110,11 @@ def agent_download_url() -> str:
 
 
 @router.get('/agent/download')
-async def download_agent_app():
-    """The Windows app. Public on purpose: it is the same program for everyone and contains no secrets."""
+async def download_agent_app(code: str | None = None):
+    """The Windows app. Public on purpose: it is the same program for everyone and contains no secrets.
+
+    The page adds ?code=... (a one-time pairing code). The server ignores it: the browser records the download address
+    with the file, and the app reads the code from there so a first install connects without any typing."""
     from fastapi.responses import FileResponse
 
     path = _local_agent_app()

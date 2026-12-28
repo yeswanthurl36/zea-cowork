@@ -17,10 +17,11 @@ A web page cannot click on your desktop, so a small app runs on the computer Zea
 **First time**
 
 1. In Zea open **Computer Use** and press **Connect this computer**.
-2. If the app is not installed, the page offers **Download Zea Desktop Agent (Windows)**. Double-click the downloaded `ZeaAgent.exe`. Windows may show a SmartScreen notice because the app is new and not code-signed: choose **More info**, then **Run anyway**.
-3. Press **Connect this computer** again. Your browser asks once to open "Zea Desktop Agent": choose **Open**.
-4. The app shows a privacy notice with your Zea address. Press **Yes** if it is your server.
-5. It connects. From then on it reconnects by itself whenever Zea is reachable (tick **Start with Windows** in the app to have it ready after a restart).
+2. The page downloads `ZeaAgent.exe` by itself. Open it from your browser's downloads list. Windows may show a SmartScreen notice because the app is new and not code-signed: choose **More info**, then **Run anyway**.
+3. The app already knows your Zea address and one-time code (the browser records the download address with the file, and the app reads it), so it asks only for one confirmation showing your Zea address. Press **Yes**. It connects.
+4. From then on, **Connect this computer** opens the installed app and it reconnects by itself whenever Zea is reachable. Tick **Start with Windows** in the app to have it ready after a restart.
+
+If the browser does not download it, the page also shows a **Download** link. If you run the app by itself from the downloads folder after the code has expired (10 minutes), just press **Connect this computer** again.
 
 **Stopping, removing**
 

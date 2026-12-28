@@ -77,6 +77,42 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(len(parsed['name']), 100)
 
 
+class DownloadPairingTests(unittest.TestCase):
+    def test_the_code_is_read_from_the_address_the_app_was_downloaded_from(self):
+        urls = [
+            'http://127.0.0.1:3000/computer-use',
+            'http://127.0.0.1:3000/api/v1/computer-use/agent/download?code=abcd-efgh',
+        ]
+        parsed = app.pairing_from_download_urls(urls)
+        self.assertEqual((parsed['server'], parsed['code']), ('http://127.0.0.1:3000', 'ABCD-EFGH'))
+
+    def test_downloads_from_elsewhere_do_not_start_a_connection(self):
+        for urls in (
+            [],
+            ['https://github.com/org/repo/releases/download/zea-agent-latest/ZeaAgent.exe'],
+            ['https://zea.example.com/api/v1/computer-use/agent/download'],  # no code
+            ['https://zea.example.com/api/v1/computer-use/agent/download?code=ABCDEFGH'],  # malformed
+            ['https://zea.example.com/other/path?code=ABCD-EFGH'],
+            ['http://evil.example.com/api/v1/computer-use/agent/download?code=ABCD-EFGH'],  # plain http to the internet
+            ['not a url'],
+        ):
+            with self.subTest(urls=urls):
+                self.assertIsNone(app.pairing_from_download_urls(urls))
+
+    def test_reading_a_files_download_record(self):
+        with tempfile.TemporaryDirectory() as folder:
+            exe = pathlib.Path(folder) / 'ZeaAgent.exe'
+            exe.write_bytes(b'MZ')
+            self.assertEqual(app.download_origin_urls(str(exe)), [], 'a file with no record has no addresses')
+            if sys.platform == 'win32':
+                record = '[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=http://127.0.0.1:3000/computer-use\r\nHostUrl=http://127.0.0.1:3000/api/v1/computer-use/agent/download?code=ABCD-EFGH\r\n'
+                with open(f'{exe}:Zone.Identifier', 'w') as stream:
+                    stream.write(record)
+                urls = app.download_origin_urls(str(exe))
+                self.assertEqual(len(urls), 2)
+                self.assertEqual(app.pairing_from_download_urls(urls)['code'], 'ABCD-EFGH')
+
+
 class StoreTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
