@@ -82,6 +82,51 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 	return response.status === 204 ? (undefined as T) : await response.json();
 }
 
+export type Settings = {
+	enabled: boolean;
+	planner_model: string;
+	decision_model: string;
+	confirm_every: boolean;
+	use_ocr: boolean;
+	retention_days: number;
+	excluded_apps: string[];
+};
+export type ModelHealth = {
+	model_id: string;
+	text_ok: boolean;
+	text_ms?: number;
+	vision_ok: boolean | null;
+	vision_ms?: number;
+	error: string | null;
+};
+export type Diagnostics = {
+	summary: {
+		tasks: number;
+		by_status: Record<string, number>;
+		success_rate: number | null;
+		actions: number;
+		failed_actions: number;
+		retry_rate: number | null;
+		avg_model_ms: number | null;
+		avg_observe_ms: number | null;
+		avg_act_ms: number | null;
+		avg_ocr_ms: number | null;
+		model_calls: number;
+		tokens_in: number;
+		tokens_out: number;
+		estimated_cost: number | null;
+	};
+	agent: { connected: boolean; seconds_since_heartbeat: number | null; name: string | null };
+	engines: Record<string, string>;
+	note: string;
+};
+
+export const getSettings = () => request<Settings>('/settings');
+export const saveSettings = (settings: Settings) => request<Settings>('/settings', 'PUT', settings);
+export const checkModel = (model_id: string) =>
+	request<ModelHealth>('/health', 'POST', { model_id });
+export const getDiagnostics = () => request<Diagnostics>('/diagnostics');
+
 export const getStatus = () => request<Status>('/status');
 export const createPairingCode = () =>
 	request<{ code: string; expires_in: number }>('/pair', 'POST');

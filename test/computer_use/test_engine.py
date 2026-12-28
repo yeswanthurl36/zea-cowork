@@ -12,12 +12,17 @@ from open_webui.utils.computer_use.actions import (
 from open_webui.utils.computer_use.engine import TaskRunner
 
 
+async def _noop(event):
+    return None
+
+
 class FakeAgent:
     """A desktop that records what it is asked to do. `changes` says whether the screen changes after each action."""
 
-    def __init__(self, changes=True, window='Notepad', takeover_on=None):
+    def __init__(self, changes=True, window='Notepad', takeover_on=None, elements=None, focused_password=False):
         self.executed, self.observed = [], 0
         self.changes, self.window, self.takeover_on = changes, window, takeover_on
+        self.elements, self.focused_password = elements or [], focused_password
 
     async def observe(self):
         self.observed += 1
@@ -28,6 +33,8 @@ class FakeAgent:
             'active_window': self.window,
             'windows': [self.window],
             'change': 0.5 if self.changes else 0.0,
+            'elements': self.elements,
+            'focused_password': self.focused_password,
         }
 
     async def execute(self, action, space):
@@ -271,6 +278,109 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         content = model.calls[0][1]['content']
         self.assertEqual(content[1]['type'], 'image_url')
         self.assertTrue(content[1]['image_url']['url'].startswith('data:image/jpeg;base64,'))
+
+    async def test_elements_are_listed_and_can_be_clicked_by_id(self):
+        elements = [
+            {'id': 1, 'role': 'Button', 'name': 'Save', 'x': 300, 'y': 400, 'password': False},
+            {'id': 2, 'role': 'Edit', 'name': '', 'x': 50, 'y': 60, 'password': False},
+        ]
+        agent = FakeAgent(elements=elements)
+        model = ScriptedModel(act(kind='click', element=1), FINISH, VERIFIED)
+        _, result, events = await run('save', 'drive', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual((agent.executed[0]['x'], agent.executed[0]['y']), (300, 400))
+        self.assertEqual(agent.executed[0]['target'], 'Button "Save"')
+        self.assertNotIn('element', agent.executed[0])
+        prompt = model.calls[0][1]['content'][0]['text']
+        self.assertIn('[1] Button "Save" at (300,400)', prompt)
+
+    async def test_unknown_element_is_rejected(self):
+        agent = FakeAgent(elements=[{'id': 1, 'role': 'Button', 'name': 'Ok', 'x': 1, 'y': 1, 'password': False}])
+        _, result, _ = await run('x', 'drive', agent, ScriptedModel(act(kind='click', element=99)))
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(agent.executed, [])
+
+    async def test_typing_is_refused_while_a_password_field_has_focus(self):
+        agent = FakeAgent(focused_password=True)
+        model = ScriptedModel(act(kind='type', text='hunter2'))
+        _, result, events = await run('x', 'drive', agent, model)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(agent.executed, [])
+        self.assertIn('PASSWORD', model.calls[0][1]['content'][0]['text'])
+        self.assertTrue(any('password' in e.get('text', '').lower() for e in events if e['type'] == 'note'))
+
+    async def test_password_element_names_are_not_requested_but_flagged(self):
+        agent = FakeAgent(elements=[{'id': 3, 'role': 'Edit', 'name': '', 'x': 5, 'y': 5, 'password': True}])
+        model = ScriptedModel(act(kind='finish', success=True, summary='ok'), VERIFIED)
+        await run('x', 'drive', agent, model)
+        self.assertIn('(password field)', model.calls[0][1]['content'][0]['text'])
+
+    async def test_guide_points_at_an_element(self):
+        agent = FakeAgent(
+            elements=[{'id': 4, 'role': 'Button', 'name': 'Search', 'x': 640, 'y': 360, 'password': False}]
+        )
+        model = ScriptedModel({'summary': 's', 'steps': [{'instruction': 'Click Search', 'element': 4}]})
+        _, _, events = await run('x', 'guide', agent, model)
+        self.assertEqual([e['point'] for e in events if e['type'] == 'guide'], [{'x': 640, 'y': 360}])
+
+    async def test_ocr_fills_in_when_ui_automation_finds_little(self):
+        calls = []
+
+        async def ocr(image_b64):
+            calls.append(image_b64)
+            return [{'text': 'Save file', 'x': 184, 'y': 122}]
+
+        agent = FakeAgent(elements=[])
+        model = ScriptedModel(act(kind='click', element=1), FINISH, VERIFIED)
+        runner_events = []
+
+        async def emit(event):
+            runner_events.append(event)
+
+        runner = TaskRunner('x', 'drive', agent, model, emit, ocr=ocr)
+        result = await runner.run()
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual((agent.executed[0]['x'], agent.executed[0]['y']), (184, 122))
+        self.assertIn('Text (OCR) "Save file"', model.calls[0][1]['content'][0]['text'])
+
+    async def test_ocr_is_skipped_when_there_are_enough_elements_and_failures_are_harmless(self):
+        calls = []
+
+        async def ocr(image_b64):
+            calls.append(1)
+            raise RuntimeError('boom')
+
+        many = [{'id': i, 'role': 'Button', 'name': f'b{i}', 'x': i, 'y': i, 'password': False} for i in range(1, 12)]
+        runner = TaskRunner('x', 'dry_run', FakeAgent(elements=many), ScriptedModel({'plan': []}), _noop, ocr=ocr)
+        await runner.run()
+        self.assertEqual(calls, [], 'no OCR when UI Automation already found the controls')
+        runner = TaskRunner('x', 'dry_run', FakeAgent(elements=[]), ScriptedModel({'plan': []}), _noop, ocr=ocr)
+        self.assertEqual((await runner.run())['status'], 'completed')
+        self.assertEqual(calls, [1])
+
+    async def test_a_separate_decision_model_does_the_verification(self):
+        planner = ScriptedModel(act(kind='finish', success=True, summary='done'))
+        decider = ScriptedModel(VERIFIED)
+        runner = TaskRunner('x', 'drive', FakeAgent(), planner, _noop, verify_call=decider)
+        self.assertEqual((await runner.run())['status'], 'completed')
+        self.assertEqual(len(planner.calls), 1, 'the planner is only asked for the step')
+        self.assertEqual(len(decider.calls), 1, 'the decision model checks the result')
+
+    async def test_excluded_window_is_never_sent_to_a_model_or_previewed(self):
+        agent = FakeAgent(window='1Password - Vault')
+        model = ScriptedModel(act(kind='click', x=1, y=1, target='x'))
+        events = []
+
+        async def emit(event):
+            events.append(event)
+
+        runner = TaskRunner('x', 'drive', agent, model, emit, excluded_apps=['1password', 'bank'])
+        result = await runner.run()
+        self.assertEqual(result['status'], 'stopped')
+        self.assertIn('excluded', result['summary'])
+        self.assertEqual(model.calls, [], 'the screenshot must not reach any model')
+        self.assertEqual([e for e in events if e['type'] == 'observation'], [], 'and must not be previewed')
+        self.assertEqual(agent.executed, [])
 
     async def test_background_mode_is_refused_not_faked(self):
         with self.assertRaises(ValueError):

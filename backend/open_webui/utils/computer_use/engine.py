@@ -35,11 +35,14 @@ MAX_DECLINES = 2
 STUCK_REPEATS = 3
 MODEL_TIMEOUT = 90
 CONFIRM_TIMEOUT = 300
+OCR_BELOW_ELEMENTS = 8
+OCR_TIMEOUT = 20
 CHANGE_THRESHOLD = 0.004
 
-ACTION_HELP = """Allowed actions (one per reply), coordinates are pixels in the screenshot you are shown:
-  {"kind":"click","x":int,"y":int,"button":"left|right|middle","double":bool,"target":"what you are clicking"}
-  {"kind":"move","x":int,"y":int}
+ACTION_HELP = """Allowed actions (one per reply), coordinates are pixels in the screenshot you are shown.
+When the screen lists numbered elements, prefer {"element": id} over guessing x and y.
+  {"kind":"click","element":int OR "x":int,"y":int,"button":"left|right|middle","double":bool,"target":"what you are clicking"}
+  {"kind":"move","element":int OR "x":int,"y":int}
   {"kind":"type","text":"text to type into the focused field"}
   {"kind":"key","keys":["ctrl+l"]}            (one to four key combinations, in order)
   {"kind":"scroll","dy":int,"dx":int}          (positive dy scrolls down; at most 50)
@@ -65,8 +68,9 @@ DRY_RUN_SYSTEM = (
 GUIDE_SYSTEM = (
     'You are teaching the user how to do a task on their own computer. You never act yourself. Look at the '
     'screenshot and reply with ONE JSON object only: {"summary":"...","steps":[{"instruction":"plain words",'
-    '"x":int|null,"y":int|null,"target":"element name"}, ...]} with at most 8 steps. x and y are pixels in the '
-    'screenshot and point at what to click or null when no single place applies.'
+    '"element":int|null,"x":int|null,"y":int|null,"target":"element name"}, ...]} with at most 8 steps. Prefer '
+    '"element" (a number from the list of numbered elements) to point at something; otherwise x and y are pixels '
+    'in the screenshot, or null when no single place applies.'
 )
 VERIFY_SYSTEM = (
     'You verify whether a goal has been achieved on a computer, from a screenshot only. Be strict: if the screen '
@@ -77,6 +81,36 @@ VERIFY_SYSTEM = (
 
 class TaskStopped(Exception):
     pass
+
+
+class ExcludedWindow(Exception):
+    """The active window is on the user's excluded list: it must not be captured or shown to any model."""
+
+    def __init__(self, title):
+        super().__init__(title)
+        self.title = title
+
+
+def element_line(element: dict) -> str:
+    name = f' "{element["name"]}"' if element.get('name') else ''
+    flag = ' (password field)' if element.get('password') else ''
+    return f'  [{element["id"]}] {element["role"]}{name}{flag} at ({element["x"]},{element["y"]})'
+
+
+def resolve_element(raw, obs):
+    """Turn {"element": id} into x/y from the latest screen. The element's own name becomes the click target."""
+    if not isinstance(raw, dict) or raw.get('element') is None:
+        return raw
+    element = next((e for e in obs.get('elements') or [] if e.get('id') == raw['element']), None)
+    if element is None:
+        raise ActionError(f'There is no element {raw["element"]} on the current screen')
+    resolved = {k: v for k, v in raw.items() if k != 'element'}
+    resolved.update(x=element['x'], y=element['y'])
+    if element.get('name') and not resolved.get('target'):
+        resolved['target'] = f'{element["role"]} "{element["name"]}"'
+    if element.get('password') and resolved.get('kind') == 'type':
+        raise ActionError('That is a password field: ask the user to type it themselves')
+    return resolved
 
 
 def _describe(action: dict) -> str:
@@ -101,11 +135,29 @@ def _describe(action: dict) -> str:
 
 
 class TaskRunner:
-    def __init__(self, goal, mode, agent, model_call, emit, *, confirm_every=False, max_steps=MAX_STEPS):
+    def __init__(
+        self,
+        goal,
+        mode,
+        agent,
+        model_call,
+        emit,
+        *,
+        confirm_every=False,
+        max_steps=MAX_STEPS,
+        verify_call=None,
+        ocr=None,
+        excluded_apps=(),
+    ):
+        """model_call plans and reads the screen; verify_call (the "decision" role) checks results and defaults to
+        model_call; ocr is an optional `await ocr(image_b64) -> [{'text','x','y'}]` for windows without UI data."""
         if mode not in MODES:
             raise ValueError(f'Mode "{mode}" is not supported. Choose one of: {", ".join(MODES)}.')
         self.goal, self.mode, self.agent = goal, mode, agent
         self.model_call, self.emit = model_call, emit
+        self.verify_call = verify_call or model_call
+        self.ocr = ocr
+        self.excluded = [str(a).lower() for a in excluded_apps if str(a).strip()]
         self.confirm_every, self.max_steps = confirm_every, max_steps
         self.state = 'queued'
         self.summary = ''
@@ -153,13 +205,14 @@ class TaskRunner:
 
     # ------------------------------------------------------------------ model
 
-    async def _ask(self, system, text, obs):
+    async def _ask(self, system, text, obs, caller=None):
+        caller = caller or self.model_call
         content = [{'type': 'text', 'text': text}]
         if obs.get('image_b64'):
             content.append({'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + obs['image_b64']}})
         started = time.monotonic()
         reply = await asyncio.wait_for(
-            self.model_call([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}]),
+            caller([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}]),
             MODEL_TIMEOUT,
         )
         return parse_model_reply(reply), int((time.monotonic() - started) * 1000)
@@ -172,6 +225,13 @@ class TaskRunner:
         ]
         if obs.get('windows'):
             lines.append('Open windows: ' + '; '.join(str(w) for w in obs['windows'][:12]))
+        if obs.get('elements'):
+            lines.append(
+                'Numbered elements in the active window (use {"element": id} to click one):\n'
+                + '\n'.join(element_line(e) for e in obs['elements'][:70])
+            )
+        if obs.get('focused_password'):
+            lines.append('A PASSWORD field has focus. Never type into it: ask the user to type it themselves.')
         if history:
             lines.append('What you did so far (latest last):\n' + '\n'.join(history[-8:]))
         return '\n'.join(lines)
@@ -180,8 +240,38 @@ class TaskRunner:
         started = time.monotonic()
         obs = await self.agent.observe()
         obs['observe_ms'] = int((time.monotonic() - started) * 1000)
+        title = str(obs.get('active_window') or '')
+        if self.excluded and any(term in title.lower() for term in self.excluded):
+            # Drop the capture right here: it is not OCR'd, previewed, stored or sent to any model.
+            obs.clear()
+            raise ExcludedWindow(title)
+        await self._read_text_on_screen(obs)
         await self.emit({'type': 'observation', 'observation': obs})
         return obs
+
+    async def _read_text_on_screen(self, obs):
+        """Few UI Automation elements usually means a canvas, game or remote desktop: read the text with OCR."""
+        if self.ocr is None or len(obs.get('elements') or []) >= OCR_BELOW_ELEMENTS or not obs.get('image_b64'):
+            return
+        started = time.monotonic()
+        try:
+            regions = await asyncio.wait_for(self.ocr(obs['image_b64']), OCR_TIMEOUT)
+        except Exception:
+            return  # OCR is a helper: the screenshot is still sent to the model
+        elements = list(obs.get('elements') or [])
+        for region in regions or []:
+            elements.append(
+                {
+                    'id': len(elements) + 1,
+                    'role': 'Text (OCR)',
+                    'name': str(region['text'])[:60],
+                    'x': int(region['x']),
+                    'y': int(region['y']),
+                    'password': False,
+                }
+            )
+        obs['elements'] = elements
+        obs['ocr_ms'] = int((time.monotonic() - started) * 1000)
 
     # ------------------------------------------------------------------ modes
 
@@ -197,6 +287,11 @@ class TaskRunner:
                 await self._drive(obs)
         except TaskStopped:
             self.summary = self.summary or 'Stopped by the user.'
+            await self._set('stopped', summary=self.summary)
+        except ExcludedWindow as exc:
+            self.summary = (
+                f'Stopped: the active window "{exc.title[:60]}" is on your excluded list, so it was not captured.'
+            )
             await self._set('stopped', summary=self.summary)
         except asyncio.TimeoutError:
             self.summary = 'The model took too long to answer.'
@@ -218,7 +313,7 @@ class TaskRunner:
         for raw in plan[:12]:
             await self._checkpoint()
             try:
-                action = validate_action(raw, obs['width'], obs['height'])
+                action = validate_action(resolve_element(raw, obs), obs['width'], obs['height'])
             except ActionError as exc:
                 await self.emit({'type': 'note', 'text': f'Skipped an invalid planned step: {exc}'})
                 continue
@@ -249,6 +344,18 @@ class TaskRunner:
             if not isinstance(step, dict) or not isinstance(step.get('instruction'), str):
                 continue
             point = None
+            if step.get('element') is not None:
+                try:
+                    step = {
+                        **step,
+                        **{
+                            k: v
+                            for k, v in resolve_element({'element': step['element']}, obs).items()
+                            if k in ('x', 'y')
+                        },
+                    }
+                except ActionError:
+                    pass
             x, y = step.get('x'), step.get('y')
             if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (x, y)):
                 if 0 <= x < obs['width'] and 0 <= y < obs['height']:
@@ -299,6 +406,7 @@ class TaskRunner:
             f'Goal: {self.goal}\nThe assistant claims it is done: {claimed or "(no summary)"}\n'
             f'Active window: {obs.get("active_window") or "unknown"}.',
             obs,
+            caller=self.verify_call,
         )
         return bool(data.get('achieved') is True), str(data.get('evidence', ''))[:300]
 
@@ -311,7 +419,10 @@ class TaskRunner:
             await self._checkpoint()
             try:
                 data, model_ms = await self._ask(DRIVE_SYSTEM, self._screen_text(obs, history), obs)
-                action = validate_action(data.get('action'), obs['width'], obs['height'])
+                raw = resolve_element(data.get('action'), obs)
+                if isinstance(raw, dict) and raw.get('kind') == 'type' and obs.get('focused_password'):
+                    raise ActionError('A password field has focus: ask the user to type it themselves')
+                action = validate_action(raw, obs['width'], obs['height'])
             except ActionError as exc:
                 invalid += 1
                 history.append(f'(your last reply was rejected: {exc})')

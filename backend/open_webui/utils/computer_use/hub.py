@@ -78,6 +78,7 @@ class ActiveRun:
     def __init__(self, task_id: str, runner):
         self.task_id, self.runner = task_id, runner
         self.job: asyncio.Task | None = None
+        self.metrics = None
         self.preview: dict | None = None
         self.confirmation: dict | None = None
         self.guide: list[dict] = []

@@ -15,6 +15,8 @@ class ComputerUseTask(Base):
     status = Column(String(30), nullable=False)
     summary = Column(Text, nullable=False, default='')
     confirm_every = Column(Integer, nullable=False, default=0)
+    # JSON: model calls, latencies and token counts for this task (no screenshots, no typed text).
+    metrics = Column(Text, nullable=False, default='{}', server_default='{}')
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
     finished_at = Column(BigInteger, nullable=True)

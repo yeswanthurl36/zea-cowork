@@ -25,7 +25,10 @@ from typing_extensions import Annotated
 from open_webui.internal.db import get_async_db, get_async_session
 from open_webui.models.computer_use import ComputerUseAction, ComputerUseTask
 from open_webui.utils.auth import get_verified_user
-from open_webui.utils.computer_use.engine import MODES, TaskRunner
+from open_webui.utils.computer_use import mcp
+from open_webui.utils.computer_use.actions import ActionError, assess_risk, redact_action, validate_action
+from open_webui.utils.computer_use.engine import MODES, TaskRunner, element_line, resolve_element
+from open_webui.utils.computer_use.mcp import ToolError
 from open_webui.utils.computer_use.hub import (
     MAX_REPLY_BYTES,
     ActiveRun,
@@ -33,6 +36,14 @@ from open_webui.utils.computer_use.hub import (
     RemoteAgent,
     hub,
 )
+from open_webui.utils.computer_use.settings import (
+    Metrics,
+    SettingsError,
+    clean_settings,
+    merge_saved,
+    summarize,
+)
+from starlette.concurrency import run_in_threadpool
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -45,7 +56,12 @@ class TaskForm(BaseModel):
     goal: Goal
     mode: Literal['dry_run', 'guide', 'drive'] = 'dry_run'
     model_id: str = Field(min_length=1, max_length=200)
+    decision_model_id: str | None = Field(default=None, max_length=200)
     confirm_every: bool = False
+
+
+class HealthForm(BaseModel):
+    model_id: str = Field(min_length=1, max_length=200)
 
 
 class ConfirmForm(BaseModel):
@@ -166,6 +182,8 @@ async def agent_connect(ws: WebSocket):
 async def _record(task_id: str, owner_id: str, run: ActiveRun, event: dict):
     kind = event.get('type')
     now = int(time.time())
+    if run.metrics is not None:
+        run.metrics.event(event)
     if kind == 'observation':
         obs = event['observation']
         run.preview = {
@@ -196,6 +214,8 @@ async def _record(task_id: str, owner_id: str, run: ActiveRun, event: dict):
                     task.summary = event['summary'][:2000]
                 if event['state'] in TERMINAL:
                     task.finished_at = now
+                    if run.metrics is not None:
+                        task.metrics = run.metrics.dumps()
                     run.finished = True
                 await db.commit()
         elif kind == 'action':
@@ -222,7 +242,7 @@ async def _record(task_id: str, owner_id: str, run: ActiveRun, event: dict):
 # ------------------------------------------------------------------ tasks
 
 
-def _model_call_for(request: Request, user, model_id: str):
+def _model_call_for(request: Request, user, model_id: str, metrics: Metrics | None = None):
     from open_webui.utils.chat import generate_chat_completion
 
     async def call(messages):
@@ -233,8 +253,11 @@ def _model_call_for(request: Request, user, model_id: str):
             'temperature': 0.1,
             'metadata': {'task': 'computer_use'},
         }
+        started = time.monotonic()
         try:
             response = await generate_chat_completion(request, form_data=form, user=user)
+            if metrics is not None and isinstance(response, dict):
+                metrics.model_call(int((time.monotonic() - started) * 1000), response.get('usage'))
         except HTTPException as exc:
             detail = str(exc.detail)
             if 'image' in detail.lower():
@@ -252,6 +275,143 @@ def _model_call_for(request: Request, user, model_id: str):
     return call
 
 
+# ------------------------------------------------------------------ settings, models, health, diagnostics
+
+
+def _user_settings(user) -> dict:
+    settings = user.settings.model_dump() if getattr(user, 'settings', None) else {}
+    return merge_saved(settings.get('computer_use'))
+
+
+async def _apply_retention(db, owner_id: str, days: int):
+    """Delete this user's finished tasks older than their retention setting (0 keeps everything)."""
+    if not days:
+        return
+    cutoff = int(time.time()) - days * 86400
+    old = (
+        await db.scalars(
+            select(ComputerUseTask.id).where(
+                ComputerUseTask.owner_id == owner_id,
+                ComputerUseTask.finished_at.is_not(None),
+                ComputerUseTask.finished_at < cutoff,
+            )
+        )
+    ).all()
+    if old:
+        await db.execute(delete(ComputerUseAction).where(ComputerUseAction.task_id.in_(old)))
+        await db.execute(delete(ComputerUseTask).where(ComputerUseTask.id.in_(old)))
+        await db.commit()
+
+
+def _vision_flag(model: dict):
+    capabilities = ((model.get('info') or {}).get('meta') or {}).get('capabilities') or {}
+    return bool(capabilities['vision']) if 'vision' in capabilities else None
+
+
+@router.get('/settings')
+async def get_settings(user=Depends(get_verified_user)):
+    return _user_settings(user)
+
+
+@router.put('/settings')
+async def put_settings(form: dict, request: Request, user=Depends(get_verified_user)):
+    from open_webui.models.users import Users
+
+    known = set((getattr(request.app.state, 'MODELS', None) or {}).keys()) or None
+    try:
+        cleaned = clean_settings(form, known)
+    except SettingsError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    await Users.update_user_settings_by_id(user.id, {'computer_use': cleaned})
+    return cleaned
+
+
+@router.get('/models')
+async def list_models(request: Request, user=Depends(get_verified_user)):
+    """The models this user already has through Zea, with whether each is known to read images."""
+    models = getattr(request.app.state, 'MODELS', None) or {}
+    return [
+        {'id': m_id, 'name': m.get('name') or m_id, 'vision': _vision_flag(m)}
+        for m_id, m in models.items()
+        if not ((m.get('info') or {}).get('meta') or {}).get('hidden')
+    ]
+
+
+@router.post('/health')
+async def provider_health(form: HealthForm, request: Request, user=Depends(get_verified_user)):
+    """Test one model through the user's own connection: does it answer, and does it accept an image?"""
+    import base64
+    import io
+
+    from PIL import Image
+
+    call = _model_call_for(request, user, form.model_id)
+    result = {'model_id': form.model_id, 'text_ok': False, 'vision_ok': None, 'error': None}
+    started = time.monotonic()
+    try:
+        await asyncio.wait_for(call([{'role': 'user', 'content': 'Reply with the single word OK.'}]), 60)
+        result.update(text_ok=True, text_ms=int((time.monotonic() - started) * 1000))
+    except Exception as exc:
+        result['error'] = str(exc)[:300]
+        return result
+    out = io.BytesIO()
+    Image.new('RGB', (64, 64), (220, 20, 20)).save(out, 'PNG')
+    image = 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+    started = time.monotonic()
+    try:
+        reply = await asyncio.wait_for(
+            call(
+                [
+                    {
+                        'role': 'user',
+                        'content': [
+                            {'type': 'text', 'text': 'What single colour fills this image? One word.'},
+                            {'type': 'image_url', 'image_url': {'url': image}},
+                        ],
+                    }
+                ]
+            ),
+            60,
+        )
+        result.update(vision_ok='red' in reply.lower(), vision_ms=int((time.monotonic() - started) * 1000))
+    except Exception as exc:
+        result.update(vision_ok=False, error=str(exc)[:300])
+    return result
+
+
+@router.get('/diagnostics')
+async def diagnostics(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    rows = (
+        await db.execute(
+            select(ComputerUseTask.status, ComputerUseTask.mode, ComputerUseTask.metrics)
+            .where(ComputerUseTask.owner_id == user.id)
+            .order_by(ComputerUseTask.created_at.desc())
+            .limit(200)
+        )
+    ).all()
+    agent = hub.agent_for(user.id)
+    try:
+        import rapidocr  # noqa: F401
+
+        ocr = 'available'
+    except ImportError:
+        ocr = 'not installed on the server'
+    return {
+        'summary': summarize([(r[0], r[1], r[2]) for r in rows]),
+        'agent': {
+            'connected': bool(agent),
+            'seconds_since_heartbeat': int(time.time() - agent.last_seen) if agent else None,
+            'name': agent.info.get('name') if agent else None,
+        },
+        'engines': {
+            'ocr': ocr,
+            'ui_automation': 'provided by the Windows desktop agent',
+            'voice': 'speech recognition and speech output run in the browser (see the page), not on the server',
+        },
+        'note': 'Latencies are averages over your last 200 tasks. Cost is not estimated because Zea has no price data.',
+    }
+
+
 @router.post('/tasks', status_code=201)
 async def create_task(form: TaskForm, request: Request, user=Depends(get_verified_user)):
     agent = hub.agent_for(user.id)
@@ -261,9 +421,16 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
     if current and not current.finished:
         raise HTTPException(409, 'A task is already running. Stop it first.')
 
+    settings = _user_settings(user)
+    if not settings['enabled']:
+        raise HTTPException(403, 'Computer Use is switched off in your settings.')
+    decision_id = form.decision_model_id or settings['decision_model'] or None
+    confirm_every = form.confirm_every or settings['confirm_every']
+
     task_id = str(uuid4())
     now = int(time.time())
     async with get_async_db() as db:
+        await _apply_retention(db, user.id, settings['retention_days'])
         db.add(
             ComputerUseTask(
                 id=task_id,
@@ -273,7 +440,7 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
                 model_id=form.model_id,
                 status='queued',
                 summary='',
-                confirm_every=int(form.confirm_every),
+                confirm_every=int(confirm_every),
                 created_at=now,
                 updated_at=now,
             )
@@ -281,19 +448,29 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
         await db.commit()
 
     holder: dict = {}
+    metrics = Metrics()
 
     async def emit(event):
         await _record(task_id, user.id, holder['run'], event)
+
+    async def ocr(image_b64):
+        from open_webui.utils.computer_use.vision import ocr_regions
+
+        return await run_in_threadpool(ocr_regions, image_b64)
 
     runner = TaskRunner(
         form.goal,
         form.mode,
         RemoteAgent(agent),
-        _model_call_for(request, user, form.model_id),
+        _model_call_for(request, user, form.model_id, metrics),
         emit,
-        confirm_every=form.confirm_every,
+        confirm_every=confirm_every,
+        verify_call=_model_call_for(request, user, decision_id, metrics) if decision_id else None,
+        ocr=ocr if settings['use_ocr'] else None,
+        excluded_apps=settings['excluded_apps'],
     )
     run = holder['run'] = ActiveRun(task_id, runner)
+    run.metrics = metrics
     hub.runs[user.id] = run
 
     async def go():
@@ -437,3 +614,205 @@ async def clear_history(user=Depends(get_verified_user), db: AsyncSession = Depe
     await db.execute(delete(ComputerUseAction).where(ComputerUseAction.owner_id == user.id))
     await db.execute(delete(ComputerUseTask).where(ComputerUseTask.owner_id == user.id))
     await db.commit()
+
+
+# ------------------------------------------------------------------ MCP server for external agents
+
+MCP_CALLS_PER_MINUTE = 120
+_mcp_calls: dict[str, list[float]] = {}
+
+
+def _mcp_rate_ok(user_id: str) -> bool:
+    now = time.time()
+    recent = [t for t in _mcp_calls.get(user_id, []) if now - t < 60]
+    if len(recent) >= MCP_CALLS_PER_MINUTE:
+        _mcp_calls[user_id] = recent
+        return False
+    recent.append(now)
+    _mcp_calls[user_id] = recent
+    return True
+
+
+class McpBackend:
+    """What the MCP tools do. Every direct action passes the same checks as the Zea page."""
+
+    def __init__(self, request: Request, user):
+        self.request, self.user = request, user
+        self.settings = _user_settings(user)
+
+    def _agent(self) -> RemoteAgent:
+        if not self.settings['enabled']:
+            raise ToolError("Computer Use is switched off in the user's Zea settings.")
+        connection = hub.agent_for(self.user.id)
+        if not connection:
+            raise ToolError("The user's desktop agent is not connected. They must pair it in Zea first.")
+        return RemoteAgent(connection)
+
+    def _idle(self):
+        run = hub.runs.get(self.user.id)
+        if run and not run.finished:
+            raise ToolError('A Zea task is running on this computer. Wait for it or cancel it first.')
+
+    async def _look(self) -> dict:
+        obs = await self._agent().observe()
+        title = str(obs.get('active_window') or '')
+        if any(term.lower() in title.lower() for term in self.settings['excluded_apps']):
+            raise ToolError("The active window is on the user's excluded list, so it is not available.")
+        return obs
+
+    async def screen(self):
+        obs = await self._look()
+        return {
+            'text': _describe_screen(obs),
+            'image_b64': obs.get('image_b64'),
+        }
+
+    async def active_window(self):
+        obs = await self._look()
+        return {'active_window': obs.get('active_window'), 'windows': obs.get('windows', [])}
+
+    async def elements(self):
+        obs = await self._look()
+        return {
+            'active_window': obs.get('active_window'),
+            'elements': [e for e in obs.get('elements', []) if not e.get('password')],
+        }
+
+    async def act(self, tool: str, raw: dict):
+        self._idle()
+        obs = await self._look()
+        try:
+            action = validate_action(resolve_element(raw, obs), obs['width'], obs['height'])
+        except ActionError as exc:
+            raise ToolError(str(exc)) from exc
+        if action['kind'] == 'type' and obs.get('focused_password'):
+            raise ToolError('A password field has focus. The user must type it themselves.')
+        risk = assess_risk(action, obs.get('active_window', ''))
+        if risk:
+            raise ToolError(f'Refused: {risk}. Ask the user to do this in Zea, where they can approve it.')
+        started = time.monotonic()
+        result = await self._agent().execute(action, (obs['width'], obs['height']))
+        await _log_external(self.user.id, tool, action, result, int((time.monotonic() - started) * 1000))
+        if result.get('takeover'):
+            raise ToolError('Stopped: the user moved the mouse or keyboard.')
+        if not result.get('ok'):
+            raise ToolError(f'The action failed: {result.get("error")}')
+        return {'ok': True, 'did': redact_action(action)}
+
+    async def execute_task(self, goal, mode, model_id):
+        model = model_id or self.settings['planner_model']
+        if not model:
+            raise ToolError('model_id is required (or set a planner model in Zea settings).')
+        try:
+            form = TaskForm(goal=goal or '', mode=mode, model_id=model)
+        except Exception as exc:
+            raise ToolError('Invalid task: a goal of 3 to 2000 characters and a valid mode are required.') from exc
+        try:
+            return await create_task(form, self.request, self.user)
+        except HTTPException as exc:
+            raise ToolError(str(exc.detail)) from exc
+
+    async def task_status(self, task_id):
+        async with get_async_db() as db:
+            task = (
+                await db.scalars(
+                    select(ComputerUseTask).where(
+                        ComputerUseTask.id == str(task_id), ComputerUseTask.owner_id == self.user.id
+                    )
+                )
+            ).first()
+            if task is None:
+                raise ToolError('Task not found.')
+            actions = (
+                await db.scalars(
+                    select(ComputerUseAction)
+                    .where(ComputerUseAction.task_id == task.id)
+                    .order_by(ComputerUseAction.seq)
+                )
+            ).all()
+        view = _task_view(task)
+        view['steps'] = [{'description': a.description, 'status': a.status, 'error': a.error} for a in actions]
+        run = hub.runs.get(self.user.id)
+        if run and run.task_id == task.id and run.confirmation:
+            view['waiting_for_user_approval'] = run.confirmation['description']
+        return view
+
+    async def cancel_task(self, task_id):
+        run = hub.runs.get(self.user.id)
+        if not run or run.task_id != str(task_id) or run.finished:
+            raise ToolError('That task is not running.')
+        run.runner.stop()
+        return {'ok': True}
+
+
+def _describe_screen(obs: dict) -> str:
+    lines = [
+        f'Screenshot {obs.get("width")}x{obs.get("height")} pixels. Active window: {obs.get("active_window") or "unknown"}.'
+    ]
+    elements = [e for e in obs.get('elements', [])][:70]
+    if elements:
+        lines.append('Numbered elements (use the id with computer_click):')
+        lines.extend(element_line(e) for e in elements)
+    if obs.get('focused_password'):
+        lines.append('A password field has focus: do not type.')
+    return '\n'.join(lines)
+
+
+async def _log_external(user_id: str, tool: str, action: dict, result: dict, act_ms: int):
+    """Direct actions from external agents are recorded in the user's history like any other task."""
+    now = int(time.time())
+    task_id = str(uuid4())
+    async with get_async_db() as db:
+        db.add(
+            ComputerUseTask(
+                id=task_id,
+                owner_id=user_id,
+                goal=f'External agent (MCP): {tool}',
+                mode='drive',
+                model_id='mcp',
+                status='completed' if result.get('ok') else 'failed',
+                summary=str(result.get('error') or '')[:500],
+                confirm_every=0,
+                created_at=now,
+                updated_at=now,
+                finished_at=now,
+                metrics=json.dumps({'actions': 1, 'act_ms': act_ms, 'failed_actions': 0 if result.get('ok') else 1}),
+            )
+        )
+        db.add(
+            ComputerUseAction(
+                id=str(uuid4()),
+                task_id=task_id,
+                owner_id=user_id,
+                seq=1,
+                kind=action['kind'],
+                description=f'{tool}: {action["kind"]}',
+                status='done' if result.get('ok') else 'failed',
+                risk=None,
+                detail=json.dumps({'action': redact_action(action), 'act_ms': act_ms}, default=str),
+                error=result.get('error'),
+                created_at=now,
+            )
+        )
+        await db.commit()
+
+
+@router.post('/mcp')
+async def mcp_endpoint(request: Request, user=Depends(get_verified_user)):
+    """MCP over streamable HTTP. Authenticate with the same bearer token or API key as the Zea API."""
+    from fastapi.responses import JSONResponse, Response
+
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(mcp.handle_error(), status_code=400)
+    if not _mcp_rate_ok(user.id):
+        raise HTTPException(429, 'Too many requests. Slow down.')
+    backend = McpBackend(request, user)
+    if isinstance(body, list):
+        if len(body) > 20:
+            raise HTTPException(400, 'Too many batched messages.')
+        replies = [r for r in [await mcp.handle(m, backend) for m in body] if r is not None]
+        return JSONResponse(replies) if replies else Response(status_code=202)
+    reply = await mcp.handle(body, backend)
+    return JSONResponse(reply) if reply is not None else Response(status_code=202)

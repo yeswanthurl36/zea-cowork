@@ -127,6 +127,71 @@ class Desktop:
                 return True
         return False
 
+    # ------------------------------------------------------------- UI elements (Windows UI Automation)
+
+    INTERACTIVE = {
+        'ButtonControl',
+        'EditControl',
+        'ComboBoxControl',
+        'CheckBoxControl',
+        'RadioButtonControl',
+        'HyperlinkControl',
+        'MenuItemControl',
+        'TabItemControl',
+        'ListItemControl',
+        'TreeItemControl',
+        'SplitButtonControl',
+        'DocumentControl',
+    }
+
+    def elements(self, scale: float, budget: float = 1.5, limit: int = 70):
+        """Clickable controls of the foreground window as numbered elements, in screenshot coordinates.
+        Returns (elements, focused_password). Empty when UI Automation is unavailable."""
+        if sys.platform != 'win32':
+            return [], False
+        try:
+            import uiautomation as auto
+        except Exception:
+            return [], False
+        found, started = [], time.monotonic()
+        focused_password = False
+        try:
+            focused = auto.GetFocusedControl()
+            focused_password = bool(focused is not None and getattr(focused, 'IsPassword', False))
+            top = auto.GetForegroundControl()
+            top = (top.GetTopLevelControl() if top else None) or top
+
+            def walk(control, depth):
+                if depth > 14 or len(found) >= limit or time.monotonic() - started > budget:
+                    return
+                for child in control.GetChildren():
+                    if len(found) >= limit or time.monotonic() - started > budget:
+                        return
+                    if child.ControlTypeName in self.INTERACTIVE and not child.IsOffscreen:
+                        rect = child.BoundingRectangle
+                        if rect.width() > 2 and rect.height() > 2:
+                            cx, cy = (rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2
+                            if self.left <= cx < self.left + self.width and self.top <= cy < self.top + self.height:
+                                is_password = bool(getattr(child, 'IsPassword', False))
+                                found.append(
+                                    {
+                                        'id': len(found) + 1,
+                                        'role': child.ControlTypeName.replace('Control', ''),
+                                        # Never read what is typed into a password box.
+                                        'name': '' if is_password else (child.Name or '')[:60],
+                                        'x': round((cx - self.left) * scale),
+                                        'y': round((cy - self.top) * scale),
+                                        'password': is_password,
+                                    }
+                                )
+                    walk(child, depth + 1)
+
+            if top is not None:
+                walk(top, 0)
+        except Exception:
+            pass
+        return found, focused_password
+
     # ------------------------------------------------------------- observe
 
     def observe(self) -> dict:
@@ -146,7 +211,10 @@ class Desktop:
         out = io.BytesIO()
         image.save(out, format='JPEG', quality=JPEG_QUALITY)
         windows = [text for _, text in self._windows()][:15]
+        elements, focused_password = self.elements(scale)
         return {
+            'elements': elements,
+            'focused_password': focused_password,
             'image_b64': base64.b64encode(out.getvalue()).decode(),
             'width': image.width,
             'height': image.height,

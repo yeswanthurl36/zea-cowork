@@ -2,6 +2,7 @@
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { models } from '$lib/stores';
+	import ComputerUsePanel from './ComputerUsePanel.svelte';
 	import {
 		clearHistory,
 		confirmAction,
@@ -71,7 +72,7 @@
 		const vision = modelList.find((m: any) => m?.info?.meta?.capabilities?.vision);
 		modelId = (vision ?? modelList[0]).id;
 	}
-	$: selectedModel = modelList.find((m: any) => m.id === modelId);
+	$: selectedModel = modelList.find((m: any) => m.id === modelId) as any;
 	$: visionKnown = selectedModel?.info?.meta?.capabilities?.vision;
 	$: agentOnline = !!status?.agent?.connected;
 	$: running = !!active && !FINISHED.includes(active.status);
@@ -183,12 +184,158 @@
 					? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
 					: 'bg-base-100 text-base-700 dark:bg-base-800 dark:text-base-200';
 
+	// ---- Voice. Uses the browser's own speech recognition and speech output, so nothing extra is installed.
+	// Some browsers send the audio to their provider's speech service to transcribe it.
+	const SpeechRecognitionCtor: any =
+		typeof window !== 'undefined'
+			? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+			: null;
+	const voiceSupported =
+		!!SpeechRecognitionCtor && typeof window !== 'undefined' && 'speechSynthesis' in window;
+	let listening = false;
+	let live = false;
+	let speakUpdates = false;
+	let heard = '';
+	let recognizer: any = null;
+	let lastSpoken = '';
+
+	function speak(text: string) {
+		if (!speakUpdates || !voiceSupported || !text) return;
+		window.speechSynthesis.cancel();
+		window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+	}
+
+	function stopListening() {
+		live = false;
+		if (recognizer) {
+			const r = recognizer;
+			recognizer = null;
+			try {
+				r.abort();
+			} catch {}
+		}
+		listening = false;
+	}
+
+	async function handleUtterance(text: string) {
+		const said = text.toLowerCase().trim();
+		// Spoken controls work any time a task is running. Voice can stop, pause and decline, but it can
+		// never approve a sensitive step: that needs a click, so misheard speech cannot authorise anything.
+		if (running && active) {
+			if (/^(stop|cancel|emergency stop|abort)\b/.test(said)) {
+				await act(() => stopAll());
+				speak($i18n.t('Stopped'));
+				return;
+			}
+			if (/^pause\b/.test(said)) return void act(() => pauseTask(active!.id));
+			if (/^(resume|continue)\b/.test(said)) return void act(() => resumeTask(active!.id));
+			if (active.live?.confirmation && /^(no|decline|don't|do not)\b/.test(said)) {
+				return void act(() => confirmAction(active!.id, active!.live!.confirmation!.id, false));
+			}
+			return;
+		}
+		if (live) {
+			goal = text;
+			if (agentOnline && modelId && goal.trim().length >= 3) {
+				speak($i18n.t('Starting.'));
+				await start();
+			}
+		} else {
+			goal = (goal ? goal + ' ' : '') + text;
+		}
+	}
+
+	function startListening(continuous: boolean) {
+		if (!voiceSupported || recognizer) return;
+		const r = new SpeechRecognitionCtor();
+		r.lang = navigator.language || 'en-US';
+		r.interimResults = true;
+		r.continuous = continuous;
+		r.onresult = (event: any) => {
+			// Speaking over Zea interrupts it.
+			window.speechSynthesis.cancel();
+			let interim = '';
+			let final = '';
+			for (let i = event.resultIndex; i < event.results.length; i++) {
+				const part = event.results[i][0].transcript;
+				if (event.results[i].isFinal) final += part;
+				else interim += part;
+			}
+			heard = (final || interim).trim();
+			if (final.trim()) handleUtterance(final.trim());
+		};
+		r.onerror = (e: any) => {
+			if (e.error !== 'no-speech' && e.error !== 'aborted') {
+				toast.error($i18n.t('Voice input stopped: {{reason}}', { reason: e.error }));
+				stopListening();
+			}
+		};
+		r.onend = () => {
+			recognizer = null;
+			listening = false;
+			if (live) setTimeout(() => startListening(true), 300);
+		};
+		recognizer = r;
+		listening = true;
+		r.start();
+	}
+
+	function toggleMic() {
+		if (listening) stopListening();
+		else startListening(false);
+	}
+
+	function toggleLive() {
+		if (live) {
+			stopListening();
+			return;
+		}
+		if (
+			mode === 'drive' &&
+			!window.confirm(
+				$i18n.t(
+					'Live mode will start Drive tasks from what you say, and they control your mouse and keyboard. Continue?'
+				)
+			)
+		)
+			return;
+		live = true;
+		startListening(true);
+	}
+
+	function announce(state: string | undefined) {
+		if (!state || state === lastSpoken) return;
+		lastSpoken = state;
+		if (['waiting_confirmation', 'completed', 'failed', 'stopped', 'needs_input'].includes(state)) {
+			speak(
+				state === 'waiting_confirmation'
+					? $i18n.t('I need your approval to continue.')
+					: ($i18n.t(STATE_LABEL[state] ?? state) + '. ' + (active?.summary ?? '')).slice(0, 300)
+			);
+		}
+	}
+	$: announce(active?.status);
+
+	// ---- First-run guide
+	let onboarded =
+		typeof localStorage !== 'undefined' && localStorage.getItem('zea_cu_onboarded') === '1';
+	function dismissGuide() {
+		onboarded = true;
+		localStorage.setItem('zea_cu_onboarded', '1');
+	}
+	function trySample() {
+		goal = 'Describe what is on my screen and what I could do next.';
+		mode = 'dry_run';
+	}
+
 	onMount(async () => {
 		await refresh();
 		await loadHistory().catch(() => {});
 		schedule();
 	});
 	onDestroy(() => {
+		stopListening();
+		if (voiceSupported) window.speechSynthesis.cancel();
 		clearInterval(timer);
 		clearInterval(countdown);
 	});
@@ -217,6 +364,45 @@
 				'Describe a task. Zea looks at your screen through a small program on your computer, plans the steps and, in Drive mode, does them. Nothing runs unless you start a task, and you can stop it at any time.'
 			)}
 		</p>
+
+		{#if !onboarded}
+			<section
+				class="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/30"
+			>
+				<div class="flex items-center">
+					<h2 class="font-medium">{$i18n.t('Getting started')}</h2>
+					<button class="ml-auto text-xs underline" on:click={dismissGuide}
+						>{$i18n.t('Dismiss')}</button
+					>
+				</div>
+				<ol class="mt-2 list-decimal space-y-1 pl-5">
+					<li>
+						{agentOnline ? '✓' : '○'}
+						{$i18n.t(
+							'Connect your computer (below). Zea can only see and act on it while a task runs.'
+						)}
+					</li>
+					<li>
+						{modelId && visionKnown !== false ? '✓' : '○'}
+						{$i18n.t(
+							'Choose a model that can read images, such as Gemini, and use Settings > Test to check it.'
+						)}
+					</li>
+					<li>
+						○ {$i18n.t('Try a safe first task:')}
+						<button class="ml-1 underline" on:click={trySample}
+							>{$i18n.t('Fill in a sample Dry run')}</button
+						>
+						— {$i18n.t('it only describes what it sees and does nothing.')}
+					</li>
+					<li>
+						○ {$i18n.t(
+							'Dry run plans, Guide shows where to click, Drive acts. Stop works at any time, and moving your mouse stops a Drive task.'
+						)}
+					</li>
+				</ol>
+			</section>
+		{/if}
 
 		<!-- Desktop agent -->
 		<section class="rounded-2xl border border-base-200 p-4 dark:border-base-800">
@@ -287,6 +473,45 @@ python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
 					maxlength="2000"
 					disabled={running}
 				></textarea>
+
+				{#if voiceSupported}
+					<div class="flex flex-wrap items-center gap-2 text-sm">
+						<button
+							class="rounded-lg border px-3 py-1 {listening && !live
+								? 'border-red-500 text-red-600'
+								: 'border-base-300 dark:border-base-700'}"
+							on:click={toggleMic}
+							disabled={live}
+							aria-pressed={listening && !live}
+							>{listening && !live ? $i18n.t('Stop listening') : $i18n.t('Speak')}</button
+						>
+						<button
+							class="rounded-lg border px-3 py-1 {live
+								? 'border-red-500 text-red-600'
+								: 'border-base-300 dark:border-base-700'}"
+							on:click={toggleLive}
+							aria-pressed={live}>{live ? $i18n.t('Live: on') : $i18n.t('Live mode')}</button
+						>
+						<label class="flex items-center gap-1 text-xs">
+							<input type="checkbox" bind:checked={speakUpdates} />
+							{$i18n.t('Speak updates')}
+						</label>
+						{#if listening && heard}<span class="text-xs italic text-base-500">“{heard}”</span>{/if}
+					</div>
+					{#if live}
+						<p class="text-xs text-base-500">
+							{$i18n.t(
+								'Live: say what you want and it starts. Say "stop", "pause" or "resume" any time. Sensitive steps can only be approved by clicking Allow.'
+							)}
+						</p>
+					{/if}
+				{:else}
+					<p class="text-xs text-base-500">
+						{$i18n.t(
+							'Voice input needs a browser with speech recognition, such as Chrome or Edge.'
+						)}
+					</p>
+				{/if}
 
 				<fieldset class="flex flex-col gap-1" disabled={running}>
 					<legend class="mb-1 text-sm font-medium">{$i18n.t('Mode')}</legend>
@@ -389,13 +614,13 @@ python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
 								<button
 									class="rounded-lg bg-green-600 px-3 py-1 text-white"
 									on:click={() =>
-										act(() => confirmAction(shown.id, shown.live.confirmation.id, true))}
+										act(() => confirmAction(shown.id, shown.live?.confirmation?.id ?? '', true))}
 									>{$i18n.t('Allow')}</button
 								>
 								<button
 									class="rounded-lg border border-base-300 px-3 py-1 dark:border-base-700"
 									on:click={() =>
-										act(() => confirmAction(shown.id, shown.live.confirmation.id, false))}
+										act(() => confirmAction(shown.id, shown.live?.confirmation?.id ?? '', false))}
 									>{$i18n.t('Decline')}</button
 								>
 							</div>
@@ -525,5 +750,7 @@ python zea_agent.py --server {serverUrl} --code {pairingCode}</pre>
 				<p class="text-sm text-base-500">{$i18n.t('No tasks yet.')}</p>
 			{/each}
 		</section>
+
+		<ComputerUsePanel {busy} {running} onChanged={refresh} />
 	</div>
 </div>
