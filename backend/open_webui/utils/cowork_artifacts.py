@@ -809,11 +809,19 @@ def generate_artifact(
         )
         result = out.getvalue().encode('utf-8-sig')
     elif fmt == 'docx':
-        result = _document(title, content)
+        from open_webui.utils.cowork_documents import build_docx
+
+        result = build_docx(title, content)
     elif fmt == 'pptx':
         result = _slides(title, content)
     elif fmt == 'pdf':
-        result = _pdf(title, content)
+        try:
+            from open_webui.utils.cowork_documents import build_pdf
+
+            result = build_pdf(title, content)
+        except ImportError:
+            # fpdf2 is not installed in this environment: use the plain-text writer.
+            result = _pdf(title, content)
     else:
         raise ValueError('Unsupported file format.')
     if len(result) > 10 * 1024 * 1024:

@@ -131,6 +131,13 @@
 				'Help me prepare a professional Word document. Ask for the topic and requirements, then save a finished docx using create_cowork_artifact.'
 		},
 		{
+			icon: '⌕',
+			label: 'Research report',
+			detail: 'Researched, sourced, downloadable',
+			prompt:
+				'Research the topic I give you using web search (search_web, and fetch_url for the best sources). Write a structured report: an executive summary, key findings with figures, comparison tables where useful, risks, recommendations and a numbered Sources list with full links. Use Markdown headings, bullets and tables. Save it with create_cowork_artifact as docx (or pdf if I ask for PDF) and tell me where to download it. Only state what the sources support. Ask me for the topic first.'
+		},
+		{
 			icon: '◫',
 			label: 'Build a presentation',
 			detail: 'A structured slide deck',

@@ -287,6 +287,50 @@ class EodTemplateTests(unittest.TestCase):
             self.assertIsNone(parse_duration_minutes(text), text)
 
 
+REPORT_MD = (
+    '# Summary\n**Bold claim** and *italic* with [Gartner](https://www.gartner.com/en).\n\n'
+    '## Findings\n- First point\n  - Nested point\n1. Step one\n2. Step two\n\n'
+    '| Vendor | Share |\n|---|---|\n| Alpha | 40% |\n| Beta | 25% |\n\n'
+    '## Sources\n1. https://example.com/report\n'
+)
+
+
+class ReportDocumentTests(unittest.TestCase):
+    def test_word_report_has_structure_and_links(self):
+        doc = Document(io.BytesIO(generate_artifact('Research', REPORT_MD, 'docx')))
+        styles = [(p.style.name, p.text) for p in doc.paragraphs]
+        self.assertEqual(styles[0], ('Title', 'Research'))
+        self.assertIn(('Heading 1', 'Summary'), styles)
+        self.assertIn(('Heading 2', 'Findings'), styles)
+        self.assertIn(('List Bullet 2', 'Nested point'), styles)
+        self.assertIn(('List Number', 'Step one'), styles)
+        self.assertEqual([c.text for c in doc.tables[0].rows[0].cells], ['Vendor', 'Share'])
+        self.assertEqual(len(doc.tables[0].rows), 3)
+        # Markdown markers must not leak into the text, and links stay clickable.
+        self.assertNotIn('**', ' '.join(p.text for p in doc.paragraphs))
+        self.assertIn('https://www.gartner.com/en', str([r.target_ref for r in doc.part.rels.values()]))
+        bold_run = next(r for r in doc.paragraphs[2].runs if r.text == 'Bold claim')
+        self.assertTrue(bold_run.bold)
+
+    def test_pdf_report_text_and_links(self):
+        reader = PdfReader(io.BytesIO(generate_artifact('Research', REPORT_MD, 'pdf')))
+        text = '\n'.join(page.extract_text() for page in reader.pages)
+        for expected in ('Research', 'Summary', 'Findings', 'Vendor', 'Alpha', 'Sources'):
+            self.assertIn(expected, text)
+        self.assertNotIn('**', text)
+        uris = [a.get_object().get('/A', {}).get('/URI') for a in (reader.pages[0].get('/Annots') or [])]
+        self.assertIn('https://www.gartner.com/en', uris)
+
+    def test_long_pdf_paginates_and_unicode_is_safe(self):
+        body = '\n'.join(f'Line {i}: a longer sentence with a dash — and quotes “here” ' * 2 for i in range(220))
+        reader = PdfReader(io.BytesIO(generate_artifact('Long', body, 'pdf')))
+        self.assertGreater(len(reader.pages), 2)
+
+    def test_plain_lines_still_work_as_before(self):
+        doc = Document(io.BytesIO(generate_artifact('Notes', '# Head\n- one\nplain text', 'docx')))
+        self.assertEqual([p.text for p in doc.paragraphs], ['Notes', 'Head', 'one', 'plain text'])
+
+
 class EmailCopyTests(unittest.TestCase):
     def setUp(self):
         from open_webui.utils.cowork_email import artifact_to_email
