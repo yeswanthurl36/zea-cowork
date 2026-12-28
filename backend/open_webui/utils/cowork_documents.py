@@ -201,9 +201,15 @@ _ASCII = str.maketrans(
 
 
 def _find_fonts():
-    for paths in _FONT_SETS:
-        if all(os.path.isfile(path) for path in paths):
-            return paths
+    """(regular, bold, italic, bold italic). Regular and bold are required; a missing italic reuses upright text."""
+    for regular, bold, italic, bold_italic in _FONT_SETS:
+        if os.path.isfile(regular) and os.path.isfile(bold):
+            return (
+                regular,
+                bold,
+                italic if os.path.isfile(italic) else regular,
+                bold_italic if os.path.isfile(bold_italic) else bold,
+            )
     return None
 
 
