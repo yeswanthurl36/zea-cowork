@@ -27,7 +27,7 @@ from open_webui.env import DATA_DIR, STATIC_DIR
 from open_webui.internal.db import get_async_db, get_async_session
 from open_webui.models.computer_use import ComputerUseAction, ComputerUseDevice, ComputerUseTask
 from open_webui.utils.auth import get_verified_user
-from open_webui.utils.computer_use import devices, mcp
+from open_webui.utils.computer_use import devices, live, mcp
 from open_webui.utils.computer_use.actions import ActionError, assess_risk, redact_action, validate_action
 from open_webui.utils.computer_use.engine import (
     MODES,
@@ -319,7 +319,11 @@ async def agent_connect(ws: WebSocket):
             message = json.loads(text)
             if message.get('type') == 'reply':
                 connection.reply(message)
+            elif message.get('type') == 'frame':
+                hub.store_frame(user_id, message)
+                connection.last_seen = time.time()
             elif message.get('type') == 'emergency_stop':
+                hub.clear_live(user_id)  # Esc twice also ends Live view
                 run = hub.runs.get(user_id)
                 if run and not run.finished:
                     run.runner.stop()
@@ -586,6 +590,126 @@ async def diagnostics(user=Depends(get_verified_user), db: AsyncSession = Depend
         },
         'note': 'Latencies are averages over your last 200 tasks. Cost is not estimated because Zea has no price data.',
     }
+
+
+# ------------------------------------------------------------------ live view and live questions
+
+LIVE_ASKS_PER_MINUTE = 30
+_live_asks: dict[str, list[float]] = {}
+
+
+class AskForm(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    model_id: str = Field(min_length=1, max_length=200)
+    history: list[dict] = Field(default_factory=list, max_length=20)
+
+
+@router.post('/live/start')
+async def live_start(user=Depends(get_verified_user)):
+    """Turn Live view on: the desktop app starts sending small frames of the screen. Only this user can see them."""
+    settings = _user_settings(user)
+    if not settings['enabled']:
+        raise HTTPException(403, 'Computer Use is switched off in your settings.')
+    agent = hub.agent_for(user.id)
+    if not agent:
+        raise HTTPException(409, 'Your desktop agent is not connected. Pair it first.')
+    try:
+        reply = await agent.call({'cmd': 'stream', 'on': True, 'fps': 2})
+    except Exception as exc:
+        raise HTTPException(
+            502, 'Your computer did not answer. Check that the Zea Desktop Agent app is running.'
+        ) from exc
+    if not reply.get('ok'):
+        raise HTTPException(502, 'Your computer could not start Live view.')
+    hub.set_live(user.id, settings['excluded_apps'])
+    return {'ok': True}
+
+
+@router.post('/live/stop')
+async def live_stop(user=Depends(get_verified_user)):
+    hub.clear_live(user.id)
+    agent = hub.agent_for(user.id)
+    if agent:
+        try:
+            await agent.call({'cmd': 'stream', 'on': False}, timeout=5)
+        except Exception:
+            pass
+    return {'ok': True}
+
+
+@router.get('/live/frame')
+async def live_frame(after: int = 0, user=Depends(get_verified_user)):
+    """The latest frame, or just {unchanged: true} when nothing newer exists (saves bandwidth)."""
+    state = hub.live.get(user.id)
+    if state is None:
+        return {'live': False}
+    frame = hub.latest_frame(user.id)
+    if frame is None:
+        return {'live': True, 'waiting': True, 'blocked': state.get('blocked')}
+    if frame['seq'] == after:
+        return {'live': True, 'unchanged': True, 'age': round(frame['age'], 1), 'blocked': None}
+    return {
+        'live': True,
+        'seq': frame['seq'],
+        'image_b64': frame['image_b64'],
+        'width': frame['width'],
+        'height': frame['height'],
+        'active_window': frame['active_window'],
+        'age': round(frame['age'], 1),
+        'blocked': None,
+    }
+
+
+@router.post('/live/ask')
+async def live_ask(form: AskForm, request: Request, user=Depends(get_verified_user)):
+    """A spoken question about the screen right now. Never starts a task: a proposed task is returned for the page
+    to confirm with the user."""
+    now = time.time()
+    recent = [t for t in _live_asks.get(user.id, []) if now - t < 60]
+    if len(recent) >= LIVE_ASKS_PER_MINUTE:
+        raise HTTPException(429, 'Too many questions. Slow down a little.')
+    _live_asks[user.id] = recent + [now]
+    if user.id not in hub.live:
+        raise HTTPException(409, 'Live view is off. Turn it on first.')
+    frame = hub.latest_frame(user.id)
+    if frame is None:
+        blocked = hub.live[user.id].get('blocked')
+        raise HTTPException(
+            409,
+            f'Zea is not looking at "{blocked[:60]}" because it is on your never-capture list.'
+            if blocked
+            else 'No picture of your screen has arrived yet. Wait a moment and ask again.',
+        )
+    if frame['age'] > live.MAX_FRAME_AGE:
+        raise HTTPException(409, 'The picture of your screen is out of date. Check that the desktop app is running.')
+
+    settings = _user_settings(user)
+    known = set((getattr(request.app.state, 'MODELS', None) or {}).keys()) or None
+    try:
+        chain = build_chain(form.model_id, settings['fallback_models'], settings['free_models_only'], known)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    caller = FallbackCaller([(m, _model_call_for(request, user, m)) for m in chain])
+    try:
+        text = await asyncio.wait_for(caller(live.build_messages(form.question, form.history, frame)), 60)
+    except ImageNotSupported as exc:
+        raise HTTPException(
+            400,
+            'This model cannot read images, so it cannot answer questions about your screen. Choose a vision model.',
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(502, str(exc)[:200] or 'The model did not answer.') from exc
+
+    reply = live.parse_live_reply(text, frame['width'], frame['height'])
+    agent = hub.agent_for(user.id)
+    if reply['point'] and agent:
+        point = reply['point']
+        await RemoteAgent(agent).overlay(
+            [{'x': point['x'], 'y': point['y'], 'text': point['label'] or reply['say'][:60]}],
+            (frame['width'], frame['height']),
+            8.0,
+        )
+    return reply
 
 
 @router.post('/tasks', status_code=201)

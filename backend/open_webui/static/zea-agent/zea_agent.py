@@ -70,6 +70,17 @@ def texts_match(actual: str, wanted: str, typed: str) -> bool:
     return actual == wanted or (bool(typed) and actual.endswith(typed))
 
 
+STREAM_WIDTH = 960
+STREAM_QUALITY = 55
+STREAM_CHANGE = 0.004  # fraction of the picture that must change before a new frame is sent
+STREAM_HEARTBEAT = 2.0  # but a frame is sent at least this often so the viewer knows it is still live
+
+
+def should_send_frame(change: float, seconds_since_last: float) -> bool:
+    """Live view sends only what changed (plus a slow heartbeat), so an idle screen costs almost nothing."""
+    return change > STREAM_CHANGE or seconds_since_last >= STREAM_HEARTBEAT
+
+
 def overlay_items_for_screen(desktop, items, space) -> list[dict]:
     """Overlay items arrive in screenshot pixels. Turn them into positions on the primary monitor, using the chosen
     window's rectangle when one application is in use. Anything malformed is skipped."""
@@ -420,6 +431,34 @@ class Desktop:
             pass
         return found, focused_password
 
+    # ------------------------------------------------------------- live view
+
+    def snapshot(self) -> dict:
+        """One cheap frame for the live view: a smaller picture and no control list."""
+        from PIL import Image
+
+        with (getattr(self.mss, 'MSS', None) or self.mss.mss)() as sct:
+            shot = sct.grab({'left': self.left, 'top': self.top, 'width': self.width, 'height': self.height})
+        image = Image.frombytes('RGB', shot.size, shot.rgb)
+        scale = min(1.0, STREAM_WIDTH / image.width)
+        if scale < 1.0:
+            image = image.resize((round(image.width * scale), round(image.height * scale)), Image.BILINEAR)
+        thumb = list(image.convert('L').resize((64, 36)).tobytes())
+        change = 1.0
+        previous = getattr(self, 'stream_thumb', None)
+        if previous is not None:
+            change = sum(abs(a - b) for a, b in zip(thumb, previous)) / (255 * len(thumb))
+        self.stream_thumb = thumb
+        out = io.BytesIO()
+        image.save(out, format='JPEG', quality=STREAM_QUALITY)
+        return {
+            'image_b64': base64.b64encode(out.getvalue()).decode(),
+            'width': image.width,
+            'height': image.height,
+            'active_window': self.active_window(),
+            'change': change,
+        }
+
     # ------------------------------------------------------------- observe
 
     def observe(self, mode: str = 'drive', target: str | None = None) -> dict:
@@ -670,6 +709,24 @@ class AgentRefused(Exception):
     """The server answered but would not accept this computer (bad code, expired, or removed in Zea)."""
 
 
+async def stream_frames(ws, desktop, loop, fps: float):
+    """Send live frames while Live view is on. Stops when Esc is pressed twice (desktop.abort) or when cancelled."""
+    last_sent, sequence = 0.0, 0
+    while not desktop.abort:
+        started = time.monotonic()
+        try:
+            frame = await loop.run_in_executor(None, desktop.snapshot)
+        except Exception:
+            await asyncio.sleep(1)
+            continue
+        if should_send_frame(frame.pop('change'), started - last_sent):
+            sequence += 1
+            last_sent = started
+            await ws.send(json.dumps({'type': 'frame', 'seq': sequence, **frame}))
+        await asyncio.sleep(max(0.0, 1.0 / fps - (time.monotonic() - started)))
+    await ws.send(json.dumps({'type': 'emergency_stop'}))
+
+
 async def run(
     server: str,
     code: str | None,
@@ -705,6 +762,7 @@ async def run(
     loop = asyncio.get_running_loop()
     stop_watch = threading.Event()
     emergency = {'ws': None}
+    streamer = {'task': None}
 
     def esc_twice():
         desktop.abort = True
@@ -776,6 +834,20 @@ async def run(
                     if reply.get('takeover'):
                         await ws.send(json.dumps({'type': 'emergency_stop'}))
                         log('Stopped: ' + str(reply.get('error')))
+                elif message.get('cmd') == 'stream':
+                    if message.get('on'):
+                        if streamer['task'] is None or streamer['task'].done():
+                            desktop.abort = False
+                            desktop.stream_thumb = None
+                            streamer['task'] = asyncio.create_task(
+                                stream_frames(ws, desktop, loop, min(max(float(message.get('fps') or 2), 0.5), 4.0))
+                            )
+                            say('Live view is ON: Zea can see your screen. Press Esc twice to stop.')
+                    elif streamer['task'] is not None:
+                        streamer['task'].cancel()
+                        streamer['task'] = None
+                        say('Live view is off.')
+                    reply = {'ok': True}
                 elif message.get('cmd') == 'overlay':
                     if on_overlay is None:
                         reply = {'ok': False, 'error': 'overlay_unsupported'}
@@ -792,6 +864,8 @@ async def run(
                 await ws.send(json.dumps({'type': 'reply', 'id': message.get('id'), **reply}))
         finally:
             beat.cancel()
+            if streamer['task'] is not None:
+                streamer['task'].cancel()
             if stopper:
                 stopper.cancel()
             stop_watch.set()

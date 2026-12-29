@@ -18,6 +18,11 @@
 		pauseTask,
 		resumeTask,
 		startTask,
+		askLive,
+		getLiveFrame,
+		liveStart,
+		liveStop,
+		type LiveReply,
 		stopAll,
 		stopTask,
 		type Mode,
@@ -208,6 +213,100 @@
 		});
 	}
 
+	// ---- Live view: a picture of your screen while it is on, and a conversation about it.
+	let liveOn = false;
+	let liveImage = '';
+	let liveSeq = 0;
+	let liveWindow = '';
+	let liveBlocked: string | null = null;
+	let liveTimer: ReturnType<typeof setInterval> | undefined;
+	let conversation: { role: 'user' | 'assistant'; text: string }[] = [];
+	let question = '';
+	let asking = false;
+
+	function pollLive() {
+		clearInterval(liveTimer);
+		liveTimer = setInterval(async () => {
+			try {
+				const frame = await getLiveFrame(liveSeq);
+				if (!frame.live) {
+					stopLiveLocally();
+					return;
+				}
+				liveBlocked = frame.blocked ?? null;
+				if (frame.image_b64) {
+					liveImage = 'data:image/jpeg;base64,' + frame.image_b64;
+					liveSeq = frame.seq ?? liveSeq;
+					liveWindow = frame.active_window ?? '';
+				} else if (liveBlocked) {
+					liveImage = '';
+				}
+			} catch {
+				// the server may be restarting: the next tick retries
+			}
+		}, 500);
+	}
+
+	function stopLiveLocally() {
+		liveOn = false;
+		liveImage = '';
+		liveSeq = 0;
+		clearInterval(liveTimer);
+	}
+
+	async function startLive() {
+		await act(async () => {
+			await liveStart();
+			liveOn = true;
+			liveSeq = 0;
+			pollLive();
+		});
+	}
+
+	async function stopLive() {
+		stopLiveLocally();
+		stopListening();
+		await act(liveStop);
+	}
+
+	async function runProposedTask(task: NonNullable<LiveReply['task']>) {
+		const acting = task.mode === 'drive' || task.mode === 'background';
+		if (
+			acting &&
+			!window.confirm(
+				$i18n.t('Zea wants to do this on your computer:\n\n{{goal}}\n\nMode: {{mode}}. Allow it?', {
+					goal: task.goal,
+					mode: $i18n.t(MODE_INFO[task.mode].label)
+				})
+			)
+		)
+			return;
+		goal = task.goal;
+		mode = task.mode;
+		targetApp = task.target_app ?? '';
+		await start();
+	}
+
+	async function askAboutScreen(text: string, spoken = false) {
+		const said = text.trim();
+		if (!said || asking || !modelId) return;
+		asking = true;
+		conversation = [...conversation, { role: 'user' as const, text: said }].slice(-12);
+		try {
+			const reply = await askLive(said, modelId, conversation.slice(0, -1));
+			conversation = [...conversation, { role: 'assistant' as const, text: reply.say }].slice(-12);
+			speak(reply.say, spoken);
+			if (reply.task) await runProposedTask(reply.task);
+		} catch (e) {
+			const message = e instanceof Error ? e.message : 'Could not answer.';
+			conversation = [...conversation, { role: 'assistant' as const, text: message }].slice(-12);
+			speak(message, spoken);
+		} finally {
+			asking = false;
+			question = '';
+		}
+	}
+
 	$: if (agentOnline) {
 		localStorage.setItem('zea_agent_installed', '1');
 		installing = false;
@@ -286,8 +385,8 @@
 	let recognizer: any = null;
 	let lastSpoken = '';
 
-	function speak(text: string) {
-		if (!speakUpdates || !voiceSupported || !text) return;
+	function speak(text: string, force = false) {
+		if ((!speakUpdates && !force) || !voiceSupported || !text) return;
 		window.speechSynthesis.cancel();
 		window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 	}
@@ -319,6 +418,11 @@
 			if (active.live?.confirmation && /^(no|decline|don't|do not)\b/.test(said)) {
 				return void act(() => confirmAction(active!.id, active!.live!.confirmation!.id, false));
 			}
+			return;
+		}
+		// While Live view is on, what you say is a question or request about your screen.
+		if (liveOn) {
+			await askAboutScreen(text, true);
 			return;
 		}
 		if (live) {
@@ -423,6 +527,8 @@
 	});
 	onDestroy(() => {
 		stopListening();
+		clearInterval(liveTimer);
+		if (liveOn) liveStop().catch(() => {});
 		if (voiceSupported) window.speechSynthesis.cancel();
 		clearInterval(timer);
 		clearInterval(countdown);
@@ -605,6 +711,108 @@
 				</ol>
 			</details>
 		</section>
+
+		<!-- Live view -->
+		{#if agentOnline}
+			<section class="rounded-2xl border border-base-200 p-4 dark:border-base-800">
+				<div class="flex flex-wrap items-center gap-3">
+					<span
+						class="size-2.5 rounded-full {liveOn ? 'bg-red-500' : 'bg-base-400'}"
+						aria-hidden="true"
+					></span>
+					<h2 class="font-medium">{$i18n.t('Live view')}</h2>
+					<span class="text-sm text-base-600 dark:text-base-300"
+						>{liveOn
+							? $i18n.t('Zea can see your screen right now. Press Esc twice to stop.')
+							: $i18n.t(
+									'Off. Turn it on to ask Zea about your screen, out loud or by typing.'
+								)}</span
+					>
+					<div class="ml-auto flex gap-2">
+						{#if liveOn}
+							{#if voiceSupported}
+								<button
+									class="rounded-lg border px-3 py-1 text-sm {listening
+										? 'border-red-500 text-red-600'
+										: 'border-base-300 dark:border-base-700'}"
+									on:click={() => (listening ? stopListening() : startListening(true))}
+									aria-pressed={listening}
+									>{listening ? $i18n.t('Stop talking') : $i18n.t('Talk to Zea')}</button
+								>
+							{/if}
+							<button class="rounded-lg bg-red-600 px-3 py-1 text-sm text-white" on:click={stopLive}
+								>{$i18n.t('Stop live view')}</button
+							>
+						{:else}
+							<button
+								class="rounded-lg bg-base-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-white dark:text-base-900"
+								disabled={busy}
+								on:click={startLive}>{$i18n.t('Start live view')}</button
+							>
+						{/if}
+					</div>
+				</div>
+				{#if !liveOn}
+					<p class="mt-2 text-xs text-base-500">
+						{$i18n.t(
+							'While it is on, small pictures of your screen are sent to this page and, when you ask something, to the AI model you chose. Pictures are kept in memory only. Windows on your never-capture list (password managers) are skipped.'
+						)}
+					</p>
+				{:else}
+					<div class="mt-3 grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+						<div>
+							{#if liveImage}
+								<img
+									class="block w-full rounded-xl border border-base-200 dark:border-base-800"
+									alt={$i18n.t('Live picture of your screen')}
+									src={liveImage}
+								/>
+								<p class="mt-1 text-xs text-base-500">{liveWindow}</p>
+							{:else if liveBlocked}
+								<p class="rounded-xl bg-amber-50 p-3 text-sm dark:bg-amber-950/40">
+									{$i18n.t('Paused: "{{window}}" is on your never-capture list.', {
+										window: liveBlocked
+									})}
+								</p>
+							{:else}
+								<p class="text-sm text-base-500">{$i18n.t('Waiting for the first picture…')}</p>
+							{/if}
+						</div>
+						<div class="flex min-h-40 flex-col gap-2">
+							<ul class="flex-1 space-y-2 overflow-y-auto text-sm">
+								{#each conversation as turn}
+									<li class={turn.role === 'user' ? 'text-right' : ''}>
+										<span
+											class="inline-block rounded-xl px-3 py-1.5 {turn.role === 'user'
+												? 'bg-base-900 text-white dark:bg-white dark:text-base-900'
+												: 'bg-base-100 dark:bg-base-900'}">{turn.text}</span
+										>
+									</li>
+								{:else}
+									<li class="text-xs text-base-500">
+										{$i18n.t(
+											'Ask anything about your screen, for example "Where do I click to export this?". Zea can point at it on your screen.'
+										)}
+									</li>
+								{/each}
+							</ul>
+							<form class="flex gap-2" on:submit|preventDefault={() => askAboutScreen(question)}>
+								<input
+									class="min-w-0 flex-1 rounded-lg border border-base-300 bg-transparent p-2 text-sm dark:border-base-700"
+									placeholder={$i18n.t('Ask about your screen')}
+									bind:value={question}
+									maxlength="1000"
+								/>
+								<button
+									class="rounded-lg border border-base-300 px-3 text-sm dark:border-base-700"
+									disabled={asking || !question.trim()}>{asking ? '…' : $i18n.t('Ask')}</button
+								>
+							</form>
+						</div>
+					</div>
+				{/if}
+			</section>
+		{/if}
 
 		<div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
 			<!-- New task -->

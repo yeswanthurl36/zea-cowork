@@ -132,6 +132,32 @@ export type Diagnostics = {
 	note: string;
 };
 
+export type LiveFrame = {
+	live: boolean;
+	waiting?: boolean;
+	unchanged?: boolean;
+	blocked?: string | null;
+	seq?: number;
+	image_b64?: string;
+	width?: number;
+	height?: number;
+	active_window?: string;
+	age?: number;
+};
+export type LiveReply = {
+	say: string;
+	point: { x: number; y: number; label: string } | null;
+	task: { goal: string; mode: Mode; target_app: string | null } | null;
+};
+export const liveStart = () => request<{ ok: boolean }>('/live/start', 'POST');
+export const liveStop = () => request<{ ok: boolean }>('/live/stop', 'POST');
+export const getLiveFrame = (after: number) => request<LiveFrame>(`/live/frame?after=${after}`);
+export const askLive = (
+	question: string,
+	model_id: string,
+	history: { role: string; text: string }[]
+) => request<LiveReply>('/live/ask', 'POST', { question, model_id, history });
+
 export const getSettings = () => request<Settings>('/settings');
 export const saveSettings = (settings: Settings) => request<Settings>('/settings', 'PUT', settings);
 export const checkModel = (model_id: string) =>

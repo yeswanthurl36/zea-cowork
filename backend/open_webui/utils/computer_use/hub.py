@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import secrets
 import time
+
+from open_webui.utils.computer_use.live import valid_frame
 from uuid import uuid4
 
 PAIR_TTL = 600
@@ -109,6 +111,8 @@ class Hub:
         self.connections: dict[str, AgentConnection] = {}
         self.pairings: dict[str, tuple[str, float]] = {}
         self.runs: dict[str, ActiveRun] = {}
+        self.live: dict[str, dict] = {}  # user id -> {'since', 'excluded', 'blocked'} while Live view is on
+        self.frames: dict[str, dict] = {}  # user id -> the latest live frame, in memory only
 
     # ----------------------------------------------------------- pairing
 
@@ -127,6 +131,41 @@ class Hub:
         entry = self.pairings.pop(str(code or '').strip().upper(), None)
         return entry[0] if entry and entry[1] > time.time() else None
 
+    # ----------------------------------------------------------- live view
+
+    def set_live(self, user_id: str, excluded) -> None:
+        self.live[user_id] = {
+            'since': time.time(),
+            'excluded': [str(e).lower() for e in (excluded or []) if str(e).strip()],
+            'blocked': None,
+        }
+        self.frames.pop(user_id, None)
+
+    def clear_live(self, user_id: str) -> None:
+        self.live.pop(user_id, None)
+        self.frames.pop(user_id, None)
+
+    def store_frame(self, user_id: str, message) -> bool:
+        """Keep the latest live frame. Only while Live view is on, and never a window on the never-capture list: that
+        frame is dropped, the previous one is wiped, and the viewer is told why."""
+        state = self.live.get(user_id)
+        frame = valid_frame(message) if state else None
+        if frame is None:
+            return False
+        title = frame['active_window'].lower()
+        hit = next((term for term in state['excluded'] if term in title), None)
+        if hit:
+            self.frames.pop(user_id, None)
+            state['blocked'] = frame['active_window']
+            return False
+        state['blocked'] = None
+        self.frames[user_id] = {**frame, 'ts': time.time()}
+        return True
+
+    def latest_frame(self, user_id: str):
+        frame = self.frames.get(user_id)
+        return {**frame, 'age': time.time() - frame['ts']} if frame else None
+
     # ----------------------------------------------------------- connections
 
     def attach(self, connection: AgentConnection):
@@ -139,6 +178,7 @@ class Hub:
         connection.close()
         if self.connections.get(connection.user_id) is connection:
             del self.connections[connection.user_id]
+            self.clear_live(connection.user_id)  # no agent, no live view: the picture is erased
         # Losing the desktop mid-task must stop the task: nothing may act without the user's agent.
         run = self.runs.get(connection.user_id)
         if run and not run.finished:

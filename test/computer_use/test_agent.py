@@ -40,6 +40,21 @@ class DoublePressTests(unittest.TestCase):
         self.assertEqual(self.feed_sequence(events), [False, False, True, False, False, False])
 
 
+class LiveViewTests(unittest.TestCase):
+    def test_a_still_screen_sends_only_a_slow_heartbeat(self):
+        self.assertFalse(agent.should_send_frame(0.0, 0.5))
+        self.assertFalse(agent.should_send_frame(0.001, 1.9))
+        self.assertTrue(agent.should_send_frame(0.0, 2.0), 'a heartbeat shows the viewer it is still live')
+
+    def test_a_changed_screen_is_sent_at_once(self):
+        self.assertTrue(agent.should_send_frame(0.2, 0.1))
+        self.assertTrue(agent.should_send_frame(1.0, 0.0), 'the first frame is always a full change')
+
+    def test_the_stream_is_small_and_light(self):
+        self.assertLessEqual(agent.STREAM_WIDTH, 1280)
+        self.assertLessEqual(agent.STREAM_QUALITY, 70)
+
+
 class OverlayMappingTests(unittest.TestCase):
     class Screen:
         left, top, width, height = 0, 0, 1920, 1080
