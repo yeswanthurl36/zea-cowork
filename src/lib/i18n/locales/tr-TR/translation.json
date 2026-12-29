@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Örnek her başlatıldığında, hazır olmadan önce başlangıç dizininde çalışır. Yeniden başlatmalar arasında yalnızca ev klasörü korunur; bu nedenle yeniden çalıştırılmasının güvenli olmasını sağlayın.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Zea Cowork'ın çalıştığı sunucuda çalışır. Paylaştığınız herkes orada komut çalıştırabilir.",
 	"Sa_day_of_week": "Ct",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Cmt",
 	"Save": "Kaydet",

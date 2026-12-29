@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Execútase no directorio de inicio cada vez que se inicia a instancia, antes de que estea lista. Só se conserva o cartafol persoal entre reinicios, así que asegúrese de que se poida executar de novo de forma segura.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Execútase no servidor no que se executa Zea Cowork. Calquera persoa coa que a comparta pode executar ordes nel.",
 	"Sa_day_of_week": "Sá",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Sáb",
 	"Save": "Gardar",

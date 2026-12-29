@@ -3082,6 +3082,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "インスタンスの起動時に毎回、使用可能になる前に開始ディレクトリで実行されます。再起動後も保持されるのはホームフォルダのみのため、繰り返し実行しても問題がないようにしてください。",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Zea Coworkが動作するサーバー上で実行されます。共有したユーザーは誰でも、そのサーバー上でコマンドを実行できます。",
 	"Sa_day_of_week": "土",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "土",
 	"Save": "保存",

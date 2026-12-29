@@ -28,6 +28,7 @@
 		free_models_only: false,
 		confirm_every: false,
 		use_ocr: true,
+		risk_check: false,
 		retention_days: 30,
 		excluded_apps: []
 	};
@@ -249,6 +250,12 @@
 				<label class="flex items-center gap-2">
 					<input type="checkbox" bind:checked={settings.use_ocr} />
 					{$i18n.t('Read on-screen text (OCR) when a window has no accessible controls')}
+				</label>
+				<label class="flex items-center gap-2">
+					<input type="checkbox" bind:checked={settings.risk_check} />
+					{$i18n.t(
+						'Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)'
+					)}
 				</label>
 				<label class="flex flex-col gap-1">
 					<span class="font-medium"

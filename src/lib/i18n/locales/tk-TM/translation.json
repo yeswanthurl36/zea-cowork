@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Nusga her gezek başlanda, taýýar bolmazdan öň başlangyç katalogda işleýär. Täzeden başlatmalaryň arasynda diňe öý bukjasy saklanýar, şonuň üçin skripti gaýtadan işletmegiň howpsuz bolmagyny üpjün ediň.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Zea Cowork işleýän serwerde işleýär. Ony kim bilen paýlaşsaňyz, şol adamlar ol ýerde buýruk işledip biler.",
 	"Sa_day_of_week": "Şn",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Şen",
 	"Save": "Sakla",

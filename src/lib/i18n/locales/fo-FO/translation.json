@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Koyrir í byrjanarfíluskránni, hvørja ferð instansin byrjar, áðrenn hon er klár. Bara heimamappan verður varðveitt millum endurbyrjanir, so syrg fyri, at skriptið trygt kann koyrast aftur.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Koyrir á tænastaranum, har Zea Cowork koyrir. Øll, sum tú deilir hana við, kunnu koyra boðgevingar har.",
 	"Sa_day_of_week": "Ley",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Ley",
 	"Save": "Goym",

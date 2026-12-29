@@ -3067,6 +3067,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "ทำงานในไดเรกทอรีเริ่มต้นทุกครั้งที่อินสแตนซ์เริ่มทำงาน ก่อนที่จะพร้อมใช้งาน เฉพาะโฟลเดอร์โฮมเท่านั้นที่จะเก็บไว้ระหว่างการรีสตาร์ต จึงต้องทำให้สคริปต์เรียกใช้ซ้ำได้อย่างปลอดภัย",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "ทำงานบนเซิร์ฟเวอร์ที่ Zea Cowork ทำงานอยู่ ทุกคนที่คุณแชร์ให้สามารถรันคำสั่งบนเซิร์ฟเวอร์นั้นได้",
 	"Sa_day_of_week": "ส",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "ส",
 	"Save": "บันทึก",

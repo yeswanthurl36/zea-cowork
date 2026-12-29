@@ -27,6 +27,7 @@ DEFAULTS = {
     'free_models_only': False,  # refuse any model whose id does not end in :free (OpenRouter's free models)
     'confirm_every': False,
     'use_ocr': True,
+    'risk_check': False,  # a model also reads each step and may ask you first; one extra model call per step
     'retention_days': 30,  # 0 keeps history until the user deletes it
     'excluded_apps': list(
         DEFAULT_EXCLUDED
@@ -50,7 +51,7 @@ def clean_settings(raw, known_models: set | None = None) -> dict:
         if value and known_models is not None and value not in known_models:
             raise SettingsError(f'Unknown model "{value[:60]}"')
         out[key] = value
-    for key in ('enabled', 'confirm_every', 'use_ocr', 'free_models_only'):
+    for key in ('enabled', 'confirm_every', 'use_ocr', 'free_models_only', 'risk_check'):
         if key in raw:
             if not isinstance(raw[key], bool):
                 raise SettingsError(f'{key} must be true or false')

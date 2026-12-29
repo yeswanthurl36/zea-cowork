@@ -3117,6 +3117,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Izvršava se u početnom direktoriju pri svakom pokretanju instance, prije nego što ona bude spremna. Između ponovnih pokretanja čuva se samo osobna mapa, stoga osigurajte da se skripta može sigurno ponovno izvršiti.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Pokreće se na poslužitelju na kojem se izvodi Zea Cowork. Svatko s kim ga podijelite može ondje izvršavati naredbe.",
 	"Sa_day_of_week": "sub",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Sub",
 	"Save": "Spremi",

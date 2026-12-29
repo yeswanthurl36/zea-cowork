@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "প্রতিবার ইনস্ট্যান্স চালু হলে, প্রস্তুত হওয়ার আগে শুরুর ডিরেক্টরিতে চলে। পুনরায় চালু করার সময় শুধু হোম ফোল্ডার রাখা হয়, তাই এটি এমনভাবে লিখুন যাতে আবার চালানো নিরাপদ হয়।",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Zea Cowork যে সার্ভারে চলে, এটি সেই সার্ভারেই চলে। যাঁদের সঙ্গে এটি শেয়ার করবেন, তাঁরা সবাই সেখানে কমান্ড চালাতে পারবেন।",
 	"Sa_day_of_week": "শনি",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "শনি",
 	"Save": "সংরক্ষণ",

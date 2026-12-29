@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Yettwaselkam deg ukaram n tazwara yal tikkelt ara yekker usbeddi, uqbel ad iheggi. Ala akaram agejdan i yettwaḥerzen gar walusen n usenker, ihi err-it ad yezmer ad yettwaselkem tikkelt nniḍen war ugur.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Tettwaselkam deg uqeddac ideg yettwaselkam Zea Cowork. Yal win ukud ara tt-tebḍuḍ yezmer ad yeselkem inezḍayen din.",
 	"Sa_day_of_week": "Sy",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Say",
 	"Save": "Sekles",

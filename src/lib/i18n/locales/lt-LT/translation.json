@@ -3142,6 +3142,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Vykdomas pradiniame aplanke kiekvieną kartą paleidžiant egzempliorių, kol šis dar neparuoštas. Paleidžiant iš naujo išsaugomas tik namų aplankas, todėl pasirūpinkite, kad scenarijų būtų saugu vykdyti pakartotinai.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Veikia serveryje, kuriame veikia Zea Cowork. Visi, su kuriais bendrinate kompiuterį, gali jame vykdyti komandas.",
 	"Sa_day_of_week": "Št",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Št",
 	"Save": "Išsaugoti",

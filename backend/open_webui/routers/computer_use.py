@@ -801,6 +801,7 @@ async def create_task(form: TaskForm, request: Request, user=Depends(get_verifie
         ocr=ocr if settings['use_ocr'] else None,
         excluded_apps=settings['excluded_apps'],
         confirm_window=bool(target_app),
+        risk_check=bool(settings.get('risk_check')),
     )
     run = holder['run'] = ActiveRun(task_id, runner)
     run.metrics = metrics

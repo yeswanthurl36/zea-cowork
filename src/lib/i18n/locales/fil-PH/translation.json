@@ -3094,6 +3094,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Tumatakbo sa panimulang direktoryo tuwing nagsisimula ang instance, bago ito maging handa. Ang home folder lang ang pinapanatili sa pagitan ng mga pag-restart, kaya tiyaking ligtas itong patakbuhin muli.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Tumatakbo sa server kung saan tumatakbo ang Zea Cowork. Maaaring magpatakbo ng mga command doon ang sinumang binahagian mo nito.",
 	"Sa_day_of_week": "Sabado",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Sab",
 	"Save": "I-save",

@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Wordt bij elke start van de instantie in de startmap uitgevoerd, voordat de instantie klaar is voor gebruik. Alleen de persoonlijke map blijft behouden tussen herstarts, dus zorg dat het script veilig opnieuw kan worden uitgevoerd.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Draait op de server waarop Zea Cowork draait. Iedereen met wie je deze deelt, kan daar commando's uitvoeren.",
 	"Sa_day_of_week": "za",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Za",
 	"Save": "Opslaan",

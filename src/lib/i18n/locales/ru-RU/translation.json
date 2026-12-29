@@ -3142,6 +3142,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Выполняется в стартовом каталоге при каждом запуске экземпляра, до его готовности к работе. Между перезапусками сохраняется только домашняя папка, поэтому убедитесь, что скрипт можно безопасно запускать повторно.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Работает на том же сервере, что и Zea Cowork. Все, кому вы предоставите доступ, смогут выполнять там команды.",
 	"Sa_day_of_week": "Сб",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Сб",
 	"Save": "Сохранить",

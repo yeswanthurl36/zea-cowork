@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "நிகழ்வு தொடங்கும் ஒவ்வொரு முறையும், அது தயாராவதற்கு முன்பு தொடக்கக் கோப்பகத்தில் இயங்கும். மறுதொடக்கங்களுக்கு இடையில் முகப்புக் கோப்புறை மட்டுமே தக்கவைக்கப்படும் என்பதால், மீண்டும் இயக்குவதற்குப் பாதுகாப்பானதாக அதை அமைக்கவும்.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Zea Cowork இயங்கும் சேவையகத்தில் இயங்குகிறது. இதை நீங்கள் பகிரும் எவரும் அங்கு கட்டளைகளை இயக்கலாம்.",
 	"Sa_day_of_week": "ச",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "சனி",
 	"Save": "சேமி",

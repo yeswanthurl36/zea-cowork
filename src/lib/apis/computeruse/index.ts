@@ -99,6 +99,7 @@ export type Settings = {
 	free_models_only: boolean;
 	confirm_every: boolean;
 	use_ocr: boolean;
+	risk_check: boolean;
 	retention_days: number;
 	excluded_apps: string[];
 };

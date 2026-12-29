@@ -3092,6 +3092,7 @@
 	"Runs in the start directory each time the instance starts, before it is ready. Only the home folder is kept between restarts, so make it safe to run again.": "Ritheann sé san eolaire tosaigh gach uair a thosaíonn an t-ásc, sula mbíonn an t-ásc réidh. Ní choinnítear ach an fillteán baile idir atosuithe, mar sin cinntigh gur féidir é a rith arís go sábháilte.",
 	"Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.": "Ritheann sé ar an bhfreastalaí a ritheann Zea Cowork air. Is féidir le haon duine a gcomhroinneann tú é leis orduithe a rith ansin.",
 	"Sa_day_of_week": "Satharn",
+	"Safety check: a model also reads each step and asks me first if it looks risky (one extra model call per step)": "",
 	"Same as the planner": "",
 	"Sat": "Sath",
 	"Save": "Sábháil",
