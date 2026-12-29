@@ -2,6 +2,8 @@
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { models } from '$lib/stores';
+	import { transcribeAudio } from '$lib/apis/audio';
+	import { VoiceListener } from './voice';
 	import ComputerUsePanel from './ComputerUsePanel.svelte';
 	import {
 		clearHistory,
@@ -376,8 +378,19 @@
 		typeof window !== 'undefined'
 			? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
 			: null;
+	// Preferred: Zea's own open-source speech-to-text (Whisper), which works in every browser and keeps the
+	// audio on your Zea server. The browser's own recognition is only the fallback.
+	const localVoice =
+		typeof window !== 'undefined' &&
+		!!navigator.mediaDevices?.getUserMedia &&
+		typeof MediaRecorder !== 'undefined' &&
+		typeof AudioContext !== 'undefined';
 	const voiceSupported =
-		!!SpeechRecognitionCtor && typeof window !== 'undefined' && 'speechSynthesis' in window;
+		(localVoice || !!SpeechRecognitionCtor) &&
+		typeof window !== 'undefined' &&
+		'speechSynthesis' in window;
+	let voiceListener: VoiceListener | null = null;
+	let useBrowserVoice = false;
 	let listening = false;
 	let live = false;
 	let speakUpdates = false;
@@ -393,6 +406,10 @@
 
 	function stopListening() {
 		live = false;
+		if (voiceListener) {
+			voiceListener.stop();
+			voiceListener = null;
+		}
 		if (recognizer) {
 			const r = recognizer;
 			recognizer = null;
@@ -436,8 +453,69 @@
 		}
 	}
 
+	async function heardAudio(audio: Blob) {
+		heard = $i18n.t('Transcribing…');
+		try {
+			const ext = audio.type.includes('ogg') ? 'ogg' : audio.type.includes('mp4') ? 'mp4' : 'webm';
+			const file = new File([audio], `speech.${ext}`, { type: audio.type });
+			const result = await transcribeAudio(
+				localStorage.token,
+				file,
+				navigator.language?.split('-')[0]
+			);
+			const text = (result?.text ?? '').trim();
+			heard = text;
+			if (text) await handleUtterance(text);
+		} catch (e) {
+			heard = '';
+			const reason = typeof e === 'string' ? e : 'speech-to-text is not available';
+			toast.error($i18n.t('Voice input stopped: {{reason}}', { reason }));
+			// Fall back to the browser's own recognition if Zea's speech-to-text cannot be used.
+			if (SpeechRecognitionCtor && !useBrowserVoice) {
+				const continuous = live;
+				stopListening();
+				useBrowserVoice = true;
+				live = continuous;
+				startListening(continuous);
+			} else {
+				stopListening();
+			}
+		}
+	}
+
+	async function startLocalListening(continuous: boolean) {
+		const listener = new VoiceListener({
+			onUtterance: async (audio) => {
+				// One question: stop after the first thing you say.
+				if (!continuous) stopListening();
+				await heardAudio(audio);
+			},
+			// Speaking over Zea interrupts it.
+			onSpeechStart: () => window.speechSynthesis.cancel(),
+			isSpeaking: () => window.speechSynthesis.speaking
+		});
+		voiceListener = listener;
+		listening = true;
+		heard = $i18n.t('Listening…');
+		try {
+			await listener.start();
+		} catch {
+			voiceListener = null;
+			listening = false;
+			live = false;
+			toast.error(
+				$i18n.t('Zea cannot use the microphone. Allow it in your browser and try again.')
+			);
+			return;
+		}
+	}
+
 	function startListening(continuous: boolean) {
-		if (!voiceSupported || recognizer) return;
+		if (!voiceSupported || recognizer || voiceListener) return;
+		if (localVoice && !useBrowserVoice) {
+			void startLocalListening(continuous);
+			return;
+		}
 		const r = new SpeechRecognitionCtor();
 		r.lang = navigator.language || 'en-US';
 		r.interimResults = true;

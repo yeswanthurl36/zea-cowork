@@ -620,6 +620,13 @@ async def live_start(user=Depends(get_verified_user)):
             502, 'Your computer did not answer. Check that the Zea Desktop Agent app is running.'
         ) from exc
     if not reply.get('ok'):
+        if 'unknown command' in str(reply.get('error', '')).lower():
+            # An older app that does not know Live view yet.
+            raise HTTPException(
+                409,
+                'Your Zea Desktop Agent app is out of date and has no Live view. '
+                'Quit it, download the new one from this page (Connect your computer), and open it.',
+            )
         raise HTTPException(502, 'Your computer could not start Live view.')
     hub.set_live(user.id, settings['excluded_apps'])
     return {'ok': True}
