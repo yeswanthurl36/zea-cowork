@@ -248,6 +248,119 @@ def acquire_single_instance():
     return ctypes.windll.kernel32.GetLastError() != 183  # ERROR_ALREADY_EXISTS
 
 
+# ----------------------------------------------------------------------------------------------- on-screen guidance
+
+TRANSPARENT = '#010101'  # this colour is see-through
+MARK = '#FF3B30'
+
+
+def make_click_through(window) -> None:
+    """Let mouse clicks pass through the window to whatever is underneath, and keep it from taking focus."""
+    if sys.platform != 'win32':
+        return
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    hwnd = user32.GetParent(window.winfo_id()) or window.winfo_id()
+    style = user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
+    # LAYERED | TRANSPARENT (clicks pass through) | TOOLWINDOW (no taskbar button) | NOACTIVATE
+    user32.SetWindowLongW(hwnd, -20, style | 0x80000 | 0x20 | 0x80 | 0x08000000)
+
+
+class Overlay:
+    """Rings, numbers and labels drawn over the real screen to show where to click. It cannot be clicked: it only draws."""
+
+    def __init__(self, root):
+        self.root, self.window, self.canvas, self.job, self.geometry = root, None, None, None, None
+
+    def _ensure(self, geometry):
+        import tkinter as tk
+
+        if self.window is not None and self.geometry == geometry:
+            return
+        if self.window is not None:
+            self.window.destroy()
+        left, top, width, height = geometry
+        window = tk.Toplevel(self.root)
+        window.overrideredirect(True)
+        window.attributes('-topmost', True)
+        window.configure(bg=TRANSPARENT)
+        window.attributes('-transparentcolor', TRANSPARENT)
+        window.geometry(f'{width}x{height}+{left}+{top}')
+        canvas = tk.Canvas(window, width=width, height=height, bg=TRANSPARENT, highlightthickness=0)
+        canvas.pack()
+        window.update_idletasks()
+        make_click_through(window)
+        self.window, self.canvas, self.geometry = window, canvas, geometry
+
+    def clear(self):
+        if self.job is not None:
+            self.root.after_cancel(self.job)
+            self.job = None
+        if self.canvas is not None:
+            self.canvas.delete('all')
+
+    def show(self, items, ttl, geometry, replace=True):
+        self._ensure(geometry)
+        if replace:
+            self.clear()
+        elif self.job is not None:
+            self.root.after_cancel(self.job)
+        canvas, width = self.canvas, geometry[2]
+        radius = 30
+        for item in items:
+            x, y = item['x'], item['y']
+            canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline=MARK, width=5)
+            canvas.create_oval(x - 4, y - 4, x + 4, y + 4, fill=MARK, outline=MARK)
+            if item.get('n'):
+                bx, by = x - radius, y - radius
+                canvas.create_oval(bx - 13, by - 13, bx + 13, by + 13, fill=MARK, outline='white', width=2)
+                canvas.create_text(bx, by, text=str(item['n']), fill='white', font=('Segoe UI', 11, 'bold'))
+            if item.get('text'):
+                right = x + radius + 14
+                anchor, tx = ('w', right) if right + 260 < width else ('e', x - radius - 14)
+                text = canvas.create_text(
+                    tx, y, text=item['text'], anchor=anchor, fill='#111111', font=('Segoe UI', 11, 'bold'), width=240
+                )
+                x1, y1, x2, y2 = canvas.bbox(text)
+                box = canvas.create_rectangle(x1 - 8, y1 - 5, x2 + 8, y2 + 5, fill='white', outline=MARK, width=2)
+                canvas.tag_lower(box, text)
+        self.job = self.root.after(int(ttl * 1000), self.clear)
+
+
+def enable_dpi_awareness() -> None:
+    """Screen positions must be in real pixels, or rings land in the wrong place on scaled displays."""
+    if sys.platform != 'win32':
+        return
+    import ctypes
+
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except (AttributeError, OSError):
+            pass
+
+
+def overlay_demo(seconds: float = 6.0) -> int:
+    """Shows a test pointer in the middle of the screen, so you can see what on-screen guidance looks like."""
+    import tkinter as tk
+
+    enable_dpi_awareness()
+    root = tk.Tk()
+    root.withdraw()
+    width, height = root.winfo_screenwidth(), root.winfo_screenheight()
+    Overlay(root).show(
+        [{'x': width // 2, 'y': height // 2, 'n': 1, 'text': 'This is where Zea will point (test pointer)'}],
+        seconds,
+        (0, 0, width, height),
+    )
+    root.after(int(seconds * 1000) + 500, root.destroy)
+    root.mainloop()
+    return 0
+
+
 # ----------------------------------------------------------------------------------------------- the window
 
 
@@ -291,6 +404,7 @@ class App:
         )
         buttons = ttk.Frame(frame)
         buttons.pack(anchor='w', pady=14)
+        ttk.Button(buttons, text='Show a test pointer', command=self.test_pointer).pack(side='left', padx=(0, 8))
         ttk.Button(buttons, text='Quit', command=self.quit).pack(side='left')
         ttk.Button(buttons, text='Forget this computer here', command=self.forget).pack(side='left', padx=8)
         self.root.protocol('WM_DELETE_WINDOW', self.quit)
@@ -298,6 +412,7 @@ class App:
             self.root.withdraw()
         elif background:
             self.root.iconify()
+        self.overlay = Overlay(self.root)
         self.worker = threading.Thread(target=self.work, daemon=True)
 
     # ---- UI helpers (called from any thread)
@@ -314,6 +429,18 @@ class App:
         except OSError as exc:
             self.messagebox.showerror(APP_NAME, f'Could not change the setting: {exc}')
             self.startup_var.set(startup_enabled())
+
+    def test_pointer(self):
+        width, height = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.overlay.show(
+            [{'x': width // 2, 'y': height // 2, 'n': 1, 'text': 'This is where Zea will point (test pointer)'}],
+            5,
+            (0, 0, width, height),
+        )
+
+    def show_overlay(self, items, ttl, geometry):
+        """Called from the connection thread: drawing must happen on the window's own thread."""
+        self.root.after(0, lambda: self.overlay.show(items, ttl, geometry))
 
     def forget(self):
         if not self.messagebox.askyesno(
@@ -417,6 +544,7 @@ class App:
                         on_status=self.status,
                         on_token=remember,
                         stop=stop,
+                        on_overlay=self.show_overlay,
                     )
                 )
             except core.AgentRefused as exc:
@@ -508,9 +636,15 @@ def main() -> int:
     parser.add_argument('uri', nargs='?', help='A zea-agent://pair link (what the page opens)')
     parser.add_argument('--background', action='store_true', help='Start minimized')
     parser.add_argument('--selftest', action='store_true')
+    parser.add_argument(
+        '--overlay-demo', action='store_true', help='Show a test pointer on the screen for a few seconds'
+    )
     parser.add_argument('--register', action='store_true')
     parser.add_argument('--unregister', action='store_true')
     args = parser.parse_args()
+    if args.overlay_demo:
+        return overlay_demo()
+    enable_dpi_awareness()
     if args.selftest:
         return selftest()
     if args.register:

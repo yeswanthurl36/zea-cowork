@@ -73,6 +73,17 @@ class RemoteAgent:
             raise AgentGone(reply.get('error') or 'The desktop agent could not capture the screen')
         return reply['observation']
 
+    async def overlay(self, items: list, space, ttl: float = 5.0) -> bool:
+        """Draw rings and labels on the user's real screen. Best effort: a failure never affects the task."""
+        command = {'cmd': 'overlay', 'items': items, 'space': list(space), 'ttl': ttl, 'mode': self.mode}
+        if self.target:
+            command['target'] = self.target
+        try:
+            reply = await self.connection.call(command, timeout=5)
+        except Exception:
+            return False
+        return bool(reply.get('ok'))
+
     async def execute(self, action: dict, space) -> dict:
         command = {'cmd': 'act', 'action': action, 'space': list(space), 'mode': self.mode}
         if self.target:

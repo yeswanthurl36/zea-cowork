@@ -509,6 +509,214 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         await TaskRunner('x', 'drive', agent, model, emit).run()
         self.assertFalse(any(e['type'] == 'confirmation' for e in events))
 
+    async def test_several_steps_in_one_turn_run_in_order_with_one_look_at_the_screen(self):
+        agent = FakeAgent()
+        model = ScriptedModel(
+            {
+                'actions': [
+                    {'kind': 'click', 'x': 100, 'y': 100, 'target': 'Name field'},
+                    {'kind': 'type', 'text': 'Asha'},
+                    {'kind': 'key', 'keys': ['tab']},
+                    {'kind': 'type', 'text': 'Rao'},
+                ]
+            },
+            FINISH,
+            VERIFIED,
+        )
+        _, result, events = await run('fill the form', 'drive', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual([a['kind'] for a in agent.executed], ['click', 'type', 'key', 'type'])
+        self.assertEqual(agent.observed, 3, 'once at the start, once after the whole chain, once to check the finish')
+        done = [e for e in events if e['type'] == 'action']
+        self.assertEqual([e['seq'] for e in done], [1, 2, 3, 4])
+        self.assertTrue(all(e['status'] == 'done' for e in done))
+
+    async def test_only_keyboard_style_steps_may_follow_the_first(self):
+        agent = FakeAgent()
+        model = ScriptedModel(
+            {
+                'actions': [
+                    {'kind': 'type', 'text': 'a'},
+                    {'kind': 'click', 'x': 5, 'y': 5},  # stale after the first step: ends the chain
+                    {'kind': 'type', 'text': 'never reached'},
+                ]
+            },
+            FINISH,
+            VERIFIED,
+        )
+        await run('x', 'drive', agent, model)
+        self.assertEqual([a['kind'] for a in agent.executed], ['type'])
+
+    async def test_a_sensitive_follow_on_step_asks_and_declining_ends_the_chain(self):
+        agent = FakeAgent()
+        model = ScriptedModel(
+            {
+                'actions': [
+                    {'kind': 'type', 'text': 'hello'},
+                    {'kind': 'key', 'keys': ['ctrl+w']},
+                    {'kind': 'type', 'text': 'x'},
+                ]
+            },
+            FINISH,
+            VERIFIED,
+        )
+        holder, asked = {}, []
+
+        async def emit(event):
+            if event['type'] == 'confirmation':
+                asked.append(event['description'])
+                holder['r'].confirm(event['id'], False)
+
+        runner = holder['r'] = TaskRunner('x', 'drive', agent, model, emit)
+        await runner.run()
+        self.assertEqual(
+            [a['kind'] for a in agent.executed], ['type'], 'the close shortcut and everything after it did not run'
+        )
+        self.assertEqual(len(asked), 1)
+        self.assertIn('ctrl+w', asked[0])
+
+    async def test_a_failing_step_ends_the_chain(self):
+        class FailSecond(FakeAgent):
+            async def execute(self, action, space):
+                self.executed.append(action)
+                return {
+                    'ok': len(self.executed) != 2,
+                    'error': None if len(self.executed) != 2 else 'boom',
+                    'takeover': False,
+                }
+
+        agent = FailSecond()
+        model = ScriptedModel(
+            {'actions': [{'kind': 'type', 'text': 'a'}, {'kind': 'type', 'text': 'b'}, {'kind': 'type', 'text': 'c'}]},
+            FINISH,
+            VERIFIED,
+        )
+        events = []
+
+        async def emit(event):
+            events.append(event)
+
+        await TaskRunner('x', 'drive', agent, model, emit).run()
+        self.assertEqual(len(agent.executed), 2, 'the third step must not run after the second failed')
+        self.assertEqual([e['status'] for e in events if e['type'] == 'action'], ['done', 'failed'])
+
+    async def test_using_the_mouse_mid_chain_stops_everything(self):
+        class TakeoverSecond(FakeAgent):
+            async def execute(self, action, space):
+                self.executed.append(action)
+                return {'ok': False, 'error': 'mouse moved', 'takeover': len(self.executed) == 2}
+
+        agent = TakeoverSecond()
+        model = ScriptedModel(
+            {'actions': [{'kind': 'type', 'text': 'a'}, {'kind': 'type', 'text': 'b'}, {'kind': 'type', 'text': 'c'}]}
+        )
+        _, result, _ = await run('x', 'drive', agent, model)
+        self.assertEqual((result['status'], len(agent.executed)), ('stopped', 2))
+
+    async def test_a_chain_is_capped_and_background_mode_never_chains(self):
+        agent = FakeAgent()
+        many = [{'kind': 'key', 'keys': ['down']} for _ in range(20)]
+        await run('x', 'drive', agent, ScriptedModel({'actions': many}, FINISH, VERIFIED))
+        self.assertEqual(len(agent.executed), 6)
+        elements = [{'id': 1, 'role': 'Edit', 'name': 'Box', 'x': 5, 'y': 5, 'password': False}]
+        agent = FakeAgent(elements=elements)
+        chain = {'actions': [{'kind': 'type', 'element': 1, 'text': 'a'}, {'kind': 'type', 'element': 1, 'text': 'b'}]}
+        await run('x', 'background', agent, ScriptedModel(chain, FINISH, VERIFIED))
+        self.assertEqual(len(agent.executed), 1, 'background works one control at a time')
+
+    async def test_typing_is_not_chained_while_a_password_field_has_focus(self):
+        agent = FakeAgent(focused_password=True)
+        model = ScriptedModel(
+            {'actions': [{'kind': 'key', 'keys': ['tab']}, {'kind': 'type', 'text': 'hunter2'}]}, FINISH, VERIFIED
+        )
+        await run('x', 'drive', agent, model)
+        self.assertEqual([a['kind'] for a in agent.executed], ['key'])
+
+    async def test_the_history_the_model_sees_describes_the_whole_chain(self):
+        agent = FakeAgent()
+        model = ScriptedModel(
+            {'actions': [{'kind': 'key', 'keys': ['tab']}, {'kind': 'type', 'text': 'ab'}]}, FINISH, VERIFIED
+        )
+        await run('x', 'drive', agent, model)
+        prompt = model.calls[1][1]['content'][0]['text']
+        self.assertIn('1-2. press tab; type 2 characters -> ok', prompt)
+
+    async def test_the_old_single_action_reply_still_works(self):
+        agent = FakeAgent()
+        await run('x', 'drive', agent, ScriptedModel(act(kind='key', keys=['tab']), FINISH, VERIFIED))
+        self.assertEqual([a['kind'] for a in agent.executed], ['key'])
+
+    async def test_guide_draws_numbered_pointers_on_the_real_screen(self):
+        class Drawing(FakeAgent):
+            def __init__(self):
+                super().__init__()
+                self.drawn = []
+
+            async def overlay(self, items, space, ttl=5.0):
+                self.drawn.append((items, space, ttl))
+                return True
+
+        agent = Drawing()
+        model = ScriptedModel(
+            {
+                'summary': 's',
+                'steps': [
+                    {'instruction': 'Click Search', 'x': 100, 'y': 50},
+                    {'instruction': 'Then type', 'x': None, 'y': None},
+                    {'instruction': 'Press Go', 'x': 300, 'y': 60},
+                ],
+            }
+        )
+        _, result, _ = await run('x', 'guide', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        items, space, ttl = agent.drawn[0]
+        self.assertEqual([(i['n'], i['x'], i['y']) for i in items], [(1, 100, 50), (3, 300, 60)])
+        self.assertEqual(space, (1280, 720))
+        self.assertGreater(ttl, 30, 'guidance stays up long enough to follow')
+        self.assertEqual(agent.executed, [], 'guide mode still never acts')
+
+    async def test_drive_shows_where_it_is_about_to_click_and_never_waits_for_it(self):
+        class Drawing(FakeAgent):
+            def __init__(self):
+                super().__init__()
+                self.drawn = []
+
+            async def overlay(self, items, space, ttl=5.0):
+                await asyncio.sleep(30)  # a stuck overlay must not hold the task up
+                self.drawn.append(items)
+
+        agent = Drawing()
+        model = ScriptedModel(act(kind='click', x=100, y=100, target='Save button'), FINISH, VERIFIED)
+        _, result, _ = await run('click it', 'drive', agent, model)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(len(agent.executed), 1)
+
+    async def test_highlight_only_for_pointer_steps_and_failures_never_matter(self):
+        calls = []
+
+        class Flaky(FakeAgent):
+            async def overlay(self, items, space, ttl=5.0):
+                calls.append(items)
+                raise RuntimeError('the app has no overlay')
+
+        agent = Flaky()
+        model = ScriptedModel(
+            {'actions': [{'kind': 'click', 'x': 10, 'y': 20, 'target': 'Box'}, {'kind': 'type', 'text': 'hi'}]},
+            FINISH,
+            VERIFIED,
+        )
+        _, result, _ = await run('x', 'drive', agent, model)
+        await asyncio.sleep(0.05)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(len(calls), 1, 'one ring for the click, none for typing')
+        self.assertEqual((calls[0][0]['x'], calls[0][0]['y'], calls[0][0]['text']), (10, 20, 'Box'))
+
+    async def test_an_agent_with_no_overlay_support_is_fine(self):
+        _, result, _ = await run(
+            'x', 'guide', FakeAgent(), ScriptedModel({'summary': 's', 'steps': [{'instruction': 'a', 'x': 5, 'y': 5}]})
+        )
+        self.assertEqual(result['status'], 'completed')
+
     async def test_unknown_modes_are_still_refused(self):
         with self.assertRaises(ValueError):
             TaskRunner('x', 'telepathy', FakeAgent(), ScriptedModel('{}'), lambda e: asyncio.sleep(0))

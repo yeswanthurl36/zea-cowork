@@ -70,6 +70,26 @@ def texts_match(actual: str, wanted: str, typed: str) -> bool:
     return actual == wanted or (bool(typed) and actual.endswith(typed))
 
 
+def overlay_items_for_screen(desktop, items, space) -> list[dict]:
+    """Overlay items arrive in screenshot pixels. Turn them into positions on the primary monitor, using the chosen
+    window's rectangle when one application is in use. Anything malformed is skipped."""
+    placed = []
+    for item in (items or [])[:12]:
+        try:
+            x, y = desktop._real(int(item['x']), int(item['y']), space)
+        except (KeyError, TypeError, ValueError):
+            continue
+        placed.append(
+            {
+                'x': x - desktop.left,
+                'y': y - desktop.top,
+                'n': item.get('n') if isinstance(item.get('n'), int) else None,
+                'text': str(item.get('text') or '')[:80],
+            }
+        )
+    return placed
+
+
 class DoublePress:
     """Detects a key pressed twice within a window of time. Fed the key state every few milliseconds."""
 
@@ -660,6 +680,7 @@ async def run(
     on_status=None,
     on_token=None,
     stop: threading.Event | None = None,
+    on_overlay=None,
 ):
     """Connect once and serve commands until the connection ends or `stop` is set.
 
@@ -755,6 +776,17 @@ async def run(
                     if reply.get('takeover'):
                         await ws.send(json.dumps({'type': 'emergency_stop'}))
                         log('Stopped: ' + str(reply.get('error')))
+                elif message.get('cmd') == 'overlay':
+                    if on_overlay is None:
+                        reply = {'ok': False, 'error': 'overlay_unsupported'}
+                    else:
+                        placed = overlay_items_for_screen(desktop, message.get('items'), message.get('space') or (1, 1))
+                        on_overlay(
+                            placed,
+                            min(max(float(message.get('ttl') or 5), 0.5), 300.0),
+                            (desktop.left, desktop.top, desktop.width, desktop.height),
+                        )
+                        reply = {'ok': True}
                 else:
                     reply = {'ok': False, 'error': 'Unknown command'}
                 await ws.send(json.dumps({'type': 'reply', 'id': message.get('id'), **reply}))

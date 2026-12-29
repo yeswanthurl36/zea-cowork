@@ -40,6 +40,46 @@ class DoublePressTests(unittest.TestCase):
         self.assertEqual(self.feed_sequence(events), [False, False, True, False, False, False])
 
 
+class OverlayMappingTests(unittest.TestCase):
+    class Screen:
+        left, top, width, height = 0, 0, 1920, 1080
+        region = None
+
+        def _real(self, x, y, space):
+            sw, sh = space
+            left, top, width, height = self.region or (self.left, self.top, self.width, self.height)
+            return left + round(x * width / sw), top + round(y * height / sh)
+
+    def test_screenshot_pixels_become_screen_pixels(self):
+        placed = agent.overlay_items_for_screen(
+            self.Screen(), [{'x': 640, 'y': 360, 'n': 2, 'text': 'Here'}], (1280, 720)
+        )
+        self.assertEqual(placed, [{'x': 960, 'y': 540, 'n': 2, 'text': 'Here'}])
+
+    def test_a_chosen_window_maps_into_its_own_rectangle(self):
+        screen = self.Screen()
+        screen.region = (400, 200, 800, 400)  # the window sits at (400,200), 800x400
+        placed = agent.overlay_items_for_screen(screen, [{'x': 400, 'y': 200}], (800, 400))
+        self.assertEqual((placed[0]['x'], placed[0]['y']), (800, 400))
+
+    def test_a_second_monitor_offset_is_subtracted(self):
+        screen = self.Screen()
+        screen.left, screen.top = 100, 50
+        placed = agent.overlay_items_for_screen(screen, [{'x': 0, 'y': 0}], (1920, 1080))
+        self.assertEqual((placed[0]['x'], placed[0]['y']), (0, 0))
+
+    def test_junk_is_skipped_and_long_text_is_cut(self):
+        items = [{'x': 'a', 'y': 1}, {'y': 5}, None, {'x': 1, 'y': 1, 'text': 'z' * 500, 'n': 'seven'}]
+        placed = agent.overlay_items_for_screen(self.Screen(), [i for i in items if isinstance(i, dict)], (1920, 1080))
+        self.assertEqual(len(placed), 1)
+        self.assertEqual(len(placed[0]['text']), 80)
+        self.assertIsNone(placed[0]['n'])
+
+    def test_no_more_than_twelve_marks_at_once(self):
+        placed = agent.overlay_items_for_screen(self.Screen(), [{'x': i, 'y': i} for i in range(40)], (1920, 1080))
+        self.assertEqual(len(placed), 12)
+
+
 class ReadBackTests(unittest.TestCase):
     def test_line_ending_differences_are_not_a_failure(self):
         self.assertTrue(agent.texts_match('a\r\nb', 'a\nb', 'b'))
