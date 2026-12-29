@@ -21,8 +21,30 @@ class ReplyTests(unittest.TestCase):
             540,
         )
         self.assertEqual(reply['say'], 'The Save button is at the bottom right.')
-        self.assertEqual(reply['point'], {'x': 800, 'y': 500, 'label': 'Save'})
+        self.assertEqual(reply['point'], {'x': 800, 'y': 500, 'label': 'Save', 'shape': 'ring'})
         self.assertIsNone(reply['task'])
+
+    def test_arrows_and_boxes(self):
+        arrow = parse_live_reply('{"say": "ok", "point": {"x": 100, "y": 80, "shape": "arrow"}}', 960, 540)
+        self.assertEqual(arrow['point']['shape'], 'arrow')
+        box = parse_live_reply(
+            '{"say": "ok", "point": {"x": 100, "y": 80, "shape": "box", "x2": 400, "y2": 300, "label": "Form"}}',
+            960,
+            540,
+        )
+        self.assertEqual(box['point'], {'x': 100, 'y': 80, 'label': 'Form', 'shape': 'box', 'x2': 400, 'y2': 300})
+
+    def test_a_bad_box_or_unknown_shape_becomes_a_ring(self):
+        for point in (
+            {'x': 100, 'y': 80, 'shape': 'box', 'x2': 50, 'y2': 300},  # far corner left of the near one
+            {'x': 100, 'y': 80, 'shape': 'box', 'x2': 400},  # no second corner
+            {'x': 100, 'y': 80, 'shape': 'box', 'x2': 9000, 'y2': 9000},  # outside the picture
+            {'x': 100, 'y': 80, 'shape': 'spiral'},
+        ):
+            with self.subTest(point=point):
+                reply = parse_live_reply('{"say": "ok", "point": %s}' % __import__('json').dumps(point), 960, 540)
+                self.assertEqual(reply['point']['shape'], 'ring')
+                self.assertNotIn('x2', reply['point'])
 
     def test_a_pointer_outside_the_picture_is_dropped(self):
         for point in (

@@ -19,7 +19,9 @@ LIVE_SYSTEM = (
     'picture of the screen. Answer in one to three short spoken-style sentences, the way you would speak, with no '
     'markdown. Reply with ONE JSON object only: {"say":"what to say aloud","point":{"x":int,"y":int,"label":"what '
     'this is"} or null,"task":{"goal":"...","mode":"dry_run|guide|drive|background","target_app":"..."} or null}.\n'
-    '- point: only when showing where something is or where to click helps. x and y are pixels in the picture.\n'
+    '- point: only when showing where something is or where to click helps. x and y are pixels in the picture. '
+    'Optional "shape": "ring" (default, a spot), "arrow" (an arrow pointing at x,y) or "box" (a rectangle from the '
+    'top-left x,y to the bottom-right "x2","y2", for a whole area such as a form or a button group).\n'
     '- task: only when the user asks you to DO something on the computer. Describe it as a goal. Use drive for '
     'actions on their screen, guide to teach them, dry_run to plan only. Never set a task to answer a question.\n'
     '- If the screen does not show what is needed, say so plainly instead of guessing.\n'
@@ -72,7 +74,15 @@ def parse_live_reply(text: str, width: int, height: int) -> dict:
         x, y = raw_point.get('x'), raw_point.get('y')
         numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (x, y))
         if numbers and 0 <= x < width and 0 <= y < height:
-            point = {'x': int(x), 'y': int(y), 'label': str(raw_point.get('label') or '')[:80]}
+            point = {'x': int(x), 'y': int(y), 'label': str(raw_point.get('label') or '')[:80], 'shape': 'ring'}
+            shape = raw_point.get('shape')
+            if shape == 'arrow':
+                point['shape'] = 'arrow'
+            elif shape == 'box':
+                x2, y2 = raw_point.get('x2'), raw_point.get('y2')
+                corners = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (x2, y2))
+                if corners and x < x2 <= width and y < y2 <= height:
+                    point.update({'shape': 'box', 'x2': int(x2), 'y2': int(y2)})
     task = None
     raw_task = data.get('task')
     if isinstance(raw_task, dict):

@@ -69,7 +69,21 @@ class OverlayMappingTests(unittest.TestCase):
         placed = agent.overlay_items_for_screen(
             self.Screen(), [{'x': 640, 'y': 360, 'n': 2, 'text': 'Here'}], (1280, 720)
         )
-        self.assertEqual(placed, [{'x': 960, 'y': 540, 'n': 2, 'text': 'Here'}])
+        self.assertEqual(placed, [{'x': 960, 'y': 540, 'n': 2, 'text': 'Here', 'shape': 'ring'}])
+
+    def test_a_box_maps_both_corners_and_an_arrow_keeps_its_shape(self):
+        placed = agent.overlay_items_for_screen(
+            self.Screen(),
+            [
+                {'x': 100, 'y': 100, 'x2': 640, 'y2': 360, 'shape': 'box'},
+                {'x': 10, 'y': 10, 'shape': 'arrow'},
+                {'x': 10, 'y': 10, 'shape': 'box'},  # no far corner: drawn as a ring
+            ],
+            (1280, 720),
+        )
+        self.assertEqual((placed[0]['shape'], placed[0]['x2'], placed[0]['y2']), ('box', 960, 540))
+        self.assertEqual(placed[1]['shape'], 'arrow')
+        self.assertEqual(placed[2]['shape'], 'ring')
 
     def test_a_chosen_window_maps_into_its_own_rectangle(self):
         screen = self.Screen()

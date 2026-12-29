@@ -310,8 +310,19 @@ class Overlay:
         radius = 30
         for item in items:
             x, y = item['x'], item['y']
-            canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline=MARK, width=5)
-            canvas.create_oval(x - 4, y - 4, x + 4, y + 4, fill=MARK, outline=MARK)
+            shape = item.get('shape', 'ring')
+            if shape == 'box' and 'x2' in item:
+                # A rectangle around a whole area. The label sits beside its top-right corner.
+                canvas.create_rectangle(x, y, item['x2'], item['y2'], outline=MARK, width=5)
+                x, y, radius = item['x2'], y, 0
+            elif shape == 'arrow':
+                # An arrow whose tip is at the target, coming in from the upper left.
+                tail = (x - 110, y - 110)
+                canvas.create_line(*tail, x, y, fill=MARK, width=7, arrow='last', arrowshape=(22, 26, 10))
+                x, y, radius = tail[0], tail[1], 0
+            else:
+                canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline=MARK, width=5)
+                canvas.create_oval(x - 4, y - 4, x + 4, y + 4, fill=MARK, outline=MARK)
             if item.get('n'):
                 bx, by = x - radius, y - radius
                 canvas.create_oval(bx - 13, by - 13, bx + 13, by + 13, fill=MARK, outline='white', width=2)

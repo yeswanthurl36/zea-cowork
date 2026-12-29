@@ -90,14 +90,22 @@ def overlay_items_for_screen(desktop, items, space) -> list[dict]:
             x, y = desktop._real(int(item['x']), int(item['y']), space)
         except (KeyError, TypeError, ValueError):
             continue
-        placed.append(
-            {
-                'x': x - desktop.left,
-                'y': y - desktop.top,
-                'n': item.get('n') if isinstance(item.get('n'), int) else None,
-                'text': str(item.get('text') or '')[:80],
-            }
-        )
+        entry = {
+            'x': x - desktop.left,
+            'y': y - desktop.top,
+            'n': item.get('n') if isinstance(item.get('n'), int) else None,
+            'text': str(item.get('text') or '')[:80],
+            'shape': 'ring',
+        }
+        if item.get('shape') == 'arrow':
+            entry['shape'] = 'arrow'
+        elif item.get('shape') == 'box':
+            try:
+                x2, y2 = desktop._real(int(item['x2']), int(item['y2']), space)
+                entry.update({'shape': 'box', 'x2': x2 - desktop.left, 'y2': y2 - desktop.top})
+            except (KeyError, TypeError, ValueError):
+                pass  # a box without a usable far corner is drawn as a ring
+        placed.append(entry)
     return placed
 
 

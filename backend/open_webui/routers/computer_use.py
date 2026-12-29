@@ -712,7 +712,12 @@ async def live_ask(form: AskForm, request: Request, user=Depends(get_verified_us
     if reply['point'] and agent:
         point = reply['point']
         await RemoteAgent(agent).overlay(
-            [{'x': point['x'], 'y': point['y'], 'text': point['label'] or reply['say'][:60]}],
+            [
+                {
+                    **{k: point[k] for k in ('x', 'y', 'shape', 'x2', 'y2') if k in point},
+                    'text': point['label'] or reply['say'][:60],
+                }
+            ],
             (frame['width'], frame['height']),
             8.0,
         )
